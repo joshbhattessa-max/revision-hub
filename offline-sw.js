@@ -18,8 +18,12 @@ jbrOffRead();
 // offline.js says when a download finishes or the copy is removed
 self.addEventListener('message', function (e) { if (e.data && e.data.type === 'jbr-offline') e.waitUntil(jbrOffRead()); });
 
-// pictures and fonts never change at the same address, so the downloaded copy is used even online (faster, no data)
-function jbrOffKeeps(path) { return /\.(webp|png|jpe?g|svg|woff2?|ttf|pdf)$/.test(path); }
+// fonts never change at the same address, so the downloaded copy is used even online. Pictures can: a question's or
+// mark scheme's sheet is sometimes cut again, and the page then crops it by the new sizes, so an old copy would show
+// the wrong strip of it. They're asked for online like everything else (a quick "not changed" when they haven't), and
+// the downloaded copy is used when the network fails or is slow.
+function jbrOffKeeps(path) { return /\.(woff2?|ttf)$/.test(path); }
+function jbrOffPicture(path) { return /\.(webp|png|jpe?g|svg|pdf)$/.test(path); }
 
 function jbrOffMatch(req, path) {
   return caches.open(JBR_OFF).then(function (c) {
@@ -55,12 +59,14 @@ function jbrOffHandle(e, req, u) {
     if (cached && jbrOffKeeps(path)) return cached;
     if (!cached && !api) return fetch(req).catch(function (err) { if (req.mode === 'navigate') return jbrOffPage(path); throw err; });
     if (self.navigator && self.navigator.onLine === false && cached) return cached;
-    return jbrOffNet(req, req.mode === 'navigate' ? 6000 : 8000).then(function (r) {
+    return jbrOffNet(req, req.mode === 'navigate' ? 6000 : cached && jbrOffPicture(path) ? 5000 : 8000).then(function (r) {
       // keep the offline copy fresh: only what was downloaded (or the few answers above), and only good answers
       if ((cached || api) && r.ok && r.type === 'basic' && !r.redirected) {
         var copy = r.clone();
         e.waitUntil(caches.open(JBR_OFF).then(function (c) { return c.put(api ? path : u.href, copy); }).catch(function () {}));
       }
+      // a server fault with a copy here: the copy
+      if (cached && !r.ok && r.status >= 500) return cached;
       return r;
     }, function (err) {
       if (cached) return cached;
