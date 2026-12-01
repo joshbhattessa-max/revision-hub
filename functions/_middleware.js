@@ -26,6 +26,8 @@ const SHEET = p => p.startsWith('/deploys/');
 // a printed mock paper kept for an hour (functions/print/): a phone's PDF viewer fetches it without the site's cookies;
 // its random address protects it
 const PRINT = p => /^\/print\/[0-9a-f]{32}(\.pdf)?$/.test(p);
+// a subject site's static files (served through functions/[[path]].js): its question and mark-scheme pictures, scripts and data
+const SUBJECT_FILE = p => /^\/(?!api\/|papers\/|vendor\/|v\/|mts\/)[A-Za-z0-9_-]+\/(img|data|assets|ms)\/[^?]*\.(webp|png|jpe?g|svg|js|css|json|woff2?|ttf|mp3)$/.test(p);
 // all a new account can reach until it has checked its email address (the page that does it, and leaving)
 const UNCHECKED = p => ['/verify', '/verify.html', '/verify.js', '/api/me', '/api/logout'].includes(p) || p.startsWith('/api/email/');
 
@@ -128,7 +130,12 @@ export async function onRequest(ctx) {
   const out = new Response(res.body, res);
   // past papers set their own caching (functions/_lib/papers.js); vendor/ files have the version in their name, so the
   // browser may keep them (Pages' own revalidate-every-time default)
-  if (!path.startsWith('/papers/') && !path.startsWith('/vendor/')) out.headers.set('cache-control', 'private, no-store');
+  // A subject site's pictures, scripts and data may be kept by the browser but are checked with the site every time
+  // they're used (a quick "not changed"), so an update still shows at once. With no-store, every mock paper's question
+  // and mark-scheme sheets were downloaded again on each page (sitting, marking, printing): megabytes on a phone, and
+  // a likely reason figures sometimes didn't load.
+  if (SUBJECT_FILE(path) && res.headers.get('etag')) out.headers.set('cache-control', 'private, no-cache');
+  else if (!path.startsWith('/papers/') && !path.startsWith('/vendor/')) out.headers.set('cache-control', 'private, no-store');
   if (keyCookie) out.headers.append('set-cookie', keyCookie);
   if (devCookie) out.headers.append('set-cookie', devCookie);
   if (who) out.headers.append('set-cookie', who);

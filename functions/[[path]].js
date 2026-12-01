@@ -7,14 +7,28 @@ import { hubContent } from './_lib/auth.js';
 let cache = { at: 0, sites: [] };
 
 async function sites(ctx) {
-  if (Date.now() - cache.at < 60000) return cache.sites;
+  if (Date.now() - cache.at < 60000 && cache.sites.length) return cache.sites;
   try {
     const cfg = await hubContent(ctx);
-    cache = { at: Date.now(), sites: (cfg.sites || []).filter(s => s.path && s.origin) };
+    const list = (cfg.sites || []).filter(s => s.path && s.origin);
+    if (list.length || !cache.sites.length) cache = { at: Date.now(), sites: list };
   } catch (e) {
-    cache = { at: Date.now(), sites: [] };
+    // a hiccup reading the hub's content must not make every subject page and picture 404 for a minute: keep the
+    // list we had and ask again on the next request
   }
   return cache.sites;
+}
+
+// one more try when the subject site can't be reached or has a passing fault, so a picture in a mock paper isn't lost
+async function upstreamFetch(url, init) {
+  try {
+    const r = await fetch(url, init);
+    if (r.status < 500 || init.method !== 'GET') return r;
+  } catch (e) {
+    if (init.method !== 'GET') throw e;
+  }
+  await new Promise(ok => setTimeout(ok, 300));
+  return fetch(url, init);
 }
 
 const PASS_HEADERS = ['accept', 'accept-encoding', 'accept-language', 'range', 'if-none-match', 'if-modified-since', 'user-agent'];
@@ -41,7 +55,7 @@ export async function onRequest(ctx) {
     headers.set('CF-Access-Client-Id', ctx.env.ACCESS_CLIENT_ID);
     headers.set('CF-Access-Client-Secret', ctx.env.ACCESS_CLIENT_SECRET);
   }
-  const upstream = await fetch(origin + m[2] + url.search, { method: ctx.request.method, headers, redirect: 'manual' });
+  const upstream = await upstreamFetch(origin + m[2] + url.search, { method: ctx.request.method, headers, redirect: 'manual' });
   const out = new Headers(upstream.headers);
   const loc = out.get('location');
   if (loc) {
