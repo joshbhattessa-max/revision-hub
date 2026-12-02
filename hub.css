@@ -328,6 +328,9 @@ footer p { margin: 0 0 8px; }
 .pg-log { margin-top: 22px; }
 .pg-log table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .pg-log th, .pg-log td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.pg-log tbody tr { transition: background-color .15s; }
+.pg-log tbody tr:hover { background: var(--surface-hover, rgba(0,0,0,.03)); }
+.pg-open { font-weight: 600; color: inherit; text-underline-offset: 3px; }
 @media (max-width: 480px) { .pg-log table { font-size: .78rem; } .pg-log th, .pg-log td { padding: 6px 4px; } }
 .pg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
 

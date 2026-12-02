@@ -1,18 +1,23 @@
-/* Progress charts: your marks and the questions you've done over time, and your mock papers with the grade logged for
-   each, drawn as SVG from your saved progress. Shared by the subject sites' My topics page and the main site's
-   Progress page (the same file in both). Every chart can be saved as a picture. */
+/* Progress charts: your marks and the questions you've done over time, where you dropped marks, and your mock papers
+   with the grade logged for each, drawn as SVG from your saved progress. Shared by the subject sites' My topics page and
+   the main site's Progress page (the same file in both). Every chart can be saved as a picture.
+   Hover (or tap) anything for the numbers behind it; a mock paper's dot and a topic's bar open what they show. */
 (function () {
   'use strict';
   var DAY = 864e5, WEEK = 7 * DAY, NS = 'http://www.w3.org/2000/svg';
   var FONT = "Figtree, system-ui, -apple-system, 'Segoe UI', sans-serif";
   var RANGES = [['4w', '4 weeks', 28], ['3m', '3 months', 91], ['1y', '12 months', 365], ['all', 'All time', 0]];
+  var uid = 0;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
   function fmt(t, how) {
-    return new Date(t).toLocaleDateString('en-GB', how === 'm' ? { month: 'short', year: '2-digit' } : how === 'y' ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+    return new Date(t).toLocaleDateString('en-GB', how === 'm' ? { month: 'short', year: '2-digit' } : how === 'y' ? { day: 'numeric', month: 'short', year: 'numeric' } :
+      how === 'M' ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short' });
   }
+  function pl(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function pc(v) { return Math.round(v * 100) + '%'; }
 
   // every attempt you've marked (each question keeps its last 8): { t, g, m, s, tp }
   function attempts(P, subj) {
@@ -52,6 +57,19 @@
       return { n: n, pct: m ? g / m : null, g: g, m: m };
     });
   }
+  // marks got and dropped per group (a topic, or a subject), from the attempts in a window: { key: { got, max, n } }
+  function drops(list, from, keyOf) {
+    var out = {};
+    list.forEach(function (x) {
+      if (x.t < from) return;
+      var k = keyOf(x);
+      if (k == null) return;
+      var y = out[k] = out[k] || { got: 0, max: 0, n: 0 };
+      y.got += Math.min(x.g, x.m); y.max += x.m; y.n++;
+    });
+    return out;
+  }
+  function bucketName(b) { return b.unit === 'week' ? 'Week of ' + fmt(b.a, 'y') : fmt(b.a, 'M'); }
 
   // ---------------------------------------------------------------- drawing
   // charts are drawn for the space they get: narrower and a little taller on a phone, so the text stays readable
@@ -94,34 +112,74 @@
         '<text x="' + (L - 6) + '" y="' + (Y(v) + 4.2).toFixed(1) + '" font-size="12" text-anchor="end" fill="currentColor" fill-opacity=".85">' + esc(label(v)) + '</text>';
     }).join('');
   }
+  function refLines(refs, Y) {
+    return (refs || []).map(function (r) {
+      return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(r.v).toFixed(1) + '" y2="' + Y(r.v).toFixed(1) + '" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="4 4"/>' +
+        '<text x="' + (L + 4) + '" y="' + (Y(r.v) - 4).toFixed(1) + '" font-size="11.5" text-anchor="start" fill="currentColor" fill-opacity=".8">' + esc(r.label) + '</text>';
+    }).join('');
+  }
   function svg(body) {
     var t = /<text[^>]*>([^<]*)</.exec(body);   // the chart's title (already escaped) names it for screen readers
     return '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + (t && t[1] ? t[1] : 'Chart') + '" style="font-family:' + FONT + ';display:block">' + body + '</svg>';
   }
   function niceMax(v) { var steps = [4, 8, 12, 20, 40, 60, 80, 100, 160, 200, 300, 400, 600, 800, 1000]; for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i]; return Math.ceil(v / 500) * 500; }
 
-  // lines: series = [{ name, color, vals: [0..1 or null per bucket], n: [count per bucket] }]
+  // the little card that follows the pointer: a heading, rows (with a colour swatch), and a line at the foot.
+  // It's kept, escaped, on the thing you hover (data-tip), with where it points (data-x, data-y, in chart units).
+  function tipHtml(head, rows, foot) {
+    return '<b class="pc-th">' + esc(head) + '</b>' + rows.map(function (r) {
+      return '<span class="pc-tr">' + (r.color ? '<i style="background:' + esc(r.color) + '"></i>' : '') + '<span>' + r.html + '</span></span>';
+    }).join('') + (foot ? '<span class="pc-tf">' + esc(foot) + '</span>' : '');
+  }
+  function hitAttrs(i, tip, x, y, href, label) {
+    return ' data-i="' + i + '" data-tip="' + esc(tip) + '" data-x="' + x.toFixed(1) + '" data-y="' + y.toFixed(1) + '"' +
+      (href ? ' data-href="' + esc(href) + '" tabindex="0" role="link" aria-label="' + esc(label || '') + '"' : '');
+  }
+  function marksLine(g, m) {
+    return g + ' of ' + pl(m, 'mark') + (m > g ? ', <b>' + (m - g) + ' dropped</b>' : ', none dropped');
+  }
+
+  // lines: series = [{ name, color, vals: [0..1 or null per bucket], n: [count per bucket], g, m: [marks got / out of, per bucket] }]
   function lineChart(title, sub, bs, series, refs) {
     size();
+    var id = 'pcg' + (++uid);
     var X = function (i) { return L + (W - L - R) * (bs.length === 1 ? 0.5 : i / (bs.length - 1)); };
     var Y = function (v) { return T + (H - T - B) * (1 - v); };
-    var s = frame(title, sub) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; });
-    (refs || []).forEach(function (r) {
-      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(r.v).toFixed(1) + '" y2="' + Y(r.v).toFixed(1) + '" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="4 4"/>' +
-        '<text x="' + (L + 4) + '" y="' + (Y(r.v) - 4).toFixed(1) + '" font-size="11.5" text-anchor="start" fill="currentColor" fill-opacity=".8">' + esc(r.label) + '</text>';
+    var s = frame(title, sub) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
+    var half = (W - L - R) / Math.max(1, bs.length - 1) / 2;
+    // a faint column behind each week, lit when you hover it
+    bs.forEach(function (b, i) {
+      s += '<rect class="pc-band" data-i="' + i + '" x="' + Math.max(L, X(i) - half).toFixed(1) + '" y="' + T + '" width="' + (Math.min(W - R, X(i) + half) - Math.max(L, X(i) - half)).toFixed(1) + '" height="' + (H - T - B) + '" fill="currentColor" fill-opacity="0"/>';
     });
-    series.forEach(function (sr) {
+    if (series.length === 1) s += '<defs><linearGradient id="' + id + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + series[0].color + '" stop-opacity=".22"/><stop offset="1" stop-color="' + series[0].color + '" stop-opacity="0"/></linearGradient></defs>';
+    series.forEach(function (sr, k) {
       var seg = [], segs = [];
       sr.vals.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([X(i), Y(v)]); });
       if (seg.length) segs.push(seg);
       segs.forEach(function (sg) {
-        if (sg.length > 1) s += '<polyline points="' + sg.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + sr.color + '" stroke-width="3" stroke-linejoin="round"/>';
+        if (sg.length < 2) return;
+        var pts = sg.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+        // one subject: the space under its line is shaded, fading down
+        if (series.length === 1) s += '<polygon class="pc-area" points="' + sg[0][0].toFixed(1) + ',' + (H - B) + ' ' + pts + ' ' + sg[sg.length - 1][0].toFixed(1) + ',' + (H - B) + '" fill="url(#' + id + ')"/>';
+        s += '<polyline class="pc-draw" pathLength="1" style="--d:' + k + '" points="' + pts + '" fill="none" stroke="' + sr.color + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
       });
       sr.vals.forEach(function (v, i) {
         if (v == null) return;
-        s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4.5" fill="' + sr.color + '"><title>' + esc((sr.name ? sr.name + ', ' : '') + bs[i].unit + ' of ' + bs[i].label + ': ' +
-          Math.round(v * 100) + '% of the marks' + (sr.n ? ' on ' + sr.n[i] + ' question' + (sr.n[i] === 1 ? '' : 's') : '')) + '</title></circle>';
+        s += '<circle class="pc-dot" data-i="' + i + '" style="--d:' + i + '" cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4.5" fill="' + sr.color + '" style="stroke:var(--surface,var(--card,#fff))" stroke-width="0"/>';
       });
+    });
+    // what you hover: the whole column, so you needn't land on a dot
+    bs.forEach(function (b, i) {
+      var rows = [], top = H - B;
+      series.forEach(function (sr) {
+        var v = sr.vals[i];
+        if (v == null) return;
+        top = Math.min(top, Y(v));
+        rows.push({ color: series.length > 1 ? sr.color : null, html: (series.length > 1 ? esc(sr.name) + ': ' : '') + '<b>' + pc(v) + '</b>' +
+          (sr.m ? ' <em>' + marksLine(sr.g[i], sr.m[i]) + '</em>' : '') + (sr.n ? ' <em>' + pl(sr.n[i], 'question part') + '</em>' : '') });
+      });
+      if (!rows.length) rows.push({ html: '<em>Nothing marked this ' + b.unit + '</em>' });
+      s += '<rect class="pc-hit"' + hitAttrs(i, tipHtml(bucketName(b), rows), X(i), top) + ' x="' + Math.max(L, X(i) - half).toFixed(1) + '" y="' + T + '" width="' + (Math.min(W - R, X(i) + half) - Math.max(L, X(i) - half)).toFixed(1) + '" height="' + (H - T - B) + '" fill="transparent"/>';
     });
     return svg(s + xLabels(bs, X));
   }
@@ -135,41 +193,52 @@
     var Y = function (v) { return T + (H - T - B) * (1 - v / max); };
     var s = frame(title, sub) + yGrid([0, max / 4, max / 2, 3 * max / 4, max], Y, function (v) { return Math.round(v); });
     bs.forEach(function (b, i) {
-      var y0 = 0;
+      var y0 = 0, rows = [];
+      s += '<rect class="pc-band" data-i="' + i + '" x="' + (L + slot * i).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" fill="currentColor" fill-opacity="0"/>';
       series.forEach(function (sr) {
         var v = sr.vals[i];
         if (!v) return;
-        s += '<rect x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(y0 + v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(y0) - Y(y0 + v)).toFixed(1) + '" rx="2" fill="' + sr.color + '">' +
-          '<title>' + esc((sr.name ? sr.name + ', ' : '') + b.unit + ' of ' + b.label + ': ' + v + ' question' + (v === 1 ? '' : 's')) + '</title></rect>';
+        s += '<rect class="pc-bar" data-i="' + i + '" style="--d:' + i + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(y0 + v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(y0) - Y(y0 + v)).toFixed(1) + '" rx="2" fill="' + sr.color + '"/>';
+        rows.unshift({ color: series.length > 1 ? sr.color : null, html: (series.length > 1 ? esc(sr.name) + ': ' : '') + '<b>' + v + '</b> ' + (v === 1 ? 'part' : 'parts') });
         y0 += v;
       });
       if (tot[i] && series.length > 1) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(tot[i]) - 4).toFixed(1) + '" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor" fill-opacity=".9">' + tot[i] + '</text>';
+      if (series.length > 1 && rows.length > 1) rows.push({ html: 'Total: <b>' + tot[i] + '</b>' });
+      if (!rows.length) rows.push({ html: '<em>Nothing marked this ' + b.unit + '</em>' });
+      s += '<rect class="pc-hit"' + hitAttrs(i, tipHtml(bucketName(b), rows, tot[i] ? 'Question parts you marked' : ''), X(i), Y(tot[i]) - (series.length > 1 && tot[i] ? 16 : 0)) +
+        ' x="' + (L + slot * i).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" fill="transparent"/>';
     });
     return svg(s + xLabels(bs, X));
   }
-  // mock papers, placed by date: the % you got, with the grade logged when you saved it above each one
-  function mockChart(title, sub, w, mocks, colorOf, refs) {
+  // mock papers, placed by date: the % you got, with the grade logged when you saved it above each one.
+  // opts.href(m): where its dot takes you (the mock itself); opts.more(m): extra tooltip rows (html), e.g. what was dropped
+  function mockChart(title, sub, w, mocks, colorOf, refs, opts) {
     size();
+    opts = opts || {};
     var X = function (t) { return L + (W - L - R) * Math.max(0, Math.min(1, (t - w.from) / ((w.to - w.from) || 1))); };
     var Y = function (v) { return T + (H - T - B) * (1 - v); };
-    var s = frame(title, sub) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; });
-    (refs || []).forEach(function (r) {
-      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(r.v).toFixed(1) + '" y2="' + Y(r.v).toFixed(1) + '" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="4 4"/>' +
-        '<text x="' + (L + 4) + '" y="' + (Y(r.v) - 4).toFixed(1) + '" font-size="11.5" text-anchor="start" fill="currentColor" fill-opacity=".8">' + esc(r.label) + '</text>';
-    });
-    var by = {}, placed = [];
+    var s = frame(title, sub) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
+    var by = {}, placed = [], hits = '', n = 0;
     mocks.forEach(function (m) { (by[m.s] = by[m.s] || []).push(m); });
-    Object.keys(by).forEach(function (k) {
+    Object.keys(by).forEach(function (k, ki) {
       var xs = by[k], c = colorOf(k);
-      if (xs.length > 1) s += '<polyline points="' + xs.map(function (m) { return X(m.t).toFixed(1) + ',' + Y(m.pct).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2.5" stroke-opacity=".7"/>';
+      if (xs.length > 1) s += '<polyline class="pc-draw" pathLength="1" style="--d:' + ki + '" points="' + xs.map(function (m) { return X(m.t).toFixed(1) + ',' + Y(m.pct).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2.5" stroke-opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>';
       xs.forEach(function (m) {
-        s += '<circle cx="' + X(m.t).toFixed(1) + '" cy="' + Y(m.pct).toFixed(1) + '" r="6" fill="' + c + '" style="stroke:var(--surface,#fff)" stroke-width="2"><title>' +
-          esc(fmt(m.t, 'y') + ': ' + m.got + '/' + m.max + ', ' + Math.round(m.pct * 100) + '%' + (m.grade ? ', grade ' + m.grade : '')) + '</title></circle>';
-        var gx = X(m.t), ga = gx > W - 14 ? 'end' : 'middle', gy = Y(m.pct) - 11;
+        var i = 'm' + (n++), x = X(m.t), y = Y(m.pct), href = opts.href ? opts.href(m) : null;
+        // hovering a mock drops a line to its date
+        s += '<line class="pc-guide" data-i="' + i + '" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (y + 8).toFixed(1) + '" y2="' + (H - B) + '" stroke="' + c + '" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0"/>';
+        s += '<circle class="pc-dot pc-mdot" data-i="' + i + '" style="--d:' + n + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="6" fill="' + c + '" style="stroke:var(--surface,var(--card,#fff))" stroke-width="2"/>';
+        var ga = x > W - 14 ? 'end' : 'middle', gy = y - 11;
         // a grade that would sit on top of another one (mocks a few days apart) goes under its dot instead
-        if (placed.some(function (q) { return Math.abs(q[0] - gx) < 20 && Math.abs(q[1] - gy) < 14; })) gy = Y(m.pct) + 21;
-        placed.push([gx, gy]);
-        if (m.grade) s += '<text x="' + (ga === 'end' ? W - 1 : gx).toFixed(1) + '" y="' + gy.toFixed(1) + '" font-size="12.5" font-weight="700" text-anchor="' + ga + '" fill="currentColor">' + esc(m.grade) + '</text>';
+        if (placed.some(function (q) { return Math.abs(q[0] - x) < 20 && Math.abs(q[1] - gy) < 14; })) gy = y + 21;
+        placed.push([x, gy]);
+        if (m.grade) s += '<text class="pc-grade" data-i="' + i + '" x="' + (ga === 'end' ? W - 1 : x).toFixed(1) + '" y="' + gy.toFixed(1) + '" font-size="12.5" font-weight="700" text-anchor="' + ga + '" fill="currentColor">' + esc(m.grade) + '</text>';
+        var rows = [{ color: c, html: (opts.name ? esc(opts.name(m)) + ': ' : '') + '<b>' + m.got + ' / ' + m.max + '</b> · ' + pc(m.pct) + (m.grade ? ' · grade <b>' + esc(m.grade) + '</b>' : '') }];
+        if (m.max > m.got) rows.push({ html: '<em><b>' + (m.max - m.got) + ' marks dropped</b></em>' });
+        (opts.more ? opts.more(m) || [] : []).forEach(function (h) { rows.push({ html: h }); });
+        var head = (m.kind === 'pp' && m.name ? m.name + ', ' : 'Mock paper, ') + fmt(m.t, 'y');
+        hits += '<circle class="pc-hit"' + hitAttrs(i, tipHtml(head, rows, href ? (m.kind === 'pp' ? 'Open the papers' : 'Open this mock') : ''), x, y - 8, href, head + ': ' + m.got + ' out of ' + m.max) +
+          ' cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="14" fill="transparent"/>';
       });
     });
     var ticks = buckets(w), step = Math.max(1, Math.ceil(ticks.length / (W < 500 ? 4 : 7)));
@@ -178,17 +247,142 @@
       var tx = X(b.a), ta = tx > W - 26 ? 'end' : 'middle';
       s += '<text x="' + (ta === 'end' ? W - 2 : tx).toFixed(1) + '" y="' + (H - B + 19) + '" font-size="12" text-anchor="' + ta + '" fill="currentColor" fill-opacity=".85">' + esc(b.label) + '</text>';
     });
-    return svg(s);
+    return svg(s + hits);
+  }
+  // where you dropped marks: one bar per topic (or subject), the marks you got filled in and the ones you dropped
+  // hatched, the topics you dropped most first. rows = [{ name, got, max, color, href, n }]
+  function dropChart(title, rows, opts) {
+    size();
+    opts = opts || {};
+    var id = 'pch' + (++uid), max = opts.max || 7;
+    var list = rows.filter(function (r) { return r.max > r.got; }).sort(function (a, b) { return (b.max - b.got) - (a.max - a.got) || b.max - a.max; }).slice(0, max);
+    var RH = 44, top = 38, x0 = 0, x1 = W, cw = W < 500 ? 6.6 : 7;
+    H = top + Math.max(1, list.length) * RH + 4;
+    var s = frame(title), defs = {};
+    if (!list.length) {
+      s += '<text x="0" y="' + (top + 22) + '" font-size="14" fill="currentColor" fill-opacity=".75">Nothing dropped in this time. Full marks on everything you marked.</text>';
+      return svg(s);
+    }
+    list.forEach(function (r) {
+      if (defs[r.color]) return;
+      defs[r.color] = id + '-' + Object.keys(defs).length;
+      s += '<defs><pattern id="' + defs[r.color] + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="' + r.color + '" fill-opacity=".14"/><rect width="2.2" height="6" fill="' + r.color + '" fill-opacity=".55"/></pattern></defs>';
+    });
+    var hits = '';
+    list.forEach(function (r, k) {
+      var y = top + k * RH, lost = r.max - r.got, by = y + 24, bw = x1 - x0, gw = bw * r.got / r.max;
+      var right = lost + ' of ' + r.max + ' dropped', room = Math.floor((W - right.length * cw - 16) / cw), name = r.name.length > room ? r.name.slice(0, room - 1) + '…' : r.name;
+      s += '<g class="pc-row" data-i="r' + k + '">' +
+        '<text x="0" y="' + (y + 14) + '" font-size="13.5" font-weight="600" fill="currentColor">' + esc(name) + '</text>' +
+        '<text x="' + W + '" y="' + (y + 14) + '" font-size="12.5" text-anchor="end" fill="currentColor" fill-opacity=".8"><tspan font-weight="700" fill-opacity="1">' + lost + '</tspan> of ' + r.max + ' dropped</text>' +
+        '<rect x="' + x0 + '" y="' + by + '" width="' + bw.toFixed(1) + '" height="12" rx="6" fill="url(#' + defs[r.color] + ')"/>' +
+        (gw > 0 ? '<rect class="pc-fill" style="--d:' + k + '" x="' + x0 + '" y="' + by + '" width="' + Math.max(6, gw).toFixed(1) + '" height="12" rx="6" fill="' + r.color + '"/>' : '') + '</g>';
+      var tip = tipHtml(r.name, [{ color: r.color, html: 'Got <b>' + r.got + ' of ' + r.max + '</b> marks · ' + pc(r.got / r.max) },
+        { html: '<em><b>' + pl(lost, 'mark') + ' dropped</b>' + (r.n ? ' on ' + pl(r.n, 'question part') : '') + '</em>' }], r.href ? opts.go || 'Practise this' : '');
+      hits += '<rect class="pc-hit"' + hitAttrs('r' + k, tip, x0 + Math.max(gw, Math.min(bw, gw + 40)), y + 4, r.href, r.name + ': ' + lost + ' of ' + r.max + ' marks dropped') +
+        ' x="0" y="' + y + '" width="' + W + '" height="' + RH + '" fill="transparent"/>';
+    });
+    return svg(s + hits);
+  }
+
+  // ---------------------------------------------------------------- hovering, tapping and keys
+  function css() {
+    if (document.getElementById('pc-css')) return;
+    var st = document.createElement('style');
+    st.id = 'pc-css';
+    st.textContent = [
+      '.pc-card{position:relative}',
+      '.pc-card svg [data-href]{cursor:pointer}.pc-card svg [data-tip]{outline:none;-webkit-tap-highlight-color:transparent}',
+      '.pc-tip{position:absolute;left:0;top:0;z-index:5;pointer-events:none;box-sizing:border-box;min-width:180px;max-width:min(300px,calc(100% - 8px));padding:9px 12px 10px;border-radius:10px;',
+      'background:var(--surface,var(--card,#fff));color:var(--text,var(--ink,#111));border:1px solid var(--hl,var(--line,rgba(0,0,0,.14)));box-shadow:0 10px 30px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.06);',
+      'font-size:13px;line-height:1.4;opacity:0;visibility:hidden;transform:translate(-50%,calc(-100% - 4px)) scale(.96);transform-origin:50% 100%;',
+      'transition:opacity .16s ease,transform .2s cubic-bezier(.2,.9,.3,1.2),left .14s ease-out,top .14s ease-out,visibility 0s .16s}',
+      '.pc-tip.show{opacity:1;visibility:visible;transform:translate(-50%,calc(-100% - 12px)) scale(1);transition-delay:0s}',
+      '.pc-tip.below{transform:translate(-50%,4px) scale(.96);transform-origin:50% 0}.pc-tip.below.show{transform:translate(-50%,14px) scale(1)}',
+      '.pc-tip.jump{transition:opacity .16s ease,transform .2s cubic-bezier(.2,.9,.3,1.2),visibility 0s .16s}',
+      '.pc-th{display:block;font-weight:700;font-size:13px;margin:0 0 4px}',
+      '.pc-tr{display:flex;gap:7px;align-items:baseline;margin-top:2px}.pc-tr i{flex:none;width:9px;height:9px;border-radius:3px;transform:translateY(1px)}',
+      '.pc-tr em{display:block;font-style:normal;color:var(--muted,#666);font-size:12.5px}.pc-tr em b{color:var(--text,var(--ink,#111));font-weight:600}',
+      '.pc-tf{display:block;margin-top:7px;padding-top:6px;border-top:1px solid var(--hl,var(--line,rgba(0,0,0,.1)));font-size:12px;font-weight:600;color:var(--c,var(--text,var(--ink,#111)))}',
+      '.pc-tf::after{content:" \\2192"}',
+      '.pc-band{transition:fill-opacity .18s}.pc-band.on{fill-opacity:.06}',
+      '.pc-dot{transform-box:fill-box;transform-origin:center;transition:transform .22s cubic-bezier(.3,1.7,.5,1),opacity .18s,stroke-width .18s}',
+      '.pc-dot.on{transform:scale(1.6);stroke-width:2}.pc-mdot.on{transform:scale(1.5)}',
+      'svg.pc-hot .pc-dot:not(.on),svg.pc-hot .pc-bar:not(.on),svg.pc-hot .pc-row:not(.on),svg.pc-hot .pc-grade:not(.on){opacity:.4}',
+      '.pc-bar,.pc-row,.pc-grade{transition:opacity .18s}',
+      '.pc-guide{transition:stroke-opacity .18s}.pc-guide.on{stroke-opacity:.6}',
+      '@keyframes pc-draw{to{stroke-dashoffset:0}}@keyframes pc-up{from{transform:scaleY(0)}}@keyframes pc-right{from{transform:scaleX(0)}}',
+      '@keyframes pc-pop{from{transform:scale(0)}}@keyframes pc-fade{from{opacity:0}}',
+      '.pc-anim .pc-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:pc-draw 1s cubic-bezier(.35,.6,.2,1) calc(.1s + var(--d,0)*.12s) forwards}',
+      '.pc-anim .pc-area{animation:pc-fade .9s ease .35s backwards}',
+      '.pc-anim .pc-dot{animation:pc-pop .4s cubic-bezier(.3,1.6,.5,1) calc(.3s + var(--d,0)*25ms) backwards}',
+      '.pc-anim .pc-bar{transform-box:fill-box;transform-origin:50% 100%;animation:pc-up .6s cubic-bezier(.2,.8,.2,1) calc(var(--d,0)*22ms) backwards}',
+      '.pc-anim .pc-fill{transform-box:fill-box;transform-origin:0 50%;animation:pc-right .8s cubic-bezier(.2,.8,.2,1) calc(.1s + var(--d,0)*60ms) backwards}',
+      '.pc-anim .pc-grade{animation:pc-fade .4s ease .6s backwards}',
+      '@media (prefers-reduced-motion:reduce){.pc-card *,.pc-tip{animation:none!important;transition:none!important}.pc-anim .pc-draw{stroke-dasharray:none;stroke-dashoffset:0}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  function wire(fig) {
+    var el = fig.querySelector('svg');
+    if (!el || !el.querySelector('[data-tip]')) return;
+    var tip = document.createElement('div'), cur = null, kind = 'mouse', armed = null;
+    tip.className = 'pc-tip'; tip.setAttribute('aria-hidden', 'true');
+    fig.appendChild(tip);
+    function hitOf(e) { var t = e.target; return t && t.closest ? t.closest('[data-tip]') : null; }
+    function lit(h) {
+      Array.prototype.forEach.call(el.querySelectorAll('.on'), function (n) { n.classList.remove('on'); });
+      if (h) Array.prototype.forEach.call(el.querySelectorAll('[data-i="' + h.getAttribute('data-i') + '"]'), function (n) { n.classList.add('on'); });
+      el.classList.toggle('pc-hot', !!h);
+    }
+    function place(h) {
+      var vb = el.viewBox.baseVal, r = el.getBoundingClientRect(), f = fig.getBoundingClientRect(), k = r.width / vb.width;
+      var x = r.left - f.left + (+h.getAttribute('data-x')) * k, y = r.top - f.top + (+h.getAttribute('data-y')) * k;
+      var tw = tip.offsetWidth, th = tip.offsetHeight, pad = 4;
+      x = Math.max(tw / 2 + pad, Math.min(f.width - tw / 2 - pad, x));
+      // above the point if it fits on screen (it may hang over the card's top edge), under it if not
+      var below = f.top + y - th - 16 < 8;
+      tip.classList.toggle('below', below);
+      tip.style.left = x.toFixed(1) + 'px'; tip.style.top = y.toFixed(1) + 'px';
+    }
+    function show(h) {
+      if (cur !== h) {
+        var was = cur;
+        cur = h; tip.innerHTML = h.getAttribute('data-tip');
+        tip.classList.toggle('jump', !was);   // first show: appear in place, then glide between points
+        lit(h);
+      }
+      place(h);
+      tip.classList.add('show');
+    }
+    function hide() { cur = null; armed = null; tip.classList.remove('show'); lit(null); }
+    function go(h) { var u = h && h.getAttribute('data-href'); if (u) location.href = u; }
+    el.addEventListener('pointerdown', function (e) { kind = e.pointerType || 'mouse'; armed = kind === 'mouse' ? null : cur; });
+    el.addEventListener('pointermove', function (e) { if (e.pointerType === 'touch') return; var h = hitOf(e); if (h) show(h); else hide(); });
+    el.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') hide(); });
+    // a tap shows the numbers; tapping the same mock (or topic) again opens it
+    el.addEventListener('click', function (e) {
+      var h = hitOf(e);
+      if (!h) { hide(); return; }
+      if (kind !== 'mouse' && armed !== h) { show(h); armed = h; return; }
+      go(h);
+    });
+    el.addEventListener('focusin', function (e) { var h = hitOf(e); if (h) show(h); });
+    el.addEventListener('focusout', hide);
+    el.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && hitOf(e)) { e.preventDefault(); go(hitOf(e)); } });
+    document.addEventListener('pointerdown', function (e) { if (cur && !fig.contains(e.target)) hide(); }, true);
   }
 
   // ---------------------------------------------------------------- a chart card with "Save as picture"
   function card(svgHtml, name, legend) {
+    css();
     var d = document.createElement('figure');
-    d.className = 'pc-card';
+    d.className = 'pc-card pc-anim';
     d.innerHTML = svgHtml + (legend && legend.length > 1 ? '<figcaption class="pc-legend">' + legend.map(function (l) {
       return '<span><i style="background:' + l.color + '"></i>' + esc(l.name) + '</span>';
     }).join('') + '</figcaption>' : '') + '<button type="button" class="pc-save">Save as picture</button>';
     d.querySelector('.pc-save').addEventListener('click', function () { savePng(d.querySelector('svg'), name, legend); });
+    wire(d);
     return d;
   }
   function bgOf(el) {
@@ -200,9 +394,12 @@
   }
   function savePng(el, name, legend) {
     var vb = el.viewBox.baseVal, extra = legend && legend.length > 1 ? 28 : 0, pad = 16, scale = 2;
-    var clone = el.cloneNode(true);
+    var clone = el.cloneNode(true), bg = bgOf(el);
     clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
-    var color = getComputedStyle(el).color, bg = bgOf(el);
+    // the picture is the chart at rest: nothing lit, no hover targets, dot outlines in the card's colour
+    Array.prototype.forEach.call(clone.querySelectorAll('.pc-hit'), function (n) { n.remove(); });
+    Array.prototype.forEach.call(clone.querySelectorAll('[style^="stroke:var("]'), function (n) { n.setAttribute('style', 'stroke:' + bg); });
+    var color = getComputedStyle(el).color;
     var leg = '', x = pad;
     (extra ? legend : []).forEach(function (l) {
       leg += '<rect x="' + x + '" y="' + (pad + vb.height + 8) + '" width="10" height="10" rx="2" fill="' + l.color + '"/><text x="' + (x + 14) + '" y="' + (pad + vb.height + 17) + '" font-size="13" fill="' + color + '">' + esc(l.name) + '</text>';
@@ -241,6 +438,6 @@
     return d;
   }
 
-  window.JBR_CHARTS = { RANGES: RANGES, attempts: attempts, window: window_, buckets: buckets, tally: tally,
-    lineChart: lineChart, barChart: barChart, mockChart: mockChart, card: card, rangeButtons: rangeButtons, savePng: savePng, onResize: onResize };
+  window.JBR_CHARTS = { RANGES: RANGES, attempts: attempts, window: window_, buckets: buckets, tally: tally, drops: drops,
+    lineChart: lineChart, barChart: barChart, mockChart: mockChart, dropChart: dropChart, card: card, rangeButtons: rangeButtons, savePng: savePng, onResize: onResize };
 })();
