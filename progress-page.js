@@ -5,7 +5,8 @@
   'use strict';
   var S = window.JBR_PROGRESS, C = window.JBR_CHARTS;
   var app = document.getElementById('app');
-  var META = null, range = '3m', only = '';
+  // ?s=<subject> (from a subject site's "See your progress") opens with that subject picked
+  var META = null, range = '3m', only = (/[?&]s=([\w-]+)/.exec(location.search) || [])[1] || '';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
@@ -57,8 +58,8 @@
         var D = C.drops(all, w.from, function (x) { if (!only) return x.s; var t = x.tp.filter(function (t) { return names[t]; })[0]; return t || null; });
         grid.appendChild(C.card(C.dropChart('Where you dropped marks', Object.keys(D).map(function (k) {
           return only ? { name: names[k], got: D[k].got, max: D[k].max, n: D[k].n, color: subj(only).color, href: '/' + only + '/#/practise/' + encodeURIComponent(k) } :
-            { name: subj(k).subject, got: D[k].got, max: D[k].max, n: D[k].n, color: subj(k).color, href: '/' + k + '/#/topics' };
-        }), { go: only ? 'Practise this' : 'See your topics' }), label + ' dropped marks'));
+            { name: subj(k).subject, got: D[k].got, max: D[k].max, n: D[k].n, color: subj(k).color, href: '/progress?s=' + k };
+        }), { go: only ? 'Practise this' : 'See this subject' }), label + ' dropped marks'));
       }
       var inRange = mocks.filter(function (m) { return m.t >= w.from; });
       var mockLegend = [];
@@ -87,7 +88,7 @@
       return r.json();
     }),
     new Promise(function (ok) { S.pull(ok); })
-  ]).then(function (r) { META = r[0]; render(); C.onResize(render); }).catch(function (e) {
+  ]).then(function (r) { META = r[0]; if (only && !META.subjects[only]) only = ''; render(); C.onResize(render); }).catch(function (e) {
     if (e.message !== 'signed out') app.innerHTML = '<p class="loading">Could not load your progress.</p>';
   });
 })();
