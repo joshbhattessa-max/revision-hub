@@ -1,6 +1,6 @@
 /* Progress charts: your marks and the questions you've done over time, where you dropped marks, and your mock papers
-   with the grade logged for each, drawn as SVG from your saved progress. Shared by the subject sites' My topics page and
-   the main site's Progress page (the same file in both). Every chart can be saved as a picture.
+   with the grade logged for each, drawn as SVG from your saved progress, for the main site's Progress page.
+   Every chart can be saved as a picture.
    Hover (or tap) anything for the numbers behind it; a mock paper's dot and a topic's bar open what they show. */
 (function () {
   'use strict';
