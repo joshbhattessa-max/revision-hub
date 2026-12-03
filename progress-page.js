@@ -76,8 +76,8 @@
             '</td><td>' + Math.round(m.pct * 100) + '%</td><td>' + esc(m.grade || '–') + '</td><td>' + (h ? '<a class="pg-open" href="' + esc(h) + '">Open</a>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></section>'));
     }
-    var dl = el('<div class="pg-stats"><button type="button" class="pc-save pg-dl">Download stats</button></div>');
-    dl.querySelector('button').addEventListener('click', function () { download(stats(P)); });
+    var dl = el('<div class="pg-stats"><button type="button" class="pc-save pg-dl">Download stats</button><span class="pg-dl-msg" role="status"></span></div>');
+    dl.querySelector('button').addEventListener('click', function () { downloadStats(this, dl.querySelector('.pg-dl-msg')); });
     root.appendChild(dl);
     root.appendChild(el('<footer><p>Only the questions you\'ve done and the mock papers you\'ve handed in are saved, to your account. Each question keeps its last 8 attempts.</p><nav class="site-foot" aria-label="About this site"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms and Conditions</a><a href="#" data-cookie-settings>Cookie settings</a><span class="foot-email">contact@jbrevision.co.uk</span></nav></footer>'));
     app.innerHTML = '';
@@ -104,7 +104,8 @@
     var x = (subj(s).topics || []).filter(function (r) { return r[0] === t; })[0];
     return x ? x[1] : t;
   }
-  function stats(P) {
+  // T: your time on the site from /api/activity ({ setup, since, total, sites }), or null if it couldn't be read
+  function stats(P, T) {
     var all = C.attempts(P, null), mocksAll = P.mocks || [], now = Date.now();
     var keys = Object.keys(META.subjects).filter(function (k) { return all.some(function (x) { return x.s === k; }) || mocksAll.some(function (m) { return m.s === k; }); });
     var cols = [null].concat(keys), rows = [];
@@ -163,10 +164,18 @@
     row('Best score', f(function (d) { return d.best ? pct(d.best.got, d.best.max) + (d.best.grade ? ', grade ' + d.best.grade : '') + ' (' + dayKey(d.best.t) + ')' : ''; }));
     row('Latest score', f(function (d) { return d.last ? pct(d.last.got, d.last.max) + (d.last.grade ? ', grade ' + d.last.grade : '') + ' (' + dayKey(d.last.t) + ')' : ''; }));
     row('Papers shared with a code', f(function (d) { return d.ms.filter(function (x) { return x.share; }).length; }));
+    // time: minutes on the site (counted from when that started), plus each mock paper's full length. A mock sat on
+    // screen after counting started is already in the site time, so only printed ones (and older ones) are added.
+    var since = T && T.setup && T.since ? new Date(T.since + 'T00:00:00Z').getTime() : Infinity;
+    function site(k) { return T && T.setup ? (k ? T.sites[k] || 0 : T.total || 0) : null; }
+    function mockMins(d) { return d.mk.reduce(function (a, x) { return a + (x.minutes || 0); }, 0); }
+    function extra(d) { return d.mk.reduce(function (a, x) { return a + (!x.used || x.t < since ? x.minutes || 0 : 0); }, 0); }
     head('Time');
-    row('Time spent on timed mock papers', f(function (d) { return mins(d.used); }));
-    row('Time allowed on those papers', f(function (d) { return mins(d.allowed); }));
-    row('Timed mock papers', f(function (d) { return d.mk.filter(function (x) { return x.used; }).length; }));
+    row('Total time spent', f(function (d, k) { return mins((site(k) || 0) + extra(d)); }));
+    row('Time on the site', f(function (d, k) { return site(k) == null ? 'Not recorded' : mins(site(k)); }));
+    row('Time on mock papers (each paper\'s full length)', f(function (d) { return mins(mockMins(d)); }));
+    row('Time used on mocks sat on screen', f(function (d) { return mins(d.used); }));
+    row('Mock papers printed or sat on paper', f(function (d) { return d.mk.filter(function (x) { return !x.used; }).length; }));
     row('Days you studied', f(function (d) { return Object.keys(d.days).length; }));
     row('Current streak (days in a row)', f(function (d) { return d.st.cur; }));
     row('Longest streak (days in a row)', f(function (d) { return d.st.best; }));
@@ -174,17 +183,158 @@
     row('First thing saved', f(function (d) { return d.first ? dayKey(d.first) : ''; }));
     row('Last thing saved', f(function (d) { return d.lastT ? dayKey(d.lastT) : ''; }));
     rows.push([]);
-    rows.push(['Made ' + dayKey(now) + ' from the progress saved to your account, all time. Each question keeps its last 8 attempts, and time is only recorded for mock papers you sit timed.']);
+    rows.push(['Made ' + dayKey(now) + ' from the progress saved to your account, all time. Each question keeps its last 8 attempts. ' +
+      (T && T.setup && T.since ? 'Time on the site is counted from ' + T.since + ' (a minute for each minute a page is open and on screen). ' : 'Time on the site isn\'t being recorded yet. ') +
+      'Total time spent is the time on the site plus the full length of every mock paper you printed or did before that.']);
     return rows;
   }
-  function download(rows) {
-    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'jb-revision-stats-' + dayKey(Date.now()) + '.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  // the stats as a PDF (made here in the browser with pdf-lib, the copy the site already has for dark papers):
+  // everything for all subjects together, a table comparing subjects, then a section for each subject
+  function loadPdfLib() {
+    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+    return new Promise(function (ok, no) {
+      var sc = document.createElement('script');
+      sc.src = '/vendor/pdf-lib-1.17.1.min.js';
+      sc.onload = function () { window.PDFLib ? ok(window.PDFLib) : no(new Error('pdf-lib missing')); };
+      sc.onerror = function () { no(new Error('pdf-lib failed to load')); };
+      document.head.appendChild(sc);
+    });
   }
+  function downloadStats(btn, msg) {
+    btn.disabled = true; msg.textContent = ' Making your PDF…';
+    var time = fetch('/api/activity', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    Promise.all([time, loadPdfLib()]).then(function (r) {
+      return statsPdf(stats(S.get(), r[0]), r[1]);
+    }).then(function (bytes) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      a.download = 'jb-revision-stats-' + dayKey(Date.now()) + '.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      msg.textContent = '';
+    }).catch(function () {
+      msg.textContent = ' Couldn\'t make the PDF. Check your connection and try again.';
+    }).then(function () { btn.disabled = false; });
+  }
+  function statsPdf(rows, L) {
+    // rows (from stats()): a header row, then a one-cell row naming each section, stat rows, and a note at the end
+    var cols = rows[0].slice(1), keys = [null].concat(cols.slice(1).map(function (name) {
+      return Object.keys(META.subjects).filter(function (k) { return subj(k).subject === name; })[0];
+    }));
+    var secs = [], note = '';
+    rows.slice(1).forEach(function (r) {
+      if (!r.length) return;
+      if (r.length === 1) { if (/^Made /.test(r[0])) note = r[0]; else secs.push({ name: r[0], rows: [] }); return; }
+      secs[secs.length - 1].rows.push(r);
+    });
+    function val(label, c) {
+      for (var i = 0; i < secs.length; i++) for (var j = 0; j < secs[i].rows.length; j++) if (secs[i].rows[j][0] === label) return secs[i].rows[j][c + 1];
+      return '';
+    }
+    function rgb(hex) { var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); var n = m ? parseInt(m[1], 16) : 0x555555; return L.rgb((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); }
+    // the standard PDF fonts only have Western European letters: anything else becomes a plain stand-in
+    function clean(t) { return String(t == null ? '' : t).replace(/[→]/g, '->').replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…]/g, '?'); }
+
+    return L.PDFDocument.create().then(function (doc) {
+      return Promise.all([doc.embedFont(L.StandardFonts.Helvetica), doc.embedFont(L.StandardFonts.HelveticaBold)]).then(function (f) {
+        var R = f[0], Bd = f[1], W = 595.28, H = 841.89, M = 50, INK = L.rgb(0.07, 0.07, 0.08), MUTED = L.rgb(0.45, 0.45, 0.48), LINE = L.rgb(0.88, 0.88, 0.9);
+        var page = null, y = 0, n = 0;
+        function fit(t, font, size, w) {
+          t = clean(t);
+          if (font.widthOfTextAtSize(t, size) <= w) return t;
+          while (t.length > 1 && font.widthOfTextAtSize(t + '…', size) > w) t = t.slice(0, -1);
+          return t + '…';
+        }
+        function text(t, x, yy, o) {
+          o = o || {};
+          var font = o.bold ? Bd : R, size = o.size || 10, s = o.w ? fit(t, font, size, o.w) : clean(t);
+          if (o.right) x -= font.widthOfTextAtSize(s, size);
+          page.drawText(s, { x: x, y: yy, size: size, font: font, color: o.color || INK });
+        }
+        function newPage() {
+          page = doc.addPage([W, H]); n++; y = H - M;
+          text('JB Revision · Your stats', M, 28, { size: 8, color: MUTED });
+          text('Page ' + n, W - M, 28, { size: 8, color: MUTED, right: true });
+        }
+        function room(h) { if (y - h < M - 6) newPage(); }
+        function rule(yy, c) { page.drawLine({ start: { x: M, y: yy }, end: { x: W - M, y: yy }, thickness: 0.6, color: c || LINE }); }
+        function heading(t, color) {
+          room(60); y -= 10;
+          if (color) page.drawRectangle({ x: M, y: y - 1, width: 10, height: 10, color: color });
+          text(t, M + (color ? 16 : 0), y, { bold: true, size: 15 });
+          y -= 12;
+        }
+        function list(c) {
+          secs.forEach(function (sec) {
+            var rs = sec.rows.filter(function (r) { return r[c + 1] !== '' && r[c + 1] != null; });
+            if (!rs.length) return;
+            room(46); y -= 14;
+            text(sec.name.toUpperCase(), M, y, { bold: true, size: 8, color: MUTED }); y -= 6; rule(y, INK); y -= 14;
+            rs.forEach(function (r) {
+              room(18);
+              var lw = Math.min(260, R.widthOfTextAtSize(clean(r[0]), 10));
+              text(r[0], M, y, { size: 10, w: 260 });
+              text(r[c + 1], W - M, y, { size: 10, bold: true, right: true, w: W - 2 * M - lw - 16 });
+              y -= 5; rule(y); y -= 11;
+            });
+          });
+        }
+
+        // page 1: the title and all subjects together
+        newPage();
+        text('Your stats', M, y - 22, { bold: true, size: 28 }); y -= 44;
+        text('Everything your saved progress can tell you, all time. Made ' + fmt(Date.now()) + '.', M, y, { size: 10.5, color: MUTED }); y -= 18;
+        heading('All subjects');
+        list(0);
+
+        // a table comparing your subjects
+        if (cols.length > 2) {
+          var T = [['Subject', 'Parts marked', 'Marks got', 'Papers', 'Best paper', 'Time spent']];
+          keys.slice(1).forEach(function (k, i) {
+            T.push([subj(k).subject, val('Question parts marked', i + 1), val('Share of marks got (all attempts)', i + 1) || '–',
+              val('Mock papers handed in', i + 1) + (+val('Past paper marks recorded', i + 1) ? ' + ' + val('Past paper marks recorded', i + 1) : ''),
+              (val('Best score', i + 1) || '–').replace(/ \(.*\)$/, ''), val('Total time spent', i + 1)]);
+          });
+          var cw = [150, 66, 62, 52, 85, W - 2 * M - 415], cx = [M];
+          cw.forEach(function (w, i) { cx.push(cx[i] + w); });
+          room(80); heading('By subject');
+          y -= 14;
+          T.forEach(function (r, ri) {
+            room(18);
+            if (ri) page.drawRectangle({ x: M, y: y - 1, width: 7, height: 7, color: rgb(subj(keys[ri]).color) });
+            r.forEach(function (v, ci) {
+              var head = !ri, x = cx[ci] + (ci === 0 && ri ? 12 : 0);
+              if (ci) text(v, cx[ci + 1] - 4, y, { size: head ? 8 : 9.5, bold: head, color: head ? MUTED : INK, right: true, w: cw[ci] - 6 });
+              else text(v, x, y, { size: head ? 8 : 9.5, bold: true, color: head ? MUTED : INK, w: cw[0] - 14 });
+            });
+            y -= 6; rule(y, ri ? LINE : INK); y -= 12;
+          });
+        }
+
+        // how it's worked out
+        if (note) {
+          room(70); y -= 16;
+          var words = clean(note).split(' '), line = '';
+          words.forEach(function (w) {
+            if (R.widthOfTextAtSize(line + ' ' + w, 8.5) > W - 2 * M) { room(14); text(line, M, y, { size: 8.5, color: MUTED }); y -= 12; line = w; }
+            else line = line ? line + ' ' + w : w;
+          });
+          if (line) { room(14); text(line, M, y, { size: 8.5, color: MUTED }); }
+        }
+
+        // then each subject on its own (with only one subject, that's the same as all subjects)
+        if (keys.length > 2) keys.slice(1).forEach(function (k, i) {
+          newPage();
+          heading(subj(k).subject, rgb(subj(k).color));
+          list(i + 1);
+        });
+
+        doc.setTitle('JB Revision: your stats');
+        return doc.save();
+      });
+    });
+  }
+
 
   Promise.all([
     fetch('/study-meta.json', { credentials: 'same-origin' }).then(function (r) {
