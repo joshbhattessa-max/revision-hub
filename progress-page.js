@@ -76,10 +76,114 @@
             '</td><td>' + Math.round(m.pct * 100) + '%</td><td>' + esc(m.grade || '–') + '</td><td>' + (h ? '<a class="pg-open" href="' + esc(h) + '">Open</a>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></section>'));
     }
+    var dl = el('<div class="pg-stats"><button type="button" class="pc-save pg-dl">Download stats</button></div>');
+    dl.querySelector('button').addEventListener('click', function () { download(stats(P)); });
+    root.appendChild(dl);
     root.appendChild(el('<footer><p>Only the questions you\'ve done and the mock papers you\'ve handed in are saved, to your account. Each question keeps its last 8 attempts.</p><nav class="site-foot" aria-label="About this site"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms and Conditions</a><a href="#" data-cookie-settings>Cookie settings</a><span class="foot-email">contact@jbrevision.co.uk</span></nav></footer>'));
     app.innerHTML = '';
     app.appendChild(root);
     window.scrollTo(0, y);
+  }
+
+  // ---------------------------------------------------------------- Download stats
+  // every number your saved progress can give, all time, as a table: one row per stat, a column for all subjects
+  // together and one for each subject you've used. Opens in Excel, Numbers or Google Sheets.
+  var DAY = 864e5;
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function pct(g, m) { return m ? Math.round(1000 * g / m) / 10 + '%' : ''; }
+  function mins(n) { if (!n) return '0 min'; var h = Math.floor(n / 60); return (h ? h + ' h ' : '') + (n % 60) + ' min'; }
+  function streaks(days) {
+    var ks = Object.keys(days).sort(), best = 0, run = 0, prev = null;
+    ks.forEach(function (k) { var t = new Date(k + 'T12:00:00').getTime(); run = prev != null && Math.round((t - prev) / DAY) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = t; });
+    var cur = 0, d = new Date();
+    if (!days[dayKey(d)]) d.setDate(d.getDate() - 1);   // today not done yet: the streak still counts up to yesterday
+    while (days[dayKey(d)]) { cur++; d.setDate(d.getDate() - 1); }
+    return { best: best, cur: cur };
+  }
+  function topicName(s, t) {
+    var x = (subj(s).topics || []).filter(function (r) { return r[0] === t; })[0];
+    return x ? x[1] : t;
+  }
+  function stats(P) {
+    var all = C.attempts(P, null), mocksAll = P.mocks || [], now = Date.now();
+    var keys = Object.keys(META.subjects).filter(function (k) { return all.some(function (x) { return x.s === k; }) || mocksAll.some(function (m) { return m.s === k; }); });
+    var cols = [null].concat(keys), rows = [];
+    function row(name, fn) { rows.push([name].concat(cols.map(function (k) { var v = fn(k); return v == null ? '' : v; }))); }
+    function head(name) { rows.push([]); rows.push([name]); }
+    var D = cols.map(function (k) {
+      var at = all.filter(function (x) { return !k || x.s === k; });
+      var items = Object.keys(P.items || {}).filter(function (id) { return !S.mine || S.mine(id); }).map(function (id) { return P.items[id]; }).filter(function (v) { return v && (!k || v.s === k); });
+      var ms = mocksAll.filter(function (m) { return !k || m.s === k; }), mk = ms.filter(function (m) { return m.kind !== 'pp'; }), pp = ms.filter(function (m) { return m.kind === 'pp'; });
+      var g = 0, m = 0, full = 0, zero = 0, days = {}, per = {}, tp = {};
+      at.forEach(function (x) {
+        g += Math.min(x.g, x.m); m += x.m; if (x.m && x.g >= x.m) full++; if (!x.g) zero++;
+        var d = dayKey(x.t); days[d] = 1; per[d] = (per[d] || 0) + 1;
+        var t = x.tp[0];
+        if (t) { var y = tp[x.s + '|' + t] = tp[x.s + '|' + t] || { s: x.s, t: t, g: 0, m: 0 }; y.g += Math.min(x.g, x.m); y.m += x.m; }
+      });
+      ms.forEach(function (x) { days[dayKey(x.t)] = 1; });
+      var lg = 0, lm = 0;
+      items.forEach(function (v) { lg += Math.min(v.g, v.m); lm += v.m; });
+      var nTopics = Object.keys(tp).length, tps = Object.keys(tp).map(function (k2) { return tp[k2]; }).filter(function (y) { return y.m >= 5; }).sort(function (a, b) { return b.g / b.m - a.g / a.m; });
+      var busy = Object.keys(per).sort(function (a, b) { return per[b] - per[a]; })[0];
+      var used = mk.reduce(function (a, x) { return a + (x.used || 0); }, 0), allowed = mk.reduce(function (a, x) { return a + (x.used ? x.minutes || 0 : 0); }, 0);
+      var mg = ms.reduce(function (a, x) { return a + x.got; }, 0), mm = ms.reduce(function (a, x) { return a + x.max; }, 0);
+      var best = ms.reduce(function (a, x) { return !a || x.pct > a.pct ? x : a; }, null), last = ms[ms.length - 1];
+      var times = at.map(function (x) { return x.t; }).concat(ms.map(function (x) { return x.t; }));
+      return { nTopics: nTopics, at: at, items: items, g: g, m: m, full: full, zero: zero, days: days, busy: busy, per: per, tps: tps, lg: lg, lm: lm, ms: ms, mk: mk, pp: pp,
+        used: used, allowed: allowed, mg: mg, mm: mm, best: best, last: last, st: streaks(days),
+        first: times.length ? Math.min.apply(null, times) : null, lastT: times.length ? Math.max.apply(null, times) : null,
+        recent: function (n) { return at.filter(function (x) { return x.t >= now - n * DAY; }).length; } };
+    });
+    function f(fn) { return function (k) { return fn(D[cols.indexOf(k)], k); }; }
+    rows.push(['Stat'].concat(cols.map(function (k) { return k ? subj(k).subject : 'All subjects'; })));
+    head('Questions');
+    row('Question parts marked', f(function (d) { return d.items.length; }));
+    row('Attempts marked (counting repeats)', f(function (d) { return d.at.length; }));
+    row('Question parts done more than once', f(function (d) { return d.items.filter(function (v) { return v.h && v.h.length > 1; }).length; }));
+    row('Marks got (all attempts)', f(function (d) { return d.g; }));
+    row('Marks available (all attempts)', f(function (d) { return d.m; }));
+    row('Marks dropped (all attempts)', f(function (d) { return d.m - d.g; }));
+    row('Share of marks got (all attempts)', f(function (d) { return pct(d.g, d.m); }));
+    row('Share of marks got (latest attempt at each part)', f(function (d) { return pct(d.lg, d.lm); }));
+    row('Full-mark attempts', f(function (d) { return d.full; }));
+    row('Zero-mark attempts', f(function (d) { return d.zero; }));
+    row('Attempts in the last 7 days', f(function (d) { return d.recent(7); }));
+    row('Attempts in the last 30 days', f(function (d) { return d.recent(30); }));
+    row('Topics practised', f(function (d) { return d.nTopics; }));
+    row('Strongest topic (5+ marks)', f(function (d) { var y = d.tps[0]; return y ? topicName(y.s, y.t) + ' (' + pct(y.g, y.m) + ')' : ''; }));
+    row('Weakest topic (5+ marks)', f(function (d) { var y = d.tps[d.tps.length - 1]; return y && d.tps.length > 1 ? topicName(y.s, y.t) + ' (' + pct(y.g, y.m) + ')' : ''; }));
+    head('Mock papers and past papers');
+    row('Mock papers handed in', f(function (d) { return d.mk.length; }));
+    row('Past paper marks recorded', f(function (d) { return d.pp.length; }));
+    row('Marks got (all papers)', f(function (d) { return d.mg; }));
+    row('Marks available (all papers)', f(function (d) { return d.mm; }));
+    row('Share of marks got (all papers)', f(function (d) { return pct(d.mg, d.mm); }));
+    row('Average score per paper', f(function (d) { return d.ms.length ? pct(d.ms.reduce(function (a, x) { return a + x.pct; }, 0), d.ms.length) : ''; }));
+    row('Best score', f(function (d) { return d.best ? pct(d.best.got, d.best.max) + (d.best.grade ? ', grade ' + d.best.grade : '') + ' (' + dayKey(d.best.t) + ')' : ''; }));
+    row('Latest score', f(function (d) { return d.last ? pct(d.last.got, d.last.max) + (d.last.grade ? ', grade ' + d.last.grade : '') + ' (' + dayKey(d.last.t) + ')' : ''; }));
+    row('Papers shared with a code', f(function (d) { return d.ms.filter(function (x) { return x.share; }).length; }));
+    head('Time');
+    row('Time spent on timed mock papers', f(function (d) { return mins(d.used); }));
+    row('Time allowed on those papers', f(function (d) { return mins(d.allowed); }));
+    row('Timed mock papers', f(function (d) { return d.mk.filter(function (x) { return x.used; }).length; }));
+    row('Days you studied', f(function (d) { return Object.keys(d.days).length; }));
+    row('Current streak (days in a row)', f(function (d) { return d.st.cur; }));
+    row('Longest streak (days in a row)', f(function (d) { return d.st.best; }));
+    row('Busiest day', f(function (d) { return d.busy ? d.busy + ' (' + d.per[d.busy] + ' attempts)' : ''; }));
+    row('First thing saved', f(function (d) { return d.first ? dayKey(d.first) : ''; }));
+    row('Last thing saved', f(function (d) { return d.lastT ? dayKey(d.lastT) : ''; }));
+    rows.push([]);
+    rows.push(['Made ' + dayKey(now) + ' from the progress saved to your account, all time. Each question keeps its last 8 attempts, and time is only recorded for mock papers you sit timed.']);
+    return rows;
+  }
+  function download(rows) {
+    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'jb-revision-stats-' + dayKey(Date.now()) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
 
   Promise.all([
