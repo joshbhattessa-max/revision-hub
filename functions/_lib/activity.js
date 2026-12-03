@@ -5,6 +5,8 @@
 //             exam paper when it's a question page). Kept 90 days.
 //   presence: one row per account: the page it's on now and when it was last active (a heartbeat every minute while
 //             a page is open and on screen).
+//   usage:    minutes on the site per account, day and subject site (each heartbeat adds one), for your own
+//             "time on the site" in Download stats. Kept while the account exists.
 
 export const KEEP_DAYS = 90;
 export const SITES = { chemistry: 'Chemistry', biology: 'Biology', physics: 'Physics', maths: 'Maths', geography: 'Geography',
@@ -25,6 +27,8 @@ export function schema(d) {
       d.prepare('CREATE INDEX IF NOT EXISTS events_t ON events (t)'),
       d.prepare(`CREATE TABLE IF NOT EXISTS presence (account TEXT PRIMARY KEY, username TEXT, t INTEGER NOT NULL, since INTEGER,
         site TEXT, page TEXT, title TEXT, device TEXT)`),
+      d.prepare(`CREATE TABLE IF NOT EXISTS usage (account TEXT NOT NULL, day TEXT NOT NULL, site TEXT NOT NULL, minutes INTEGER NOT NULL,
+        PRIMARY KEY (account, day, site))`),
     ]).catch(e => { ready = null; throw e; });
   }
   return ready;
@@ -51,5 +55,6 @@ export async function forget(env, accountId) {
   await d.batch([
     d.prepare('DELETE FROM events WHERE account = ?').bind(accountId),
     d.prepare('DELETE FROM presence WHERE account = ?').bind(accountId),
+    d.prepare('DELETE FROM usage WHERE account = ?').bind(accountId),
   ]);
 }
