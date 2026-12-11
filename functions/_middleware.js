@@ -19,6 +19,8 @@ const OPEN = new Set(['/login', '/login.html', '/login.js', '/hub.css', '/look.c
 const DURING_MAINTENANCE = new Set(['/press.js', '/og.png', '/sitemap.xml', '/login.js', '/hub.css', '/look.css', '/look.js', '/fonts.css', '/favicon.svg', '/favicon-32.png', '/favicon-32-dark.png', '/apple-touch-icon.png',
   '/api/login', '/api/logout', '/api/status', '/privacy', '/privacy.html', '/terms', '/terms.html']);
 const MTS = p => ['/mts', '/mts.html', '/mts.js', '/mts-nav.js', '/api/mts'].includes(p) || p.startsWith('/api/mts/');
+// the admin-only games (/games/): the admin account only; for anyone else the page doesn't exist
+const GAMES = p => p === '/games' || p.startsWith('/games/');
 const ADMIN = p => p === '/admin' || p === '/admin.html' || p === '/admin.js' || p === '/admin.css' || p.startsWith('/api/admin/') || p.startsWith('/v/');
 // the deployment log's CSV and PDF records for the owner's Google Sheet: no sign-in (Google fetches them), the key in
 // the address protects them (functions/deploys/)
@@ -98,6 +100,10 @@ export async function onRequest(ctx) {
   if (ADMIN(path) && session.role !== 'admin') {
     return path.startsWith('/api/') ? json({ error: 'Admin only' }, 403) : Response.redirect(url.origin + '/', 302);
   }
+  // the games are for the admin account only: everyone else gets the 404 page
+  if (GAMES(path) && session.role !== 'admin') {
+    return new Response(notFoundPage(url.pathname), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
   // the revision planner was removed: old links and bookmarks go to the home page
   if (path === '/planner' || path === '/planner.html') return Response.redirect(url.origin + '/', 302);
   // MTS Resources is only for accounts the admin gave access to: for anyone else it doesn't exist (functions/_lib/mts.js)
@@ -142,7 +148,7 @@ export async function onRequest(ctx) {
   // (a past version keeps its own pages as they were, without today's cookie popup; the admin console stays bare HTML
   // with no CSS, so it gets none of the styled popups either)
   if (path.startsWith('/v/') || path === '/admin' || path === '/admin.html') return out;
-  return session.mockfix ? withFix(withConsent(out, true, session.note, session.mts), ctx.env, session.accountId) : withConsent(out, true, session.note, session.mts);
+  return session.mockfix ? withFix(withConsent(out, true, session.note, session.mts, session.role === 'admin'), ctx.env, session.accountId) : withConsent(out, true, session.note, session.mts, session.role === 'admin');
 }
 
 // the admin removed or corrected one of this account's mocks: the page fixes the browser's copy of its progress first,
@@ -174,10 +180,10 @@ async function fresh(ctx, path) {
 // also get activity.js, which tells the admin console's Activity tab what's being opened (functions/api/activity.js),
 // and note.js while a message from the admin console is waiting for them (functions/api/note.js), and mts-nav.js
 // (the MTS Resources link in the top bar) only for accounts the admin gave access to (functions/_lib/mts.js)
-function withConsent(res, signedIn, note, mts) {
+function withConsent(res, signedIn, note, mts, admin) {
   if (res.status !== 200 || !(res.headers.get('content-type') || '').includes('text/html')) return res;
   const scripts = '<script src="/consent.js?v=2" defer></script><script src="/press.js?v=2" defer></script>' + (signedIn ? '<script src="/activity.js?v=1" defer></script>' : '') +
-    (note ? '<script src="/note.js?v=4" defer></script>' : '') + (mts ? '<script src="/mts-nav.js?v=1" defer></script>' : '');
+    (note ? '<script src="/note.js?v=4" defer></script>' : '') + (mts ? '<script src="/mts-nav.js?v=1" defer></script>' : '') + (admin ? '<script src="/games/nav.js?v=1" defer></script>' : '');
   return new HTMLRewriter().on('body', { element(e) { e.append(scripts, { html: true }); } }).transform(res);
 }
 
