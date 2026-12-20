@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>JBR stats</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0e0e10">
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="fonts.css?v=3">
+  <link rel="stylesheet" href="stats.css?v=1">
+</head>
+<body>
+  <!-- Admin only (functions/_middleware.js). The hidden mock and question timers (functions/api/activity.js), laid out
+       for a wide touch screen such as the Corsair Xeneon Edge (2560 x 720) in full screen, and for any other screen. -->
+  <main class="st">
+    <aside class="side card">
+      <div class="brand"><b>JBR</b><span>stats</span><time class="clock"></time></div>
+      <div class="seg" data-name="days" role="group" aria-label="Range">
+        <button type="button" data-v="7">7d</button><button type="button" data-v="30">30d</button><button type="button" data-v="90">90d</button><button type="button" data-v="0">All</button>
+      </div>
+      <div class="seg" data-name="kind" role="group" aria-label="Show">
+        <button type="button" data-v="all">Both</button><button type="button" data-v="mock">Mocks</button><button type="button" data-v="q">Questions</button>
+      </div>
+      <div class="kpis"></div>
+      <div class="tools">
+        <button type="button" class="ic theme" title="Light or dark (T)" aria-label="Light or dark"></button>
+        <button type="button" class="ic full" title="Full screen (F)" aria-label="Full screen"></button>
+        <a class="ic back" href="/admin" title="Admin console" aria-label="Admin console"></a>
+        <span class="upd"></span>
+      </div>
+    </aside>
+    <section class="card p-qday"><header><h2>Questions by date</h2><p class="leg"><i class="k-bar"></i>median time <i class="k-line"></i>score</p></header><div class="plot"></div></section>
+    <section class="card p-mock"><header><h2>Mocks by date</h2><p class="leg"><i class="k-bar acc"></i>download to marked <i class="k-dot ink"></i>score</p></header><div class="plot"></div></section>
+    <section class="card p-subj"><header><h2>By subject</h2><p class="leg">median time · score</p></header><div class="plot"></div></section>
+    <section class="card p-list"><header><h2>Latest</h2><p class="leg"></p></header><div class="plot list"></div></section>
+  </main>
+  <div class="tip" role="tooltip" hidden></div>
+  <script src="stats.js?v=1"></script>
+</body>
+</html>
