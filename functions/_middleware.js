@@ -18,7 +18,7 @@ const OPEN = new Set(['/login', '/login.html', '/login.js', '/hub.css', '/look.c
 // what still works for everyone during maintenance (so an admin can sign in)
 const DURING_MAINTENANCE = new Set(['/press.js', '/og.png', '/sitemap.xml', '/login.js', '/hub.css', '/look.css', '/look.js', '/fonts.css', '/favicon.svg', '/favicon-32.png', '/favicon-32-dark.png', '/apple-touch-icon.png',
   '/api/login', '/api/logout', '/api/status', '/privacy', '/privacy.html', '/terms', '/terms.html']);
-const ADMIN = p => p === '/admin' || p === '/admin.html' || p === '/admin.js' || p === '/admin.css' || p.startsWith('/api/admin/') || p.startsWith('/v/');
+const ADMIN = p => p === '/admin' || p === '/admin.html' || p === '/admin.js' || p === '/admin.css' || /^\/stats(\.html|\.js|\.css)?$/.test(p) || p.startsWith('/api/admin/') || p.startsWith('/v/');
 // the deployment log's CSV and PDF records for the owner's Google Sheet: no sign-in (Google fetches them), the key in
 // the address protects them (functions/deploys/)
 const SHEET = p => p.startsWith('/deploys/');
@@ -133,7 +133,7 @@ export async function onRequest(ctx) {
   if (who) out.headers.append('set-cookie', who);
   // (a past version keeps its own pages as they were, without today's cookie popup; the admin console stays bare HTML
   // with no CSS, so it gets none of the styled popups either)
-  if (path.startsWith('/v/') || path === '/admin' || path === '/admin.html') return out;
+  if (path.startsWith('/v/') || path === '/admin' || path === '/admin.html' || path === '/stats' || path === '/stats.html') return out;
   return session.mockfix ? withFix(withConsent(out, true, session.note), ctx.env, session.accountId) : withConsent(out, true, session.note);
 }
 
@@ -167,7 +167,7 @@ async function fresh(ctx, path) {
 // and note.js while a message from the admin console is waiting for them (functions/api/note.js)
 function withConsent(res, signedIn, note) {
   if (res.status !== 200 || !(res.headers.get('content-type') || '').includes('text/html')) return res;
-  const scripts = '<script src="/consent.js?v=2" defer></script><script src="/press.js?v=2" defer></script>' + (signedIn ? '<script src="/activity.js?v=1" defer></script>' : '') +
+  const scripts = '<script src="/consent.js?v=2" defer></script><script src="/press.js?v=2" defer></script>' + (signedIn ? '<script src="/activity.js?v=2" defer></script>' : '') +
     (note ? '<script src="/note.js?v=4" defer></script>' : '');
   return new HTMLRewriter().on('body', { element(e) { e.append(scripts, { html: true }); } }).transform(res);
 }

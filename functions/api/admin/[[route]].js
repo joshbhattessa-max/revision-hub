@@ -23,6 +23,7 @@
 //   GET    /api/admin/accounts/:id/mocks          its handed-in mocks    GET .../mocks/:mid  one mock's questions + marks per question
 //   PATCH  /api/admin/accounts/:id/mocks/:mid {got, max, grade}    DELETE /api/admin/accounts/:id/mocks/:mid   (_lib/mockfix.js)
 //   POST   /api/admin/accounts/:id/clear-progress   wipe its progress: questions marked, mocks (handed in or started)
+//   GET    /api/admin/stats?days=30            the hidden mock and question timers, for the Stats page (/stats)
 //   GET    /api/admin/activity                 each account: the page it's on now and when it was last active
 //   GET    /api/admin/activity/:id?days=7       one account: its timeline, the exam papers it opened, its handed-in mocks
 //   GET    /api/admin/deploylog                  the deployment log: how many, the last sync, the latest few
@@ -35,7 +36,7 @@ import { forgetMaintenance, maintenance } from '../../_lib/maintenance.js';
 import { forgetTakedown, takedownState } from '../../_lib/takedown.js';
 import { getKeys, newKey, saveKeys, sha256 } from '../../_lib/keys.js';
 import { SOURCES, load as loadDeploys, sync as syncDeploys, upsert as upsertDeploys } from '../../_lib/deploylog.js';
-import { KEEP_DAYS, SITES, db as activityDb, schema as activitySchema } from '../../_lib/activity.js';
+import { KEEP_DAYS, LIMITS, SITES, db as activityDb, schema as activitySchema } from '../../_lib/activity.js';
 import { cleanHtml } from '../../_lib/richtext.js';
 import { applyFix, fixKey, setFixFlag, wipeProgress } from '../../_lib/mockfix.js';
 import { MAX_BULLETS, MAX_LEN, getAuto, getLog, getSubs, listUpd, saveSubs, sendUpdate, setAuto, sinceLast, writeBullets } from '../../_lib/updates.js';
@@ -91,6 +92,7 @@ export async function onRequest(ctx) {
   if (route === 'updates/auto' && method === 'PUT') return json(await setAuto(env, !!body.on));
 
   if (route === 'activity' && method === 'GET') return json(await activityList(env));
+  if (route === 'stats' && method === 'GET') return json(await stats(env, Number(new URL(request.url).searchParams.get('days')) || 0));
   const actRoute = route.match(/^activity\/([\w:-]+)$/);
   if (actRoute && method === 'GET') return json(await activityOf(env, actRoute[1], Number(new URL(request.url).searchParams.get('days')) || 7));
   if (route === 'usage' && method === 'GET') return json(await usage(env, Number(new URL(request.url).searchParams.get('days')) || 30));
@@ -425,6 +427,29 @@ async function usage(env, days) {
 
 // Activity (functions/_lib/activity.js): every account with the page it's on now and when it was last active, newest
 // first, then the accounts that haven't been seen yet
+// The hidden timers (functions/_lib/activity.js, table timers): each one with its account's current name and whether it
+// counts: ok (finished in time), long (over the limit: discarded), open (a mock not handed in yet; past the limit it's
+// discarded as forgotten)
+async function stats(env, days) {
+  const d = activityDb(env);
+  if (!d) return { setup: false };
+  await activitySchema(d);
+  const since = days > 0 ? Date.now() - days * 864e5 : 0, now = Date.now();
+  const [r, accounts] = await Promise.all([
+    d.prepare('SELECT account, username, kind, site, ref, title, start, end, ms, got, max, minutes FROM timers WHERE start >= ? ORDER BY start DESC LIMIT 20000').bind(since).all(),
+    getAccounts(env),
+  ]);
+  const names = {};
+  accounts.forEach(a => { names[a.id] = a.username; });
+  const rows = (r.results || []).map(x => {
+    const lim = LIMITS[x.kind] || LIMITS.q;
+    const status = x.end == null ? (now - x.start > lim ? 'long' : 'open') : (x.ms > lim ? 'long' : 'ok');
+    return { kind: x.kind, site: x.site, ref: x.ref, title: x.title || '', user: names[x.account] || x.username || '(deleted)',
+      start: x.start, end: x.end, ms: x.ms, got: x.got, max: x.max, minutes: x.minutes, status };
+  });
+  return { setup: true, now, days, limits: LIMITS, sites: SITES, rows };
+}
+
 async function activityList(env) {
   const d = activityDb(env), accounts = await getAccounts(env);
   if (!d) return { setup: false, people: [] };

@@ -1,12 +1,14 @@
 // POST /api/activity {k: "view" | "beat", p: path, h: hash, t: title}: sent by activity.js on every page of the main
 // site and the subject sites while you're signed in. "view" is a page opened (a row in the timeline and the page
 // you're on now); "beat" says the page is still open and on screen (last activity, and a minute of time on the site).
+// {k: "mock" | "mockdone" | "q", ...}: the hidden timers for the admin Stats page (see timer() below).
 // GET /api/activity: your own time on the site, { setup, since, total, sites: { site: minutes } } (for Download stats).
 // See functions/_lib/activity.js.
 import { json } from '../_lib/auth.js';
 import { db, paperOf, schema, siteOf } from '../_lib/activity.js';
 
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : null;
 
 export async function onRequestGet(ctx) {
   const d = db(ctx.env), s = ctx.data.session;
@@ -24,6 +26,7 @@ export async function onRequestPost(ctx) {
   const d = db(ctx.env), s = ctx.data.session;
   if (!d || !s) return json({ ok: false }, 202);
   const body = await ctx.request.json().catch(() => null);
+  if (body && ['mock', 'mockdone', 'q'].includes(body.k)) return timer(ctx, d, s, body);
   if (!body || !['view', 'beat'].includes(body.k)) return json({ error: 'Nothing to record.' }, 400);
   const path = str(body.p, 200), hash = str(body.h, 200), title = str(body.t, 200).trim();
   if (!path.startsWith('/')) return json({ error: 'Nothing to record.' }, 400);
@@ -51,6 +54,32 @@ export async function onRequestPost(ctx) {
         site = excluded.site, page = excluded.page, title = CASE WHEN excluded.title = '' THEN presence.title ELSE excluded.title END,
         device = excluded.device`)
       .bind(s.accountId, s.username, now, now, site, page, title, device).run();
+  }
+  return json({ ok: true });
+}
+
+// The hidden timers (functions/_lib/activity.js, table timers), sent by activity.js:
+//   mock      a mock's PDF was made: its timer starts now (only the first time; later prints change nothing)
+//   mockdone  that mock was handed in with its marks: its timer stops now, with the score
+//   q         a question was marked: how long since its page was opened (v, the page's own clock when it opened,
+//             tells visits apart; marking more parts in the same visit updates the same row)
+async function timer(ctx, d, s, body) {
+  const site = siteOf(str(body.p, 200)), ref = str(body.id, 120), now = Date.now();
+  if (!site || !ref) return json({ error: 'Nothing to record.' }, 400);
+  const title = str(body.t, 200).trim(), got = num(body.got, 0, 1e4), max = num(body.max, 0, 1e4);
+  await schema(d);
+  if (body.k === 'mock') {
+    await d.prepare(`INSERT INTO timers (account, username, kind, site, ref, v, title, start) VALUES (?, ?, 'mock', ?, ?, 0, ?, ?)
+      ON CONFLICT DO NOTHING`).bind(s.accountId, s.username, site, ref, title, now).run();
+  } else if (body.k === 'mockdone') {
+    await d.prepare(`UPDATE timers SET end = ?, ms = ? - start, got = ?, max = ?, minutes = ? WHERE account = ? AND kind = 'mock'
+      AND site = ? AND ref = ? AND v = 0 AND end IS NULL`).bind(now, now, got, max, num(body.minutes, 0, 1000), s.accountId, site, ref).run();
+  } else {
+    const ms = num(body.ms, 0, 30 * 864e5), v = num(body.v, 0, 1e14);
+    if (ms === null || v === null) return json({ error: 'Nothing to record.' }, 400);
+    await d.prepare(`INSERT INTO timers (account, username, kind, site, ref, v, title, start, end, ms, got, max) VALUES (?, ?, 'q', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (account, kind, site, ref, v) DO UPDATE SET end = excluded.end, ms = MAX(timers.ms, excluded.ms), got = excluded.got, max = excluded.max`)
+      .bind(s.accountId, s.username, site, ref, Math.round(v), title, now - ms, now, Math.round(ms), got, max).run();
   }
   return json({ ok: true });
 }

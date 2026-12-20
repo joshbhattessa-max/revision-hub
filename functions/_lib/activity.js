@@ -7,12 +7,19 @@
 //             a page is open and on screen).
 //   usage:    minutes on the site per account, day and subject site (each heartbeat adds one), for your own
 //             "time on the site" in Download stats. Kept while the account exists.
+//   timers:   hidden timings for the admin Stats page (/stats), never shown to the account itself. A mock: from the
+//             first time its PDF is made (printed/downloaded) to when it's handed in with its marks. A question: from
+//             opening its page to marking it. Kept while the account exists. Timings longer than the limits below
+//             (a paper left in a bag, a tab left open overnight) are kept but discarded from the stats.
 
 export const KEEP_DAYS = 90;
 export const SITES = { chemistry: 'Chemistry', biology: 'Biology', physics: 'Physics', maths: 'Maths', geography: 'Geography',
   'computer-science': 'Computer Science', spanish: 'Spanish',
   'english-language': 'English Language', 'english-literature': 'English Literature',
   history: 'History', 'religious-studies': 'Religion and Philosophy', pe: 'Sports Science (PE)', 'design-technology': 'Design and Technology', french: 'French' };
+
+// longer than this and the timing doesn't count (the stats page says how many were discarded)
+export const LIMITS = { mock: 3 * 864e5, q: 60 * 60000 };
 
 export const db = env => env.ACTIVITY_DB || null;
 
@@ -29,6 +36,10 @@ export function schema(d) {
         site TEXT, page TEXT, title TEXT, device TEXT)`),
       d.prepare(`CREATE TABLE IF NOT EXISTS usage (account TEXT NOT NULL, day TEXT NOT NULL, site TEXT NOT NULL, minutes INTEGER NOT NULL,
         PRIMARY KEY (account, day, site))`),
+      d.prepare(`CREATE TABLE IF NOT EXISTS timers (account TEXT NOT NULL, username TEXT, kind TEXT NOT NULL, site TEXT NOT NULL,
+        ref TEXT NOT NULL, v INTEGER NOT NULL, title TEXT, start INTEGER NOT NULL, end INTEGER, ms INTEGER, got REAL, max REAL,
+        minutes INTEGER, PRIMARY KEY (account, kind, site, ref, v))`),
+      d.prepare('CREATE INDEX IF NOT EXISTS timers_start ON timers (start)'),
     ]).catch(e => { ready = null; throw e; });
   }
   return ready;
@@ -56,5 +67,6 @@ export async function forget(env, accountId) {
     d.prepare('DELETE FROM events WHERE account = ?').bind(accountId),
     d.prepare('DELETE FROM presence WHERE account = ?').bind(accountId),
     d.prepare('DELETE FROM usage WHERE account = ?').bind(accountId),
+    d.prepare('DELETE FROM timers WHERE account = ?').bind(accountId),
   ]);
 }
