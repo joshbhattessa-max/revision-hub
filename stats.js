@@ -82,23 +82,22 @@
     var ax = axis(Math.max.apply(null, pts.map(function (p) { return p.med || 0; })) || 60e3);
     for (var v = 0; v <= ax.top; v += ax.step) {
       var y = T + H - v / ax.top * H;
-      add(g.s, 'line', { x1: L, x2: L + W, y1: y, y2: y, class: 'ax' });
-      add(g.s, 'text', { x: L - 8, y: y + 4, 'text-anchor': 'end' }, dur(v));
+      if (v === 0) add(g.s, 'line', { x1: L, x2: L + W, y1: y, y2: y, class: 'ax' });
+      if (v === 0 || v + ax.step > ax.top) add(g.s, 'text', { x: L - 8, y: y + 4, 'text-anchor': 'end' }, dur(v));
     }
-    [0, .5, 1].forEach(function (p) { add(g.s, 'text', { x: L + W + 8, y: T + H - p * H + 4 }, Math.round(p * 100) + '%'); });
-    var bw = W / pts.length, every = Math.ceil(pts.length / Math.max(2, Math.floor(W / 64))), line = [];
+    [0, 1].forEach(function (p) { add(g.s, 'text', { x: L + W + 8, y: T + H - p * H + 4 }, Math.round(p * 100) + '%'); });
+    var bw = W / pts.length, every = Math.ceil(pts.length / Math.max(2, Math.floor(W / 110))), line = [];
     pts.forEach(function (p, i) {
       var x = L + i * bw;
       if (p.med) {
         var bh = Math.max(2, p.med / ax.top * H);
-        add(g.s, 'rect', { x: x + bw * .18, y: T + H - bh, width: Math.max(2, bw * .64), height: bh, rx: Math.min(4, bw * .2), class: 'bar',
+        add(g.s, 'rect', { x: x + bw * .3, y: T + H - bh, width: Math.max(2, bw * .4), height: bh, rx: Math.min(2, bw * .2), class: 'bar',
           'data-tip': '<b>' + short(p.d + 'T12:00') + '</b><br>' + p.n + ' question' + (p.n === 1 ? '' : 's') + ' · median ' + dur(p.med) + '<br>score ' + pc(p.p) });
       }
       if (p.p != null) line.push([x + bw / 2, T + H - p.p * H]);
       if (i % every === 0) add(g.s, 'text', { x: x + bw / 2, y: g.h - 6, 'text-anchor': 'middle' }, short(p.d + 'T12:00'));
     });
     if (line.length > 1) add(g.s, 'polyline', { points: line.map(function (q) { return q.join(','); }).join(' '), class: 'line' });
-    line.forEach(function (q) { add(g.s, 'circle', { cx: q[0], cy: q[1], r: 3, class: 'dot' }); });
   }
 
   // Mocks by date: a bar per handed-in mock (download to marked), its score as a dot
@@ -111,16 +110,16 @@
     var ax = axis(Math.max.apply(null, ok.map(function (r) { return r.ms; }).concat([3600e3])));
     for (var v = 0; v <= ax.top; v += ax.step) {
       var y = T + H - v / ax.top * H;
-      add(g.s, 'line', { x1: L, x2: L + W, y1: y, y2: y, class: 'ax' });
-      add(g.s, 'text', { x: L - 8, y: y + 4, 'text-anchor': 'end' }, dur(v));
+      if (v === 0) add(g.s, 'line', { x1: L, x2: L + W, y1: y, y2: y, class: 'ax' });
+      if (v === 0 || v + ax.step > ax.top) add(g.s, 'text', { x: L - 8, y: y + 4, 'text-anchor': 'end' }, dur(v));
     }
-    [0, .5, 1].forEach(function (p) { add(g.s, 'text', { x: L + W + 8, y: T + H - p * H + 4 }, Math.round(p * 100) + '%'); });
-    var bw = Math.min(64, W / rows.length), x0 = L + (W - bw * rows.length) / 2, every = Math.ceil(rows.length / Math.max(2, Math.floor(W / 64)));
+    [0, 1].forEach(function (p) { add(g.s, 'text', { x: L + W + 8, y: T + H - p * H + 4 }, Math.round(p * 100) + '%'); });
+    var bw = Math.min(64, W / rows.length), x0 = L + (W - bw * rows.length) / 2, every = Math.ceil(rows.length / Math.max(2, Math.floor(W / 110)));
     rows.forEach(function (r, i) {
       var x = x0 + i * bw, long = r.status !== 'ok', bh = long ? H : Math.max(2, r.ms / ax.top * H), p = r.max ? r.got / r.max : null;
       var t = '<b>' + esc(siteName(r.site)) + ' mock</b> · ' + esc(r.user) + '<br>' + when(r.start) + ' → ' + (r.end ? when(r.end) : '…') + '<br>' + (long ? 'discarded (over ' + dur(data.limits.mock) + ')' : dur(r.ms)) + (r.minutes ? ' · ' + r.minutes + ' min paper' : '') + '<br>score ' + (r.max ? r.got + '/' + r.max + ' · ' + pc(p) : '–');
-      add(g.s, 'rect', { x: x + bw * .18, y: T + H - bh, width: Math.max(2, bw * .64), height: bh, rx: Math.min(4, bw * .2), class: 'bar acc' + (long ? ' dim' : ''), 'data-tip': t });
-      if (p != null) add(g.s, 'circle', { cx: x + bw / 2, cy: T + H - p * H, r: 4.5, class: 'dot ink', 'data-tip': t });
+      add(g.s, 'rect', { x: x + bw * .3, y: T + H - bh, width: Math.max(2, bw * .4), height: bh, rx: Math.min(2, bw * .2), class: 'bar acc' + (long ? ' dim' : ''), 'data-tip': t });
+      if (p != null) add(g.s, 'circle', { cx: x + bw / 2, cy: T + H - p * H, r: 3, class: 'dot ink', 'data-tip': t });
       if (i % every === 0) add(g.s, 'text', { x: x + bw / 2, y: g.h - 6, 'text-anchor': 'middle' }, short(r.end || r.start));
     });
   }
@@ -141,7 +140,7 @@
       var t = s[key];
       return '<div class="srow" data-tip="' + esc('<b>' + esc(siteName(s.k)) + '</b><br>' + (s.nq ? s.nq + ' questions · median ' + dur(s.q) + '<br>' : '') + (s.nm ? s.nm + ' mocks · median ' + dur(s.m) + '<br>' : '') + 'score ' + pc(s.p)) + '">' +
         '<div><div class="n">' + esc(siteName(s.k)) + '</div><div class="sm">' + (t != null ? dur(t) : '–') + ' · ' + s.n + ' timed</div></div>' +
-        '<div><div class="tr"><i style="width:' + (t ? t / top * 100 : 0).toFixed(1) + '%"></i></div><div class="tr tr2"><b style="width:' + ((s.p || 0) * 100).toFixed(1) + '%"></b></div></div>' +
+        '<div><div class="tr"><i style="width:' + (t ? t / top * 100 : 0).toFixed(1) + '%"></i></div></div>' +
         '<div class="pc">' + pc(s.p) + '</div></div>';
     }).join('');
   }
