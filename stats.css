@@ -122,3 +122,32 @@ html[data-theme="light"] .seg button.on { border-color: var(--line); }
   .bar { animation: none; }
   .srow .tr i, .srow .tr b, .seg button { transition: none; }
 }
+
+/* Minimal: no boxes, no gridlines, fewer words; space and type do the work */
+.card { background: transparent; border: 0; border-radius: 0; padding: 18px 22px; }
+.card + .card, .side + .card { border-left: 1px solid var(--line); }
+.card h2 { font-size: 11px; font-weight: 500; letter-spacing: .12em; }
+.leg { opacity: .7; }
+.seg { background: transparent; padding: 0; gap: 4px; }
+.seg button { min-height: 36px; font-weight: 500; border-radius: 999px; }
+.seg button.on { background: transparent; border-color: var(--line); }
+.kpis { gap: 22px; align-content: center; }
+.kpi { border: 0; padding: 0; border-radius: 0; }
+.kpi .l { font-size: 11px; letter-spacing: .12em; }
+.kpi .v { font-weight: 300; font-size: 34px; letter-spacing: -.02em; }
+.kpi .s { opacity: .7; }
+.ic { border-color: transparent; }
+.bar { opacity: .55; }
+.bar.acc { opacity: .85; }
+.bar.dim { opacity: .12; }
+.line { stroke-width: 1.5; }
+.srow { border-bottom: 0; padding: 9px 0; }
+.srow .n { font-weight: 500; }
+.srow .tr { height: 3px; border-radius: 2px; }
+.srow .tr i, .srow .tr b { border-radius: 2px; }
+.srow .pc { font-weight: 500; }
+.row { border-bottom: 0; padding: 7px 2px; }
+.row .t { font-weight: 500; }
+.row .pc { background: none !important; color: var(--mu); font-weight: 500; padding: 0; text-align: right; }
+@media (min-aspect-ratio: 12/5) { .kpis { gap: 16px; } .kpi .v { font-size: 28px; } }
+@media (max-width: 900px), (max-aspect-ratio: 3/4) { .card + .card, .side + .card { border-left: 0; border-top: 1px solid var(--line); } }

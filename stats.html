@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0e0e10">
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="fonts.css?v=3">
-  <link rel="stylesheet" href="stats.css?v=1">
+  <link rel="stylesheet" href="stats.css?v=2">
 </head>
 <body>
   <!-- Admin only (functions/_middleware.js). The hidden mock and question timers (functions/api/activity.js), laid out
@@ -32,10 +32,10 @@
     </aside>
     <section class="card p-qday"><header><h2>Questions by date</h2><p class="leg"><i class="k-bar"></i>median time <i class="k-line"></i>score</p></header><div class="plot"></div></section>
     <section class="card p-mock"><header><h2>Mocks by date</h2><p class="leg"><i class="k-bar acc"></i>download to marked <i class="k-dot ink"></i>score</p></header><div class="plot"></div></section>
-    <section class="card p-subj"><header><h2>By subject</h2><p class="leg">median time · score</p></header><div class="plot"></div></section>
+    <section class="card p-subj"><header><h2>By subject</h2><p class="leg">median time · score %</p></header><div class="plot"></div></section>
     <section class="card p-list"><header><h2>Latest</h2><p class="leg"></p></header><div class="plot list"></div></section>
   </main>
   <div class="tip" role="tooltip" hidden></div>
-  <script src="stats.js?v=1"></script>
+  <script src="stats.js?v=2"></script>
 </body>
 </html>
