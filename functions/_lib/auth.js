@@ -246,7 +246,10 @@ export async function hubContent(ctx) {
   const sites = [];
   for (const s of built.sites || []) {
     const o = (saved.sites || []).find(x => x.path === s.path);
-    sites.push(o ? { ...s, ...pick(o, EDITABLE) } : s);
+    const merged = o ? { ...s, ...pick(o, EDITABLE) } : s;
+    // a saved copy can still hold an old name ("LangQ") as the subject: the subject's own name wins
+    if (/^[A-Za-z]+Q$/.test(String(merged.subject || '').trim())) merged.subject = s.subject;
+    sites.push(merged);
   }
   for (const o of saved.sites || []) if (!sites.some(s => s.path === o.path)) sites.push(o);
   // a subject is called by its subject name, whatever an older saved copy called it
