@@ -7,7 +7,7 @@
   window.JBR_NOTE = true;
   var CSS = '' +
     '.jbr-note-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}' +
-    '.jbr-note{background:#fff;color:#1f1d1a;max-width:480px;width:100%;max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;border-radius:14px;padding:22px 22px 18px;box-shadow:0 12px 40px rgba(0,0,0,.25);font:16px/1.5 Figtree,system-ui,sans-serif;text-align:left}' +
+    '.jbr-note{background:#fff;color:#000;max-width:480px;width:100%;max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;border:2px solid;border-radius:0;padding:22px 22px 18px;font:16px/1.5 "Inter Tight",system-ui,sans-serif;text-align:left}' +
     '.jbr-note .jbr-note-logo{display:block;width:56px;height:56px;margin:0 auto 10px}' +
     '.jbr-note h2{margin:0 0 10px;font-size:20px;line-height:1.3}' +
     '.jbr-note-body{margin:0 0 18px;overflow-wrap:anywhere}' +
@@ -16,16 +16,16 @@
     '.jbr-note-body a{color:inherit;text-decoration:underline}' +
     '.jbr-upd h3{font-size:16px;margin:4px 0 6px}.jbr-upd h4{font-size:14px;margin:10px 0 4px;opacity:.75}' +
     '.jbr-upd .jbr-note-older{margin-top:18px;padding-top:12px;border-top:1px solid rgba(127,127,127,.35)}' +
-    '.jbr-note button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:9px 22px;background:#1f1d1a;color:#fff;cursor:pointer;display:block;margin-left:auto}' +
-    '.jbr-note textarea{display:block;width:100%;box-sizing:border-box;min-height:96px;margin:0 0 14px;padding:9px 10px;font:inherit;color:inherit;background:transparent;border:1px solid rgba(127,127,127,.55);border-radius:10px;resize:vertical}' +
+    '.jbr-note button{font:inherit;font-weight:500;border:0;border-radius:0;padding:9px 22px;background:#000;color:#fff;cursor:pointer;display:block;margin-left:auto}' +
+    '.jbr-note textarea{display:block;width:100%;box-sizing:border-box;min-height:96px;margin:0 0 14px;padding:9px 10px;font:inherit;color:inherit;background:transparent;border:1px solid rgba(127,127,127,.55);border-radius:0;resize:vertical}' +
     '.jbr-note .jbr-row{display:flex;gap:10px;justify-content:flex-end}.jbr-note button.jbr-alt{background:transparent;color:inherit;border:1px solid rgba(127,127,127,.55);margin-left:0}' +
     '.jbr-note .jbr-err{color:#b3261e;margin:-6px 0 10px;font-size:14px}' +
     '.jbr-note .jbr-ink{fill:#000}.jbr-note .jbr-ring{stroke:#000}' +
     // dark like the page it's on: the theme chosen with the toggle, or the device setting when nothing has been chosen
     ':root[data-theme="dark"] .jbr-note button.jbr-alt{background:transparent;color:inherit}' +
-    ':root[data-theme="dark"] .jbr-note{background:#262422;color:#eeeae4}:root[data-theme="dark"] .jbr-note button{background:#eeeae4;color:#1f1d1a}' +
+    ':root[data-theme="dark"] .jbr-note{background:#000;color:#fff}:root[data-theme="dark"] .jbr-note button{background:#fff;color:#000}' +
     ':root[data-theme="dark"] .jbr-note .jbr-ink{fill:#fff}:root[data-theme="dark"] .jbr-note .jbr-ring{stroke:#fff}' +
-    '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .jbr-note button.jbr-alt{background:transparent;color:inherit}:root:not([data-theme="light"]) .jbr-note{background:#262422;color:#eeeae4}:root:not([data-theme="light"]) .jbr-note button{background:#eeeae4;color:#1f1d1a}' +
+    '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .jbr-note button.jbr-alt{background:transparent;color:inherit}:root:not([data-theme="light"]) .jbr-note{background:#000;color:#fff}:root:not([data-theme="light"]) .jbr-note button{background:#fff;color:#000}' +
     ':root:not([data-theme="light"]) .jbr-note .jbr-ink{fill:#fff}:root:not([data-theme="light"]) .jbr-note .jbr-ring{stroke:#fff}}';
 
   // the JBR logo drawn in the box's own ink: black on the white box, white on the dark one

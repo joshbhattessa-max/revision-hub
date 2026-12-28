@@ -1,5 +1,4 @@
-/* Settings (/settings): your account (username, email, password), how the site looks (light/dark/device, Studio or
-   Bubbly), study choices (including dark papers, which only this page can turn on), offline mode (offline.js), and your data. Looks and study choices are kept with your account (functions/api/prefs.js)
+/* Settings (/settings): your account (username, email, password), how the site looks (light/dark/device), study choices (including dark papers, which only this page can turn on), offline mode (offline.js), and your data. Looks and study choices are kept with your account (functions/api/prefs.js)
    and copied into each browser by look.js, so they apply on every subject site and device. */
 (function () {
   'use strict';
@@ -26,16 +25,9 @@
       return '<button type="button" role="radio" aria-checked="' + (o[0] === on) + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>';
     }).join('') + '</div>';
   }
-  // the two looks, each drawn small in its own style
-  function lookCard(v, name, text, on) {
-    return '<button type="button" class="set-look set-look-' + v + '" role="radio" aria-checked="' + (v === on) + '" data-v="' + v + '">' +
-      '<span class="set-pv" aria-hidden="true"><i></i><i></i><i></i></span><span class="set-ln"><b>' + name + '</b><span>' + text + '</span></span></button>';
-  }
-
   var THEMES = [['light', 'Light'], ['dark', 'Dark'], ['device', 'Same as device']];
   var LANGS = [['cs', 'C#'], ['py', 'Python'], ['vb', 'VB.NET'], ['java', 'Java']];
   function theme() { return document.documentElement.getAttribute('data-theme') || 'device'; }
-  function look() { return document.documentElement.getAttribute('data-look') === 'bold' ? 'bold' : 'soft'; }
   function lang() { try { return localStorage.getItem('jbr-cs-lang') || 'cs'; } catch (e) { return 'cs'; } }
 
   var DARK = [['off', 'Normal'], ['on', 'Dark']];
@@ -44,8 +36,7 @@
     var key = !!me.viaKey, email = me.email
       ? esc(me.email) + ' <span class="set-tag' + (me.verified ? ' ok' : '') + '">' + (me.verified ? 'Checked' : 'Not checked') + '</span>'
       : 'None yet. Add one so you can reset your password if you forget it.';
-    var h = '<div class="wrap pl set"><header class="top"><div class="brand"><div><a class="pl-back" href="/">← All subjects</a><h1>Settings</h1>' +
-      '<p class="subtitle">Saved to your account, so they apply on every subject and every device you sign in on.</p></div></div></header>';
+    var h = '';
 
     h += '<section class="set-sec"><h2>Account</h2>' + (key
       ? row('Signed in with an access key', 'Sign in with a username and password to change account details.', '')
@@ -56,10 +47,7 @@
       '</section>';
 
     h += '<section class="set-sec"><h2>Appearance</h2>' +
-      row('Light or dark', 'Same as device follows your phone or computer setting.', seg('theme', THEMES, theme())) +
-      '<div class="set-row set-col"><div class="set-what"><b>Style</b><p>The light/dark and look buttons at the top of each page change these too.</p></div>' +
-      '<div class="set-looks" role="radiogroup" aria-label="Style">' + lookCard('soft', 'Studio', 'Clean and quiet, with thin lines.', look()) +
-      lookCard('bold', 'Bubbly', 'Rounder and softer, with coloured cards.', look()) + '</div></div></section>';
+      row('Light or dark', 'Same as device follows your phone or computer setting.', seg('theme', THEMES, theme())) + '</section>';
 
     h += '<section class="set-sec"><h2>Study</h2>' +
       row('Programming language', 'For Computer Science: the questions, mocks and progress you see.', seg('csLang', LANGS, lang())) +
@@ -79,8 +67,9 @@
       row('Log out', 'Sign out on this device.', '<button type="button" class="set-btn" data-act="logout">Log out</button>') +
       row('Delete your account', "Removes your account and everything saved with it. This can't be undone.", '<button type="button" class="set-btn danger" data-act="delete">Delete account</button>') +
       '</section>';
-    h += '</div>';
-    app.innerHTML = h;
+    var page = window.JBR_PLAIN.el('<div class="sheet"><h1>Settings</h1></div>');
+    page.insertAdjacentHTML('beforeend', h);
+    window.JBR_PLAIN.frame({ app: app, key: 'settings', ownTitle: true, main: [page], site: '<a class="step" href="/progress">Progress</a><a class="step" href="/settings" aria-current="page">Settings</a>' });
     wire(me);
     if (window.JBR_OFFLINE) window.JBR_OFFLINE.mount(app.querySelector('#offline'), toast);
     if (location.hash === '#offline') app.querySelector('#offline').scrollIntoView();
@@ -98,16 +87,10 @@
         else keep(p);
       });
     });
-    var looks = app.querySelector('.set-looks');
-    looks.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      pick(looks, b); keep({ look: b.getAttribute('data-v') });
-    });
-    // the header buttons (or another tab) changed the theme or look: show it here
+    // another tab changed the theme: show it here
     new MutationObserver(function () {
       pick(app.querySelector('[data-name=theme]'), app.querySelector('[data-name=theme] [data-v=' + theme() + ']'));
-      pick(looks, looks.querySelector('[data-v=' + look() + ']'));
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look'] });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     var name = app.querySelector('.set-name');
     if (name) {
@@ -223,6 +206,6 @@
   }
 
   Promise.all([api('GET', '/api/account'), api('GET', '/api/prefs').catch(function () { return {}; })]).then(function (r) { render(r[0], r[1]); }).catch(function (e) {
-    if (e.message !== 'Signed out') app.innerHTML = '<p class="loading">Could not load your settings.</p>';
+    if (e.message !== 'Signed out') app.innerHTML = '<p class="ld">Could not load your settings.</p>';
   });
 })();
