@@ -256,5 +256,11 @@ dialog, .sh-dlg, .acct-dlg { border: 2px solid var(--fg) !important; background:
   #win { inset: 0 !important; width: auto !important; height: auto !important; min-width: 0; border: 0; resize: none; } #win header { min-height: 52px; cursor: default; } .wx { width: 56px; height: 52px; } #win .pc { display: none; } .wb, .wf { padding-inline: 16px; } .wi { padding-left: 18px; } .wo, .wn { min-height: 44px; } .wo { padding: 10px 0; } .wt { height: 44px; } .wk { min-height: 44px; padding: 10px 0; gap: 10px; } .wc { min-width: 42px; } #win footer { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 760px) and (min-width: 760px) { :root { --top: 70px; } }
+/* the light moves quickly to what is pointed at, and comes back slowly once the pointer has left */
+@media (hover: hover) {
+  :is(.main.list .body, #site, #path) > *, .sp-tname, .an-name, .st-past ul a, .sm .row, .pl-foot a, .o, .part-pill { transition: color .55s ease-in-out .06s; }
+  :where(html:not(.still)) :is(.main.list .body, #site, #path):has(> a:hover) > *, :where(html:not(.still)) .sp-area:has(summary:hover) .sp-tname, :where(html:not(.still)) .an-list:has(summary:hover) .an-name,
+  :where(html:not(.still)) .st-past ul:has(a:hover) a, :where(html:not(.still)) :is(.sm .row, .pl-foot a, .o, .part-pill):hover { transition: color .2s ease-out; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { #top, .pl-foot, #foot, .sm { display: none !important; } }
