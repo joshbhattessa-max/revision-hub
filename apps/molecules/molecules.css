@@ -17,16 +17,18 @@
 .mo-msg:empty { padding: 0; }
 .mo-msg.bad { color: var(--red); }
 
-/* the board and the model, side by side when there's room */
-.mo-lay { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 clamp(24px, 3vw, 48px); padding-top: 22px; }
-@media (max-width: 959px) { .mo-lay { grid-template-columns: minmax(0, 1fr); } .mo-3d { padding-top: 26px; } }
+/* the board, the model under it, and the formulas at the side (stacked on narrow screens) */
+.mo-lay { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); grid-template-areas: "draw out" "model out"; gap: 26px clamp(28px, 3.5vw, 64px); padding-top: 22px; align-items: start; }
+.mo-draw { grid-area: draw; } .mo-3d { grid-area: model; } .mo-out { grid-area: out; }
+@media (min-width: 960px) { .mo-out { position: sticky; top: calc(var(--top) + 12px); max-height: calc(100vh - var(--top) - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 30px 0 !important; } }
+@media (max-width: 959px) { .mo-lay { grid-template-columns: minmax(0, 1fr); grid-template-areas: "draw" "model" "out"; } }
 .mo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; min-height: 44px; padding-bottom: 6px; }
 .mo-seg { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .mo-seg button { min-height: 40px; min-width: 22px; color: var(--mid); font-size: var(--T); letter-spacing: -.018em; transition: color .55s ease-in-out .06s; }
 .mo-seg button[aria-checked=true] { color: var(--fg); }
 :where(html:not(.still)) .mo-seg button:hover { color: var(--fg); transition: color .2s ease-out; }
 .mo-acts { display: flex; gap: 0 14px; font-size: var(--T); }
-.mo-board, .mo-stage { position: relative; border: 2px solid var(--fg); height: clamp(300px, 52vh, 540px); }
+.mo-board, .mo-stage { position: relative; border: 2px solid var(--fg); height: clamp(280px, 46vh, 500px); }
 .mo-svgb { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .mo-hint { position: absolute; left: 18px; right: 18px; top: 50%; transform: translateY(-50%); text-align: center; color: var(--mid); pointer-events: none; font-size: var(--T); max-width: none !important; }
 .mo-b { stroke: var(--fg); stroke-width: 2; stroke-linecap: round; }
@@ -43,19 +45,18 @@
 .mo-key i { width: 11px; height: 11px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 25%, transparent); }
 
 /* the answers */
-.mo-out { padding: 34px 0 60px; }
-.mo-name { font-size: var(--X); line-height: 1.02; letter-spacing: -.05em; margin-left: -.04em; font-weight: 500; }
+.mo-out { padding: 10px 0 60px; }
+.mo-name { font-size: calc(var(--L) * 1.5); line-height: 1.02; letter-spacing: -.05em; margin-left: -.04em; font-weight: 500; }
 .mo-fam { font-size: var(--T); letter-spacing: -.018em; padding-top: 8px; }
 .mo-fam.bad { color: var(--red); }
-.mo-t { margin: 22px 0 0; max-width: 900px; }
-.mo-r { display: grid; grid-template-columns: minmax(150px, 260px) minmax(0, 1fr); gap: 0 26px; padding: 7px 0; align-items: baseline; }
+.mo-t { margin: 18px 0 0; }
+.mo-r { display: grid; grid-template-columns: minmax(0, 1fr); padding: 6px 0; }
 .mo-r dt { color: var(--mid); font-size: var(--s); }
 .mo-r dd { margin: 0; font-size: var(--M); letter-spacing: -.03em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .mo-r:nth-child(n+4) dd { font-size: var(--T); letter-spacing: -.018em; }
 .mo-r sub { font-size: .7em; line-height: 0; }
 .mo-eq { padding: 0 .04em; }
-@media (max-width: 759px) { .mo-r { grid-template-columns: minmax(0, 1fr); } }
-.mo-pics { display: flex; flex-wrap: wrap; gap: 30px clamp(40px, 6vw, 100px); padding-top: 30px; }
+.mo-pics { display: flex; flex-wrap: wrap; gap: 24px 48px; padding-top: 24px; }
 .mo-pics figure { margin: 0; min-width: 0; max-width: 100%; }
 .mo-pics figcaption { color: var(--mid); font-size: var(--s); padding-bottom: 10px; }
 .mo-pic { display: block; max-width: 100%; height: auto; }
