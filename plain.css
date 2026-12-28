@@ -123,10 +123,11 @@ input[type=checkbox]:checked, input[type=radio]:checked { background: var(--fg);
 
 /* ---- a question: it takes the room; its marks beside it, its mark scheme at its side */
 .pl-work .cols { padding-top: 14px; display: block; }
-.part { display: grid; grid-template-columns: minmax(0, 1040px) minmax(260px, 1fr); gap: 0 52px; align-items: start; }
+/* the question's column is the same whether or not the mark scheme is open, so opening it never moves or resizes the question */
+.part { display: grid; grid-template-columns: minmax(0, min(1040px, 50% - 22px)) minmax(0, 1fr); gap: 0 44px; align-items: start; }
 .part > aside { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--top) + 14px); max-height: calc(100dvh - var(--top) - 110px); overflow-y: auto; scrollbar-width: none; padding-left: 4px; margin-left: -4px; }
 .duo { display: contents; } .duo > * { min-width: 0; grid-column: 1; }
-.split.part { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 44px; grid-template-rows: auto 1fr; } .split .duo > .q { grid-row: 1 / span 2; } .split .duo > .ms { grid-column: 2; grid-row: 2; padding-top: 10px; } .split.part > aside { position: static; max-height: none; }
+.split.part { grid-template-rows: auto 1fr; } .split .duo > .q { grid-row: 1 / span 2; } .split .duo > .ms { grid-column: 2; grid-row: 2; padding-top: 10px; max-width: 1040px; } .split.part > aside { position: static; max-height: none; }
 .split .about-q, .split .files, .split .parts { display: none; }
 :root[data-theme="dark"]:not([data-dark-papers]) :is(.q-images, .duo > .ms > .qslice) { outline: 10px solid #fff; }
 :root[data-theme="dark"]:not([data-dark-papers]) .q-images { background: #fff; } :root[data-theme="dark"]:not([data-dark-papers]) .q-images > .q-intro > summary, :root[data-theme="dark"]:not([data-dark-papers]) .q-images > .q-intro > summary * { color: #000; }
@@ -235,7 +236,7 @@ dialog, .sh-dlg, .acct-dlg { border: 2px solid var(--fg) !important; background:
 .pl-ghost { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; color: var(--fg); }
 
 /* ---- tablets */
-@media (min-width: 760px) and (max-width: 1099px) { :root { --m: 24px; } #path, #site { gap: 0 18px; } .part { grid-template-columns: minmax(0, 1fr) 230px; gap: 0 28px; } .split.part { gap: 0 28px; } .pl-work #path .x-keep:nth-of-type(n+3) { display: none; } }
+@media (min-width: 760px) and (max-width: 1099px) { :root { --m: 24px; } #path, #site { gap: 0 18px; } .part { grid-template-columns: minmax(0, 50% - 14px) minmax(0, 1fr); gap: 0 28px; } .pl-work #path .x-keep:nth-of-type(n+3) { display: none; } }
 
 /* ---- phones */
 @media (max-width: 759px) {
