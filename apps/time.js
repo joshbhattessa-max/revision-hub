@@ -1,4 +1,4 @@
-/* Tools that keep time: exam timer, Pomodoro timer, countdown to exams, focus mode (tools.js) */
+/* Apps that keep time: exam timer, Pomodoro timer, focus mode (apps.js) */
 (function (T) {
   'use strict';
   var esc = T.esc, $ = T.$;
@@ -78,46 +78,7 @@
       if (a.dataset.a === 'full') full($('.tl-stage', box));
     });
     label(); count(); t.reset(mins() * 60000);
-    return function () { t.stop(); document.title = 'Pomodoro timer · Tools · JB Revision'; };
-  } });
-
-  // ------------------------------------------------------------------ countdown to exams
-  T.def('countdown', { open: function (box) {
-    var list = T.load('exams', []);
-    box.innerHTML = '<form class="tl-form tl-add"><label>Exam<input name="name" placeholder="Chemistry Paper 1" maxlength="80" required></label>' +
-      '<label>Date<input name="date" type="date" required></label><label>Starts<input name="time" type="time" value="09:00"></label>' +
-      '<button type="submit" class="tl-btn">Add</button></form><div class="tl-list"></div>';
-    var out = $('.tl-list', box);
-    function when(x) { return new Date(x.date + 'T' + (x.time || '09:00')); }
-    function draw() {
-      var now = Date.now(), up = list.filter(function (x) { return when(x) > now - 36e5 * 3; }).sort(function (a, b) { return when(a) - when(b); });
-      var past = list.filter(function (x) { return up.indexOf(x) < 0; });
-      if (!list.length) { out.innerHTML = '<p class="soft">Add each of your exams and you’ll see how many days are left until it.</p>'; return; }
-      var first = up[0];
-      out.innerHTML = (first ? '<p class="tl-next">' + days(when(first) - now) + ' until ' + esc(first.name) + '</p>' : '') +
-        '<table class="tl-table"><tbody>' + up.map(function (x) { return line(x, when(x) - now); }).join('') + '</tbody></table>' +
-        (past.length ? '<h2 class="g">Done</h2><table class="tl-table"><tbody>' + past.map(function (x) { return line(x, null); }).join('') + '</tbody></table>' : '');
-    }
-    function days(ms) {
-      if (ms <= 0) return 'Now';
-      var d = Math.floor(ms / 864e5);
-      if (d >= 2) return d + ' days';
-      var h = Math.floor(ms / 36e5); return h >= 1 ? h + ' hour' + (h === 1 ? '' : 's') : Math.ceil(ms / 6e4) + ' min';
-    }
-    function line(x, ms) {
-      var d = when(x), i = list.indexOf(x);
-      return '<tr><td>' + esc(x.name) + '</td><td class="soft">' + d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + esc(x.time || '09:00') + '</td>' +
-        '<td class="tl-num">' + (ms == null ? '' : days(ms)) + '</td><td><button type="button" class="tl-btn soft" data-del="' + i + '">Remove</button></td></tr>';
-    }
-    $('form', box).addEventListener('submit', function (e) {
-      e.preventDefault(); var f = e.target;
-      list.push({ name: f.name.value.trim(), date: f.date.value, time: f.time.value || '09:00' }); T.save('exams', list);
-      f.name.value = ''; f.name.focus(); draw();
-    });
-    out.addEventListener('click', function (e) { var b = e.target.closest('[data-del]'); if (!b) return; list.splice(+b.dataset.del, 1); T.save('exams', list); draw(); });
-    draw();
-    var iv = setInterval(draw, 60000);
-    return function () { clearInterval(iv); };
+    return function () { t.stop(); document.title = 'Pomodoro timer · Apps'; };
   } });
 
   // ------------------------------------------------------------------ focus mode: a sound and a timer
@@ -190,7 +151,7 @@
     box.innerHTML = '<div class="tl-stage tl-focus">' +
       '<div class="tl-row"><span class="tl-lab">Sound</span>' + T.seg('kind', [['rain', 'Rain'], ['lofi', 'Lo-fi'], ['white', 'White noise'], ['pink', 'Pink noise'], ['brown', 'Brown noise'], ['none', 'Silence']], st.kind) + '</div>' +
       '<div class="tl-row"><span class="tl-lab">Volume</span><input type="range" min="0" max="100" value="' + st.vol + '" class="tl-range" aria-label="Volume"></div>' +
-      '<div class="tl-row"><span class="tl-lab">Timer</span>' + T.seg('min', [['25', '25 min'], ['45', '45 min'], ['60', '1 h'], ['90', '1 h 30'], ['0', 'No timer']], st.min) + '</div>' +
+      '<div class="tl-row"><span class="tl-lab">Timer</span><label class="tl-mini"><input type="number" inputmode="numeric" min="1" max="600" class="tl-n fo-min" value="' + (+st.min || '') + '" placeholder="–" aria-label="Minutes"> minutes</label><span class="soft tl-mini">Leave it empty to count up</span></div>' +
       '<div class="tl-clock"></div><p class="tl-sub soft"></p>' +
       '<div class="tl-acts"><button type="button" class="tl-go" data-a="go">Start</button><button type="button" class="tl-btn" data-a="full">Full screen</button></div></div>';
     var clk = $('.tl-clock', box), sub = $('.tl-sub', box), go = $('[data-a=go]', box), vol = $('.tl-range', box), began = 0, iv = 0;
@@ -212,7 +173,11 @@
     T.onSeg(box, function (k, v) {
       st[k] = v; T.save('focus', st);
       if (k === 'kind' && running()) startSound();
-      if (k === 'min') { halt(); began = 0; t.reset(+v * 60000); show(+v * 60000); }
+    });
+    // the time is only ever typed: minutes, or nothing to count up from zero
+    $('.fo-min', box).addEventListener('input', function (e) {
+      var v = Math.round(+e.target.value); st.min = v > 0 ? String(Math.min(v, 600)) : '0'; T.save('focus', st);
+      halt(); began = 0; t.reset(+st.min * 60000); show(+st.min * 60000);
     });
     vol.addEventListener('input', function () { st.vol = +vol.value; T.save('focus', st); level(); });
     box.addEventListener('click', function (e) {

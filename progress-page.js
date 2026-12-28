@@ -99,7 +99,7 @@
     if (only) root.insertBefore(el('<h2 class="big pg-name">' + esc(subj(only).subject) + '</h2>'), root.firstChild);
     var pg = window.JBR_PLAIN.frame({ app: app, key: 'progress:' + only, ownTitle: true, main: [root], up: only ? { t: 'Progress', href: '/progress' } : null,
       cols: [{ name: 'Subjects', rows: pick, crumb: only ? { t: 'Progress', href: '/progress' } : null }],
-      site: '<a class="step" href="/progress" aria-current="page">Progress</a><a class="step" href="/settings">Settings</a>' });
+      site: '<a class="step" href="/apps/">Apps</a><a class="step" href="/progress" aria-current="page">Progress</a><a class="step" href="/settings">Settings</a>' });
     Array.prototype.forEach.call(pg.querySelectorAll('.sm .row, .pg-subj a'), function (a) {
       a.addEventListener('click', function (e) {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;

@@ -1,28 +1,24 @@
-/* Tools (/tools): small study tools. Nothing on the site links here: it is only found by typing /tools.
-   /tools lists them; /tools#<tool> opens one beside the list. Each tool's code is in its group's file (time.js,
+/* Apps (/apps): small study apps, reached by the Apps link next to Progress. /apps shows every app by name, filling
+   the page like the home page; /apps/#/<app> opens one as a page of its own. Each app's code is in its group's file (time.js,
    maths.js, ref.js, study.js, words.js), loaded the first time one of its tools opens, and registers with T.def.
-   Everything a tool keeps (exams, the whiteboard...) stays in this browser, per account. */
+   Everything a tool keeps (exams, the timetable...) stays in this browser, per account. */
 window.JBR_TOOLS = (function () {
   'use strict';
   var PL = window.JBR_PLAIN, app = document.getElementById('app');
+  // [id, name, group (its file), what it does, its own page if it has one]
   var LIST = [
     ['exam-timer', 'Exam timer', 'time', 'A paper’s real time, with 25% extra if you get it'],
     ['pomodoro', 'Pomodoro timer', 'time', '25 minutes of work, then a 5 minute break'],
-    ['countdown', 'Countdown to exams', 'time', 'Days left until each of your papers'],
-    ['calculator', 'Scientific calculator', 'maths', 'Type a sum or use the keys'],
+    ['calculator', 'Scientific calculator', 'maths', 'Desmos’s scientific calculator'],
     ['graph', 'Graph plotter', 'maths', 'Draw y = f(x), drag and zoom'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
-    ['formulas', 'Equation and formula sheets', 'ref', 'Maths and chemistry'],
-    ['physics-equations', 'Physics equations', 'ref', 'Every GCSE equation with its units'],
+    ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
     ['units', 'Unit and SI prefix converter', 'maths', 'Length, mass, energy, temperature and more'],
     ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
     ['words', 'Word counter', 'words', 'Words, characters and reading time'],
     ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs, in the main tenses'],
     ['vocab', 'Vocab tester', 'words', 'French and Spanish words, or your own list'],
-    ['quotes', 'Quote bank', 'words', 'Key quotations from the set texts'],
-    ['timetable', 'Revision timetable maker', 'study', 'Your subjects spread over the weeks'],
-    ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else'],
-    ['whiteboard', 'Whiteboard', 'study', 'Somewhere to work things out']
+    ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
   ];
   var defs = {}, loading = {}, stop = null;
 
@@ -128,6 +124,12 @@ window.JBR_TOOLS = (function () {
     var t = z + g + .5; return Math.sqrt(2 * Math.PI) * Math.pow(t, z + .5) * Math.exp(-t) * x;
   }
   // compile(text) -> function(scope {x, ans, deg}) -> number
+  // each step of a sum gets its own two sides (a shared var in a loop made 12x3 call itself for ever)
+  function bin(op, l, r) {
+    return op === '+' ? function (s) { return l(s) + r(s); } : op === '-' ? function (s) { return l(s) - r(s); } :
+      op === '*' ? function (s) { return l(s) * r(s); } : function (s) { return l(s) / r(s); };
+  }
+  function post1(k, l) { return k === '!' ? function (s) { return fact(l(s)); } : function (s) { return l(s) / 100; }; }
   function compile(src) {
     var t = tokens(src), p = 0;
     if (!t.length) throw new Error('Type a sum');
@@ -137,8 +139,8 @@ window.JBR_TOOLS = (function () {
     function expr() {
       var a = term();
       while (peek() && (peek().k === '+' || peek().k === '-')) {
-        var op = t[p++].k, b = term(), l = a;
-        a = op === '+' ? function (s) { return l(s) + b(s); } : function (s) { return l(s) - b(s); };
+        var op = t[p++].k;
+        a = bin(op, a, term());
       }
       return a;
     }
@@ -149,8 +151,7 @@ window.JBR_TOOLS = (function () {
         if (x && (x.k === '*' || x.k === '/')) { op = x.k; p++; }
         else if (startsValue(x)) op = '*';
         else break;
-        var b = unary(), l = a;
-        a = op === '*' ? function (s) { return l(s) * b(s); } : function (s) { return l(s) / b(s); };
+        a = bin(op, a, unary());
       }
       return a;
     }
@@ -168,8 +169,7 @@ window.JBR_TOOLS = (function () {
     function post() {
       var a = prim();
       while (peek() && (peek().k === '!' || peek().k === '%')) {
-        var k = t[p++].k, l = a;
-        a = k === '!' ? function (s) { return fact(l(s)); } : function (s) { return l(s) / 100; };
+        a = post1(t[p++].k, a);
       }
       return a;
     }
@@ -280,30 +280,40 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', study: 'study.js', words: 'words.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/tools/' + file + '?v=5'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=6'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
     return loading[file];
   }
-  function current() { var h = decodeURIComponent(location.hash.replace(/^#\/?/, '')); return LIST.filter(function (x) { return x[0] === h; })[0]; }
-  function rowsOf(on) { return LIST.map(function (x) { return { t: x[1], href: '#' + x[0], on: on && x[0] === on[0] }; }); }
+  function current() { var h = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/')[0]; return LIST.filter(function (x) { return x[0] === h; })[0]; }
+  // Apps, Progress and Settings at the top right, as on the rest of the site
+  var SITE = '<a class="step" href="/apps/" aria-current="page">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
+  var ROOT = { t: 'Apps', href: '/apps/' };
+  // as soon as an app is picked, the names go back to plain (as on the home page)
+  app.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href]'), names = app.querySelector('.main.names');
+    if (a && names && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) names.classList.add('picked');
+  });
   function render() {
     if (stop) { try { stop(); } catch (e) {} stop = null; }
     awake(false);
     var on = current();
-    document.title = (on ? on[1] + ' · ' : '') + 'Tools · JB Revision';
+    document.title = on ? on[1] + ' · Apps' : 'Apps · JB Revision';
     if (!on) {
-      PL.frame({ app: app, key: 'tools', name: 'Tools', mainCls: 'M list', main: [el('<div class="body">' + PL.rows(rowsOf()) + '</div>')] });
+      // every app by name in one running line, the way the home page shows the subjects
+      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'names list', site: SITE, main: [el('<h1 class="sr">Apps</h1>'), el('<div class="body">' + LIST.map(function (x, i) {
+        return '<a class="row" href="' + (x[4] || '#/' + x[0]) + '"><span class="t" data-f="' + esc(x[1]) + '">' + esc(x[1]) + '</span>' + (i < LIST.length - 1 ? ',' : '') + '</a>';
+      }).join(' ') + '</div>')] });
       return;
     }
-    var box = el('<div class="tl"><h1 class="big">' + esc(on[1]) + '</h1><div class="tl-in"><p class="soft">Loading…</p></div></div>');
-    PL.frame({ app: app, key: 'tools:' + on[0], ownTitle: true, main: [box], up: { t: 'Tools', href: '/tools/' },
-      cols: [{ name: 'Tools', rows: rowsOf(on), crumb: { t: 'Tools', href: '/tools/' } }] });
+    // one app, as a page of its own
+    var box = el('<div class="tl"><h1 class="big"><span class="t" data-f="' + esc(on[1]) + '">' + esc(on[1]) + '</span></h1><div class="tl-in"><p class="soft">Loading…</p></div></div>');
+    PL.frame({ app: app, key: 'apps:' + on[0], ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, mainCls: 'W' });
     var inner = $('.tl-in', box);
     need(GROUP[on[2]]).then(function () {
       if (current() !== on) return;
@@ -312,6 +322,11 @@ window.JBR_TOOLS = (function () {
       stop = typeof r === 'function' ? r : null;
     }, function (e) { inner.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
   }
+  // the old addresses: /apps/#calculator, and the two equation tools that are one app now
+  (function () {
+    var h = location.hash.replace(/^#\/?/, ''), m = { formulas: 'equations', 'physics-equations': 'equations' };
+    if (h && (m[h] || !/^\//.test(location.hash.slice(1)))) history.replaceState(null, '', '#/' + (m[h] || h));
+  })();
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
   render();
 
