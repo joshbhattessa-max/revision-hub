@@ -1,0 +1,135 @@
+name: Deploy to Cloudflare Pages
+
+# Uploads the site straight to its Cloudflare Pages project with wrangler, so a deploy no longer waits in
+# Cloudflare's build queue (the free plan builds one project at a time for the whole account).
+#
+# Runs on every push to the default branch, and when auto-merge-claude.yml starts it after merging a claude/ PR
+# (a merge made with GITHUB_TOKEN doesn't fire push workflows, so that workflow starts this one itself).
+#
+# Needs one repository secret, CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit). Until it's added this
+# does nothing and Cloudflare's own Git builds carry on as before. After the first good upload it turns those Git
+# builds off for this project (production and preview), so each change deploys once, from here.
+# Optional: secret CLOUDFLARE_ACCOUNT_ID and variable CF_PAGES_PROJECT, if the automatic lookups ever pick wrong.
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: cloudflare-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+      REPO_NAME: ${{ github.event.repository.name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check for the Cloudflare token
+        id: token
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN isn't set, so Cloudflare's own Git build deploys this commit. Nothing to do."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Find the Pages project
+        if: steps.token.outputs.ok == 'true'
+        id: proj
+        run: |
+          set -euo pipefail
+          api() { curl -fsS -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' "$@"; }
+          if [ -z "$CF_ACCOUNT" ]; then
+            CF_ACCOUNT=$(api 'https://api.cloudflare.com/client/v4/accounts?per_page=5' | jq -r '.result[0].id')
+          fi
+          [ -n "$CF_ACCOUNT" ] && [ "$CF_ACCOUNT" != null ] || { echo "::error::Couldn't find the Cloudflare account; add a CLOUDFLARE_ACCOUNT_ID secret."; exit 1; }
+          projects=$(api "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects?per_page=100")
+          if [ -z "$CF_PROJECT" ]; then
+            # the project that Cloudflare builds from this repository
+            CF_PROJECT=$(echo "$projects" | jq -r --arg r "$REPO_NAME" --arg o "$GITHUB_REPOSITORY_OWNER" \
+              '[.result[] | select((.source.config.repo_name // "") == $r and ((.source.config.owner // $o) | ascii_downcase) == ($o | ascii_downcase))][0].name // empty')
+          fi
+          [ -n "$CF_PROJECT" ] || { echo "::error::No Pages project is connected to $REPO_NAME; set the CF_PAGES_PROJECT variable."; exit 1; }
+          info=$(echo "$projects" | jq -c --arg p "$CF_PROJECT" '.result[] | select(.name == $p)')
+          prod=$(echo "$info" | jq -r '.production_branch // empty')
+          build=$(echo "$info" | jq -r '.build_config.build_command // ""')
+          if [ -n "$build" ]; then echo "::error::$CF_PROJECT has a build command ($build); this workflow only uploads plain files."; exit 1; fi
+          if [ -n "$prod" ] && [ "$prod" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::$CF_PROJECT's production branch is $prod, not $GITHUB_REF_NAME."; exit 1
+          fi
+          echo "account=$CF_ACCOUNT" >> "$GITHUB_OUTPUT"
+          echo "name=$CF_PROJECT" >> "$GITHUB_OUTPUT"
+          echo "::add-mask::$CF_ACCOUNT"
+          echo "Deploying $GITHUB_REPOSITORY@$GITHUB_SHA to Pages project $CF_PROJECT"
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
+        with:
+          fetch-depth: 1
+
+      - name: Upload with wrangler
+        if: steps.token.outputs.ok == 'true'
+        id: up
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.proj.outputs.account }}
+          PROJECT: ${{ steps.proj.outputs.name }}
+        run: |
+          set -euo pipefail
+          # The same files Cloudflare's Git build serves (output directory "/"), less git's own folder, the
+          # Functions source (wrangler compiles ./functions into the deployment) and wrangler's scratch folder.
+          site="$RUNNER_TEMP/site"
+          rsync -a --exclude=.git --exclude=/functions --exclude=/.wrangler --exclude=node_modules ./ "$site/"
+          msg=$(git log -1 --format=%s | head -c 300)
+          npx --yes wrangler@4 pages deploy "$site" --project-name="$PROJECT" --branch="$GITHUB_REF_NAME" \
+            --commit-hash="$GITHUB_SHA" --commit-message="$msg" --commit-dirty=true 2>&1 | tee "$RUNNER_TEMP/out.txt"
+          url=$(grep -oE 'https://[0-9a-f]{8}\.[a-z0-9-]+\.pages\.dev' "$RUNNER_TEMP/out.txt" | tail -1 || true)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Turn off Cloudflare's own Git builds for this project
+        if: steps.up.outcome == 'success'
+        env:
+          ACCOUNT: ${{ steps.proj.outputs.account }}
+          PROJECT: ${{ steps.proj.outputs.name }}
+        run: |
+          set -euo pipefail
+          api() { curl -fsS -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' "$@"; }
+          p=$(api "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" | jq -c '.result')
+          if [ "$(echo "$p" | jq -r '.source.type // empty')" = "" ]; then echo "Not connected to Git; nothing to turn off."; exit 0; fi
+          if echo "$p" | jq -e '.source.config.production_deployments_enabled == false and .source.config.preview_deployment_setting == "none"' >/dev/null; then
+            echo "Git builds are already off."; exit 0
+          fi
+          body=$(echo "$p" | jq -c '{source: {type: .source.type, config: (.source.config + {production_deployments_enabled: false, preview_deployment_setting: "none"})}}')
+          api -X PATCH "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" --data "$body" \
+            | jq '{success, production_deployments_enabled: .result.source.config.production_deployments_enabled, preview: .result.source.config.preview_deployment_setting}'
+
+      - name: Record the deployment on the commit
+        # The hub's deployment log (functions/_lib/deploylog.js) reads a check run called "Cloudflare Pages" with the
+        # deployment's own address in its summary, the way Cloudflare's Git builds report.
+        if: always() && steps.token.outputs.ok == 'true' && steps.up.outcome != 'skipped'
+        env:
+          URL: ${{ steps.up.outputs.url }}
+          OUTCOME: ${{ steps.up.outcome }}
+          PROJECT: ${{ steps.proj.outputs.name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          conclusion=failure; [ "$OUTCOME" = success ] && conclusion=success
+          summary="Deployed by GitHub Actions (wrangler direct upload) to $PROJECT."
+          [ -n "$URL" ] && summary="$summary Preview: <a href='$URL'>$URL</a>"
+          jq -n --arg sha "$GITHUB_SHA" --arg c "$conclusion" --arg d "${URL:-$RUN_URL}" --arg s "$summary" \
+            '{name: "Cloudflare Pages", head_sha: $sha, status: "completed", conclusion: $c, details_url: $d,
+              output: {title: (if $c == "success" then "Deployed" else "Deploy failed" end), summary: $s}}' \
+            | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input - --jq .html_url || echo "::warning::Couldn't add the check run."
