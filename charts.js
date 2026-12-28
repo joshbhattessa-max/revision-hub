@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var DAY = 864e5, WEEK = 7 * DAY, NS = 'http://www.w3.org/2000/svg';
-  var FONT = "Figtree, system-ui, -apple-system, 'Segoe UI', sans-serif";
+  var FONT = "'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif";
   var RANGES = [['4w', '4 weeks', 28], ['3m', '3 months', 91], ['1y', '12 months', 365], ['all', 'All time', 0]];
   var uid = 0;
 
@@ -91,7 +91,7 @@
   // just the title: the line of text that used to sit under it is gone
   function frame(title) {
     T = 38;
-    return '<text x="0" y="18" font-size="16" font-weight="700" fill="currentColor">' + esc(title) + '</text>';
+    return '<text x="0" y="18" font-size="16" font-weight="500" fill="currentColor">' + esc(title) + '</text>';
   }
   function xLabels(bs, X) {
     var step = Math.max(1, Math.ceil(bs.length / (W < 500 ? 4 : 8))), s = '', pick = [];
@@ -139,8 +139,9 @@
     return g + ' of ' + pl(m, 'mark') + (m > g ? ', <b>' + (m - g) + ' dropped</b>' : ', none dropped');
   }
 
+  // parts: when one line stands for several subjects, each one's own figures for the card that follows the pointer
   // lines: series = [{ name, color, vals: [0..1 or null per bucket], n: [count per bucket], g, m: [marks got / out of, per bucket] }]
-  function lineChart(title, sub, bs, series, refs) {
+  function lineChart(title, sub, bs, series, refs, parts) {
     size();
     var id = 'pcg' + (++uid);
     var X = function (i) { return L + (W - L - R) * (bs.length === 1 ? 0.5 : i / (bs.length - 1)); };
@@ -176,8 +177,9 @@
         if (v == null) return;
         top = Math.min(top, Y(v));
         rows.push({ color: series.length > 1 ? sr.color : null, html: (series.length > 1 ? esc(sr.name) + ': ' : '') + '<b>' + pc(v) + '</b>' +
-          (sr.m ? ' <em>' + marksLine(sr.g[i], sr.m[i]) + '</em>' : '') + (sr.n ? ' <em>' + pl(sr.n[i], 'question part') + '</em>' : '') });
+          (sr.m && !parts ? ' <em>' + marksLine(sr.g[i], sr.m[i]) + '</em>' : '') + (sr.n ? ' <em>' + pl(sr.n[i], 'question part') + '</em>' : '') });
       });
+      (parts || []).forEach(function (sr) { if (sr.vals[i] != null) rows.push({ html: esc(sr.name) + ': <b>' + pc(sr.vals[i]) + '</b> <em>' + marksLine(sr.g[i], sr.m[i]) + '</em>' }); });
       if (!rows.length) rows.push({ html: '<em>Nothing marked this ' + b.unit + '</em>' });
       s += '<rect class="pc-hit"' + hitAttrs(i, tipHtml(bucketName(b), rows), X(i), top) + ' x="' + Math.max(L, X(i) - half).toFixed(1) + '" y="' + T + '" width="' + (Math.min(W - R, X(i) + half) - Math.max(L, X(i) - half)).toFixed(1) + '" height="' + (H - T - B) + '" fill="transparent"/>';
     });
@@ -198,11 +200,11 @@
       series.forEach(function (sr) {
         var v = sr.vals[i];
         if (!v) return;
-        s += '<rect class="pc-bar" data-i="' + i + '" style="--d:' + i + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(y0 + v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(y0) - Y(y0 + v)).toFixed(1) + '" rx="2" fill="' + sr.color + '"/>';
+        s += '<rect class="pc-bar" data-i="' + i + '" style="--d:' + i + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(y0 + v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(y0) - Y(y0 + v)).toFixed(1) + '" stroke="var(--bg,#fff)" stroke-width="' + (series.length > 1 ? 1.5 : 0) + '" fill="' + sr.color + '"/>';
         rows.unshift({ color: series.length > 1 ? sr.color : null, html: (series.length > 1 ? esc(sr.name) + ': ' : '') + '<b>' + v + '</b> ' + (v === 1 ? 'part' : 'parts') });
         y0 += v;
       });
-      if (tot[i] && series.length > 1) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(tot[i]) - 4).toFixed(1) + '" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor" fill-opacity=".9">' + tot[i] + '</text>';
+      if (tot[i] && series.length > 1) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(tot[i]) - 4).toFixed(1) + '" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor" fill-opacity=".9">' + tot[i] + '</text>';
       if (series.length > 1 && rows.length > 1) rows.push({ html: 'Total: <b>' + tot[i] + '</b>' });
       if (!rows.length) rows.push({ html: '<em>Nothing marked this ' + b.unit + '</em>' });
       s += '<rect class="pc-hit"' + hitAttrs(i, tipHtml(bucketName(b), rows, tot[i] ? 'Question parts you marked' : ''), X(i), Y(tot[i]) - (series.length > 1 && tot[i] ? 16 : 0)) +
@@ -232,7 +234,7 @@
         // a grade that would sit on top of another one (mocks a few days apart) goes under its dot instead
         if (placed.some(function (q) { return Math.abs(q[0] - x) < 20 && Math.abs(q[1] - gy) < 14; })) gy = y + 21;
         placed.push([x, gy]);
-        if (m.grade) s += '<text class="pc-grade" data-i="' + i + '" x="' + (ga === 'end' ? W - 1 : x).toFixed(1) + '" y="' + gy.toFixed(1) + '" font-size="12.5" font-weight="700" text-anchor="' + ga + '" fill="currentColor">' + esc(m.grade) + '</text>';
+        if (m.grade) s += '<text class="pc-grade" data-i="' + i + '" x="' + (ga === 'end' ? W - 1 : x).toFixed(1) + '" y="' + gy.toFixed(1) + '" font-size="12.5" font-weight="500" text-anchor="' + ga + '" fill="currentColor">' + esc(m.grade) + '</text>';
         var rows = [{ color: c, html: (opts.name ? esc(opts.name(m)) + ': ' : '') + '<b>' + m.got + ' / ' + m.max + '</b> · ' + pc(m.pct) + (m.grade ? ' · grade <b>' + esc(m.grade) + '</b>' : '') }];
         if (m.max > m.got) rows.push({ html: '<em><b>' + (m.max - m.got) + ' marks dropped</b></em>' });
         (opts.more ? opts.more(m) || [] : []).forEach(function (h) { rows.push({ html: h }); });
@@ -273,10 +275,10 @@
       var y = top + k * RH, lost = r.max - r.got, by = y + 24, bw = x1 - x0, gw = bw * r.got / r.max;
       var right = lost + ' of ' + r.max + ' dropped', room = Math.floor((W - right.length * cw - 16) / cw), name = r.name.length > room ? r.name.slice(0, room - 1) + '…' : r.name;
       s += '<g class="pc-row" data-i="r' + k + '">' +
-        '<text x="0" y="' + (y + 14) + '" font-size="13.5" font-weight="600" fill="currentColor">' + esc(name) + '</text>' +
-        '<text x="' + W + '" y="' + (y + 14) + '" font-size="12.5" text-anchor="end" fill="currentColor" fill-opacity=".8"><tspan font-weight="700" fill-opacity="1">' + lost + '</tspan> of ' + r.max + ' dropped</text>' +
-        '<rect x="' + x0 + '" y="' + by + '" width="' + bw.toFixed(1) + '" height="12" rx="6" fill="url(#' + defs[r.color] + ')"/>' +
-        (gw > 0 ? '<rect class="pc-fill" style="--d:' + k + '" x="' + x0 + '" y="' + by + '" width="' + Math.max(6, gw).toFixed(1) + '" height="12" rx="6" fill="' + r.color + '"/>' : '') + '</g>';
+        '<text x="0" y="' + (y + 14) + '" font-size="13.5" font-weight="500" fill="currentColor">' + esc(name) + '</text>' +
+        '<text x="' + W + '" y="' + (y + 14) + '" font-size="12.5" text-anchor="end" fill="currentColor" fill-opacity=".8"><tspan font-weight="500" fill-opacity="1">' + lost + '</tspan> of ' + r.max + ' dropped</text>' +
+        '<rect x="' + x0 + '" y="' + by + '" width="' + bw.toFixed(1) + '" height="12" fill="url(#' + defs[r.color] + ')"/>' +
+        (gw > 0 ? '<rect class="pc-fill" style="--d:' + k + '" x="' + x0 + '" y="' + by + '" width="' + Math.max(6, gw).toFixed(1) + '" height="12" fill="' + r.color + '"/>' : '') + '</g>';
       var tip = tipHtml(r.name, [{ color: r.color, html: 'Got <b>' + r.got + ' of ' + r.max + '</b> marks · ' + pc(r.got / r.max) },
         { html: '<em><b>' + pl(lost, 'mark') + ' dropped</b>' + (r.n ? ' on ' + pl(r.n, 'question part') : '') + '</em>' }], r.href ? opts.go || 'Practise this' : '');
       hits += '<rect class="pc-hit"' + hitAttrs('r' + k, tip, x0 + Math.max(gw, Math.min(bw, gw + 40)), y + 4, r.href, r.name + ': ' + lost + ' of ' + r.max + ' marks dropped') +

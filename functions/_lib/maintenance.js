@@ -2,7 +2,7 @@
 // It's on when the admin console turns it on (KV key "maintenance") or when maintenance.json in the site says so
 // (switched on by an update while it deploys).
 
-import { SCENE, SCENE_CSS } from './scene.js';
+import { LOGO_PATHS } from './scene.js';
 import { ICON_LINKS } from './icons.js';
 
 let cache = { at: 0, state: null };
@@ -44,43 +44,27 @@ export function maintenancePage(state) {
 <title>Down for maintenance · JB Revision</title>
 <script>try { var t = localStorage.getItem('hub-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 ${ICON_LINKS}
+<link rel="stylesheet" href="/fonts.css?v=4">
 <style>
-:root { --bg: #f7f7f5; --card: #fff; --ink: #33312e; --muted: #6b6862; --line: #e4e2dd; }
-:root[data-theme="dark"] { --bg: #17171a; --card: #222226; --ink: #ecebe8; --muted: #a3a09a; --line: #34343a; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --bg: #17171a; --card: #222226; --ink: #ecebe8; --muted: #a3a09a; --line: #34343a; }
-}
-* { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink);
-  font-family: Figtree, "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; }
-main { width: min(440px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 26px 24px; }
-${SCENE_CSS}
-h1 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 8px; letter-spacing: -.2px; }
-p { color: var(--muted); line-height: 1.5; margin: 0 0 12px; font-size: .95rem; }
-.note { color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-button { display: block; width: 100%; margin-top: 10px; font: inherit; font-weight: 600; background: var(--ink); color: var(--bg); border: 0;
-  padding: 11px 14px; border-radius: 10px; cursor: pointer; }
-button:hover { opacity: .9; }
-.admin { display: block; text-align: center; margin-top: 12px; font-size: .85rem; color: var(--muted); }
-.admin:hover { color: var(--ink); }
-.clock { position: fixed; top: 14px; right: 14px; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line);
-  border-radius: 999px; padding: 6px 12px 6px 10px; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.clock b { color: var(--ink); font-weight: 600; }
-.clock svg { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
-.clock .hand { transform-origin: 8px 8px; animation: hand 4s linear infinite; }
-@keyframes hand { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .clock .hand { animation: none; } }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:root { --bg: #fff; --ink: #000; --muted: #6b6b6b; color-scheme: light; }
+:root[data-theme="dark"] { --bg: #000; --ink: #fff; --muted: #969696; color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #000; --ink: #fff; --muted: #969696; color-scheme: dark; } }
+* { box-sizing: border-box; border-radius: 0; }
+body { margin: 0; min-height: 100vh; padding: 26px clamp(16px, 2.6vw, 36px) 40px; background: var(--bg); color: var(--ink); font: 500 16px/1.45 'Inter Tight', 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+.logo { display: block; width: 44px; height: 44px; margin: 0 0 16vh -3px; } .jbr-ink { fill: var(--ink); } .jbr-ring { stroke: var(--ink); }
+h1 { font-size: clamp(40px, 6.8vw, 120px); font-weight: 500; line-height: 1.05; letter-spacing: -.055em; margin: 0 0 24px -.05em; max-width: 12em; text-wrap: balance; }
+p { color: var(--muted); margin: 0 0 14px; max-width: 60ch; } .ink { color: var(--ink); }
+a, button { display: inline-flex; align-items: center; min-height: 44px; font: inherit; color: var(--ink); background: none; border: 0; padding: 0; margin: 0 24px 0 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 </style></head>
 <body>
-${state.until ? `<div class="clock" role="timer" aria-live="off"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path class="hand" d="M8 8V4"/></svg><span class="clock-text">Back in about <b>--:--</b></span></div>` : ''}
+<svg class="logo" viewBox="0 0 248 248" aria-hidden="true">${LOGO_PATHS}</svg>
 <main>
-${SCENE}
 <h1>Down for maintenance</h1>
 <p>JB Revision is being updated with new questions and fixes. It'll be back in a few minutes, and this page will reload by itself when it is.</p>
-${state.message ? `<p class="note">${esc(state.message)}</p>` : ''}
-<button type="button" onclick="location.reload()">Try again</button>
-<a class="admin" href="/login?admin=1">Admin sign-in</a>
+${state.message ? `<p class="ink">${esc(state.message)}</p>` : ''}
+${state.until ? `<p class="clock-text ink" role="timer" aria-live="off">Back in about <b>--:--</b></p>` : ''}
+<button type="button" onclick="location.reload()">Try again</button><a href="/login?admin=1">Admin sign-in</a>
 </main>
 <script>
 var until = ${state.until ? `Date.now() + ${Math.max(0, Number(state.until) - Date.now())}` : 'null'};  // server time, so a wrong device clock doesn't matter
@@ -92,7 +76,6 @@ function tick() {
   el.innerHTML = 'Back in about <b>' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</b>';
 }
 tick(); setInterval(tick, 1000);
-if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { var sc = document.querySelector('.scene'); if (sc && sc.pauseAnimations) sc.pauseAnimations(); }
 function check() {
   fetch('/api/status', { cache: 'no-store' }).then(function (r) { return r.json(); })
     .then(function (s) { if (!s.maintenance) location.reload(); }).catch(function () {});
