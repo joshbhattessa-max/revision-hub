@@ -143,7 +143,7 @@ window.JBR_PLAIN = (function () {
   }
 
   // ------------------------------------------------------------------ home: the names in one running paragraph
-  // as large as the window allows
+  // a little smaller than the largest that would fit the window
   function fitNames() {
     var p = $('.main.names .body'); if (!p) return;
     var cs = getComputedStyle($('#page')), H = window.innerHeight - p.getBoundingClientRect().top - window.scrollY - (phone() ? 24 : 40), ls = $$('.row', p), a = 20, b = 260;
@@ -152,9 +152,9 @@ window.JBR_PLAIN = (function () {
       var m = (a + b) / 2; p.style.fontSize = m + 'px';
       if (p.offsetHeight <= H && ls.every(function (x) { return x.offsetWidth <= p.clientWidth + 1; })) a = m; else b = m;
     }
-    a = Math.floor(a * 2) / 2; p.style.fontSize = a + 'px';
+    a = Math.floor(a * .86 * 2) / 2; p.style.fontSize = a + 'px';
     var lines = Math.round(p.offsetHeight / parseFloat(getComputedStyle(p).lineHeight));
-    p.style.lineHeight = Math.max(phone() ? 44 : 0, Math.min(a * (phone() ? 1.5 : 1.2), H / lines)) + 'px';
+    p.style.lineHeight = Math.max(phone() ? 44 : 0, Math.min(a * 1.2, H / lines)) + 'px';
   }
   window.addEventListener('resize', fitNames);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNames);
