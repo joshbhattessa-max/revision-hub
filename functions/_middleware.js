@@ -84,7 +84,14 @@ export async function onRequest(ctx) {
   if (PRINT(path)) return ctx.next();
   if (OPEN.has(path) || path.startsWith('/fonts/') || SHEET(path)) {
     if (session && isLogin) return Response.redirect(url.origin + safeNext(url), 302);  // (a key's cookie is set on its next page)
-    return withConsent(await fresh(ctx, path));
+    const open = await fresh(ctx, path);
+    // the subject sites' "it's on the main site" page borrows the typeface from here
+    if (path.startsWith('/fonts/')) {
+      const font = new Response(open.body, open);
+      font.headers.set('access-control-allow-origin', '*');
+      return font;
+    }
+    return withConsent(open);
   }
   if (!session) {
     if (path.startsWith('/api/')) return json({ error: 'Signed out' }, 401);
