@@ -88,7 +88,6 @@ window.JBR_OFFLINE = (function () {
       var base = 'img/' + p[0] + '/';
       papers[p[0]] = 1;
       out[base + 'q' + a[6] + '.webp'] = 1;
-      out[base + 't' + a[11] + '.webp'] = 1;
       if (a[15]) out[base + 'm' + a[15] + '.webp'] = 1;
       (a[26] || []).forEach(function (f) { out[base + 'f' + f[0] + '.webp'] = 1; });
     });
