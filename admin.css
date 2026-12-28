@@ -132,3 +132,4 @@ dialog.mockdlg { width: min(880px, 96vw); max-width: 96vw; }
   td details[open] { min-width: 0; max-width: none; }
 }
 .msg-ed u, .msg-ed u *, .msg-tools u { text-decoration-line: underline !important; }
+.pl .sm .row .v { color: inherit; }
