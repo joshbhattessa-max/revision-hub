@@ -1,6 +1,6 @@
 // Button feedback for every page of the hub and the subject sites it serves (added by functions/_middleware.js, and by
 // admin.html). Every button dips when pressed. A button that starts a request (save, send, delete...) shows a spinner
-// until the request ends, then a small tick (or a "!" if it failed) beside it, so it's clear the click did something.
+// until the request ends, and a small "!" beside it if that failed.
 (function () {
   if (window.__jbrPress) return;
   window.__jbrPress = 1;
@@ -8,12 +8,11 @@
     'button:not(:disabled):active,[role=button]:active,input[type=button]:active,input[type=submit]:active,summary:active{transform:scale(.96);filter:brightness(.88)}' +
     '[data-busy]{position:relative;opacity:.7;cursor:progress!important;pointer-events:none}' +
     '[data-busy]::after{content:"";display:inline-block;width:.8em;height:.8em;margin-left:.5em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:jbr-spin .7s linear infinite}' +
-    '.jbr-tick{position:absolute;z-index:2147483000;width:20px;height:20px;border-radius:50%;background:#1f8a4c;color:#fff;font:700 13px/20px system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.3);animation:jbr-pop 1.5s ease forwards}' +
-    '.jbr-tick.bad{background:#c0392b}' +
+    '.jbr-fail{position:absolute;z-index:2147483000;width:20px;height:20px;border-radius:50%;background:#c0392b;color:#fff;font:700 13px/20px system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.3);animation:jbr-pop 1.5s ease forwards}' +
     '@keyframes jbr-spin{to{transform:rotate(360deg)}}' +
     '@keyframes jbr-pop{0%{transform:scale(.3);opacity:0}15%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}' +
-    '@media (prefers-reduced-motion:reduce){button,[role=button],summary{transition:none}[data-busy]::after,.jbr-tick{animation-duration:0s}.jbr-tick{opacity:1}}';
-  // The light/dark and look buttons give no feedback of their own (no spinner, tick, tilt or circle animation): they just switch.
+    '@media (prefers-reduced-motion:reduce){button,[role=button],summary{transition:none}[data-busy]::after,.jbr-fail{animation-duration:0s}.jbr-fail{opacity:1}}';
+  // The light/dark and look buttons give no feedback of their own (no spinner, tilt or circle animation): they just switch.
   try { document.startViewTransition = null; } catch (e) {}
   css += '.theme-toggle,.theme-toggle:hover,.theme-toggle:active,.look-btn,.look-btn:hover,.look-btn:active{transform:none!important;filter:none!important;opacity:1!important}' +
     '.theme-toggle[data-busy]::after,.look-btn[data-busy]::after{content:none!important}';
@@ -22,16 +21,16 @@
   var last = null;   // the button that was just clicked, and when
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button,[role=button],input[type=button],input[type=submit]');
-    if (b && b.closest('.theme-toggle,.look-btn,[role=tab]')) return;
+    if (b && b.closest('.theme-toggle,.look-btn')) return;
     if (b && !b.disabled && !b.hasAttribute('data-busy')) last = { el: b, t: Date.now(), n: 0, done: false };
   }, true);
 
-  function tick(el, ok) {
+  function failed(el) {
     if (!el.isConnected) return;
     var r = el.getBoundingClientRect();
     var s = document.createElement('span');
-    s.className = 'jbr-tick' + (ok ? '' : ' bad');
-    s.textContent = ok ? '✓' : '!';
+    s.className = 'jbr-fail';
+    s.textContent = '!';
     s.setAttribute('aria-hidden', 'true');
     s.style.left = Math.max(2, r.right + window.scrollX - 12) + 'px';
     s.style.top = Math.max(2, r.top + window.scrollY - 8) + 'px';
@@ -42,7 +41,7 @@
     if (rec.done || rec.n > 0) return;
     rec.done = true;
     rec.el.removeAttribute('data-busy'); rec.el.removeAttribute('aria-busy');
-    tick(rec.el, !rec.bad);
+    if (rec.bad) failed(rec.el);
   }
 
   var realFetch = window.fetch;
