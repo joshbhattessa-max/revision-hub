@@ -5,7 +5,7 @@
 
   // ------------------------------------------------------------------ scientific calculator: Desmos's, in a frame (as on the subject sites); no account or key needed
   T.def('calculator', { open: function (box) {
-    box.innerHTML = '<div class="dz"><iframe class="dz-f" src="https://www.desmos.com/scientific?lang=en-GB" title="Desmos scientific calculator" allow="clipboard-write" referrerpolicy="no-referrer"></iframe></div>' +
+    box.innerHTML = '<div class="dz"><iframe class="dz-f" data-fill="300" src="https://www.desmos.com/scientific?lang=en-GB" title="Desmos scientific calculator" allow="clipboard-write" referrerpolicy="no-referrer"></iframe></div>' +
       '<p class="soft tl-note">The calculator is Desmos’s. It needs an internet connection.</p>';
   } });
 
@@ -15,7 +15,7 @@
     var COL = ['var(--fg)', 'var(--red)', '#2a6fdb', '#1d9a55'];
     box.innerHTML = '<div class="gr">' +
       '<div class="gr-fs">' + st.f.map(function (f, i) { return '<label class="gr-f"><i style="background:' + COL[i] + '"></i>y =<input data-i="' + i + '" value="' + esc(f) + '" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="' + ['x^2 - 2', 'sin(x)', '2x + 1', '1/x'][i] + '" aria-label="Function ' + (i + 1) + '"><span class="gr-e"></span></label>'; }).join('') + '</div>' +
-      '<div class="gr-wrap"><canvas class="gr-c" aria-label="Graph"></canvas><div class="gr-pt" aria-live="polite"></div></div>' +
+      '<div class="gr-wrap"><canvas class="gr-c" data-fill="220" aria-label="Graph"></canvas><div class="gr-pt" aria-live="polite"></div></div>' +
       '<div class="tl-acts"><button type="button" class="tl-btn" data-a="in">Zoom in</button><button type="button" class="tl-btn" data-a="out">Zoom out</button><button type="button" class="tl-btn" data-a="home">Back to the middle</button><span class="soft">Drag to move, scroll or pinch to zoom. Angles are in radians.</span></div></div>';
     var cv = $('.gr-c', box), wrap = $('.gr-wrap', box), pt = $('.gr-pt', box), ctx = cv.getContext('2d'), fns = [], W = 0, H = 0, dpr = 1;
     var v = st.view || { cx: 0, cy: 0, s: 40 };   // the middle, and pixels for each unit
@@ -30,7 +30,7 @@
     function step() { var raw = 70 / v.s, p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
     function sx(x) { return W / 2 + (x - v.cx) * v.s; } function sy(y) { return H / 2 - (y - v.cy) * v.s; }
     function draw() {
-      var r = wrap.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; W = r.width; H = Math.max(260, Math.min(560, window.innerHeight * .6));
+      var r = wrap.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; W = r.width; H = +cv.dataset.fillH || Math.max(260, Math.min(560, window.innerHeight * .6));
       cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var fg = colour('var(--fg)'), mid = colour('var(--mid)');
       ctx.clearRect(0, 0, W, H);
@@ -97,7 +97,7 @@
     });
     compileAll(); draw();
     var mo = new MutationObserver(draw); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    window.addEventListener('resize', draw);
+    window.addEventListener('resize', draw); cv.addEventListener('fill', draw);
     return function () { mo.disconnect(); window.removeEventListener('resize', draw); };
   } });
 

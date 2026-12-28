@@ -11,7 +11,7 @@
     'also into out up down over about just more most such only own same too s t').split(' ');
   T.def('words', { open: function (box) {
     var st = T.load('words', { text: '', goal: '' });
-    box.innerHTML = '<div class="wc"><textarea class="wc-t" rows="12" placeholder="Type or paste your writing here" aria-label="Your writing">' + esc(st.text) + '</textarea>' +
+    box.innerHTML = '<div class="wc"><textarea class="wc-t" data-fill="110" rows="12" placeholder="Type or paste your writing here" aria-label="Your writing">' + esc(st.text) + '</textarea>' +
       '<div class="wc-goal"><label>Aim for<input class="wc-g" inputmode="numeric" value="' + esc(st.goal) + '" placeholder="e.g. 450"> words</label><button type="button" class="tl-btn" data-a="clear">Clear</button></div>' +
       '<table class="tl-table wc-s"><tbody></tbody></table><h2 class="g">Words you use most</h2><p class="wc-top soft"></p></div>';
     var t = $('.wc-t', box), g = $('.wc-g', box);
@@ -50,7 +50,19 @@
     Promise.all([T.script('/apps/conj.js?v=2'), T.script('/apps/verbs.js?v=1')]).then(function () {
       box.innerHTML = '<div class="tl-row">' + T.seg('lang', [['fr', 'French'], ['es', 'Spanish']], st.lang) + '</div>' +
         '<input class="tl-search cj-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Verb"><p class="cj-common soft"></p><div class="cj-out" aria-live="polite"></div>';
-      var inp = $('.cj-in', box), out = $('.cj-out', box), asTyped = null, V = window.JBR_VERBS;
+      var inp = $('.cj-in', box), out = $('.cj-out', box), asTyped = null, V = window.JBR_VERBS, tn = 0;
+      // the tenses in one row, as many as the width holds (one on a phone); the names above pick which are shown
+      function per() { return window.innerWidth >= 1200 ? 4 : window.innerWidth >= 960 ? 3 : 1; }
+      function tenses() {
+        var ts = $$('.cj-t', out), n = per(), from = Math.floor(Math.min(tn, ts.length - 1) / n) * n;
+        ts.forEach(function (x, j) { x.classList.toggle('on', j >= from && j < from + n); });
+        $$('.cj-tab', out).forEach(function (x, j) { x.setAttribute('aria-selected', String(j >= from && j < from + n)); });
+      }
+      out.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.cj-tab'); if (!b) return;
+        tn = +b.dataset.tn; tenses();
+      });
+      window.addEventListener('resize', tenses);
       function draw() {
         inp.placeholder = st.lang === 'fr' ? 'A French verb, e.g. finir or se laver' : 'A Spanish verb, e.g. comer or levantarse';
         $('.cj-common', box).innerHTML = COMMON[st.lang].map(function (v) { return '<button type="button" class="tl-word" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join(' ');
@@ -67,9 +79,11 @@
         var meaning = f ? f.en : V.find(st.lang, use) && !V.find(st.lang, use).fixed ? V.find(st.lang, use).en : '';
         var only3 = !r.people[0] && !!r.people[2];
         var tos = meaning ? meaning.split(/,\s*(?![^()]*\))/).map(function (m) { return /^(can|must)\b/.test(m) ? m : 'to ' + m; }).join(', ') : '';
-        out.innerHTML = note + '<p class="cj-head">' + esc(r.inf) + (tos ? ' <span class="cj-mean">' + esc(tos) + '</span>' : '') + '</p><p class="cj-pp soft">Past participle ' + esc(r.pp) + (r.aux ? ', perfect with ' + r.aux : '') + '</p><div class="cj-grid">' + r.tenses.map(function (t) {
-          return '<section class="cj-t"><h2 class="g">' + esc(t[0]) + '</h2><ul>' + t[1].map(function (x, i) { return x ? '<li>' + esc(x) + (meaning ? '<span class="cj-en">' + esc(V.en(meaning, t[0], i, only3)) + '</span>' : '') + '</li>' : ''; }).join('') + '</ul></section>';
+        out.innerHTML = note + '<p class="cj-head">' + esc(r.inf) + (tos ? ' <span class="cj-mean">' + esc(tos) + '</span>' : '') + '</p><p class="cj-pp soft">Past participle ' + esc(r.pp) + (r.aux ? ', perfect with ' + r.aux : '') + '</p><div class="cj-tabs" role="tablist">' + r.tenses.map(function (t, j) { return '<button type="button" class="cj-tab" role="tab" data-tn="' + j + '" aria-selected="' + (j === tn % r.tenses.length) + '">' + esc(t[0]) + '</button>'; }).join('') +
+          '</div><div class="cj-grid">' + r.tenses.map(function (t, j) {
+          return '<section class="cj-t' + (j === tn % r.tenses.length ? ' on' : '') + '"><h2 class="g">' + esc(t[0]) + '</h2><ul>' + t[1].map(function (x, i) { return x ? '<li>' + esc(x) + (meaning ? '<span class="cj-en">' + esc(V.en(meaning, t[0], i, only3)) + '</span>' : '') + '</li>' : ''; }).join('') + '</ul></section>';
         }).join('') + '</div><p class="soft tl-note">' + (meaning ? '' : 'This verb isn’t in the list of meanings, so there’s no English. ') + 'Worked out from the rules and a list of irregular verbs. Check unusual verbs in a dictionary.</p>';
+        tenses();
       }
       T.onSeg(box, function (k, v) { st.v[st.lang] = inp.value; st.lang = v; inp.value = st.v[v] || ''; T.save('conj', st); draw(); });
       inp.addEventListener('input', function () { st.v[st.lang] = inp.value; T.save('conj', st); draw(); });
