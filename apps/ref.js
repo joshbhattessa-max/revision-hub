@@ -68,14 +68,14 @@
       $$('.pt-e', grid).forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.z === e.z)); });
       var g = e.g ? (e.g < 3 ? e.g : e.g === 18 ? '0 (18)' : (e.g > 12 ? (e.g - 10) + ' (' + e.g + ')' : e.g + ' (transition)')) : '–';
       var sh = shells(e.z);
-      info.innerHTML = '<p class="pt-sym">' + esc(e.s) + '</p><p class="pt-name">' + esc(e.n) + '</p><table class="tl-table pt-t"><tbody>' +
+      info.innerHTML = '<p class="pt-sym">' + esc(e.s) + '</p><p class="pt-name">' + esc(e.n) + '</p><div class="pt-two"><table class="tl-table pt-t"><tbody>' +
         '<tr><td class="soft">Atomic number</td><td>' + e.z + ' (' + e.z + ' protons, ' + e.z + ' electrons in an atom)</td></tr>' +
         '<tr><td class="soft">Relative atomic mass</td><td>' + esc(e.m) + '</td></tr>' +
         (e.z <= 92 ? '<tr><td class="soft">Neutrons (most common atom)</td><td>about ' + Math.max(0, Math.round(parseFloat(e.m)) - e.z) + '</td></tr>' : '') +
         '<tr><td class="soft">Group</td><td>' + g + '</td></tr><tr><td class="soft">Period</td><td>' + e.p + '</td></tr>' +
         '<tr><td class="soft">Kind</td><td>' + esc(KIND[e.k]) + '</td></tr>' +
         '<tr><td class="soft">At room temperature</td><td>' + (STATE[e.s] || 'solid') + '</td></tr>' +
-        (sh ? '<tr><td class="soft">Electron arrangement</td><td>' + sh + '</td></tr>' : '') + '</tbody></table>' + bohr(e);
+        (sh ? '<tr><td class="soft">Electron arrangement</td><td>' + sh + '</td></tr>' : '') + '</tbody></table>' + bohr(e) + '</div>';
     }
     grid.addEventListener('click', function (e) { var b = e.target.closest('.pt-e'); if (b) show(E[+b.dataset.z - 1]); });
     T.onSeg(box, function (k, v) { kind = v; grid.classList.toggle('pick', !!v); $$('.pt-e', grid).forEach(function (b) { b.classList.toggle('on', !!v && b.classList.contains('k-' + v)); }); });
