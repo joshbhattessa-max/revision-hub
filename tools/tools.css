@@ -150,9 +150,11 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 /* conjugator */
 .cj-in { font-size: var(--L) !important; letter-spacing: -.03em; margin-top: 10px; max-width: 520px; }
 .cj-common { padding: 4px 0 18px; line-height: 1.2; }
-.cj-head { font-size: var(--L); letter-spacing: -.04em; padding-bottom: 4px; } .cj-head .soft { font-size: var(--s); letter-spacing: -.006em; }
+.cj-head { font-size: var(--L); letter-spacing: -.04em; padding-bottom: 2px; } .cj-mean { color: var(--mid); }
+.cj-pp { font-size: var(--s); padding-bottom: 8px; } .cj-fix { padding: 0 0 10px; } .cj-fix .tl-word { margin-left: 6px; }
+.cj-t ul li .cj-en { display: block; font-size: var(--s); color: var(--mid); line-height: 1.3; }
 .cj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 40px; }
-.cj-t ul li { padding: 3px 0; }
+.cj-t { padding-bottom: 26px; } .cj-t ul li { padding: 4px 0; }
 
 /* vocab */
 .vb-own { padding: 10px 0; max-width: 620px; }
