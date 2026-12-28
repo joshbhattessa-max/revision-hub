@@ -61,23 +61,28 @@
       else html += cell(e, 4 + ai++, 11);
     });
     [1, 2, 13, 14, 15, 16, 17, 18].forEach(function (g) { html += '<span class="pt-grp" style="grid-column:' + g + '">' + (g < 3 ? g : g === 18 ? 0 : g - 10) + '</span>'; });
-    box.innerHTML = '<div class="tl-row tl-wrap">' + T.seg('kind', [['', 'All']].concat(Object.keys(KIND).map(function (k) { return [k, KIND[k].replace(/ \(.*/, '')]; })), '') + '</div>' +
-      '<div class="pt-lay"><div class="pt-scroll"><div class="pt">' + html + '</div></div><aside class="pt-info" aria-live="polite"><p class="soft">Tap an element to see it here.</p><p class="soft">Each box shows the atomic number at the top and the relative atomic mass at the bottom. The groups are numbered 1 to 7 and 0, as at GCSE.</p></aside></div>';
-    var info = $('.pt-info', box), grid = $('.pt', box);
+    var kinds = [['', 'All']].concat(Object.keys(KIND).map(function (k) { return [k, KIND[k].replace(/ \(.*/, '')]; }));
+    box.innerHTML = '<div class="tl-row tl-wrap pt-kinds">' + T.seg('kind', kinds, '') + '</div>' +
+      '<select class="pt-kind" aria-label="Show">' + kinds.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[0] ? k[1] : 'All elements') + '</option>'; }).join('') + '</select>' +
+      '<div class="pt-lay"><div class="pt-scroll"><div class="pt">' + html + '</div></div><aside class="pt-info" aria-live="polite"><button type="button" class="pt-x" aria-label="Close">×</button><div class="pt-body"><p class="soft">Tap an element to see it here.</p><p class="soft">Each box shows the atomic number at the top and the relative atomic mass at the bottom. The groups are numbered 1 to 7 and 0, as at GCSE.</p></div></aside></div>';
+    var info = $('.pt-body', box), side = $('.pt-info', box), grid = $('.pt', box);
+    $('.pt-x', box).addEventListener('click', function () { side.classList.remove('open'); $$('.pt-e', grid).forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); });
     function show(e) {
       $$('.pt-e', grid).forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.z === e.z)); });
       var g = e.g ? (e.g < 3 ? e.g : e.g === 18 ? '0 (18)' : (e.g > 12 ? (e.g - 10) + ' (' + e.g + ')' : e.g + ' (transition)')) : '–';
       var sh = shells(e.z);
+      side.classList.add('open');
       info.innerHTML = '<p class="pt-sym">' + esc(e.s) + '</p><p class="pt-name">' + esc(e.n) + '</p><div class="pt-two"><table class="tl-table pt-t"><tbody>' +
-        '<tr><td class="soft">Atomic number</td><td>' + e.z + ' (' + e.z + ' protons, ' + e.z + ' electrons in an atom)</td></tr>' +
-        '<tr><td class="soft">Relative atomic mass</td><td>' + esc(e.m) + '</td></tr>' +
-        (e.z <= 92 ? '<tr><td class="soft">Neutrons (most common atom)</td><td>about ' + Math.max(0, Math.round(parseFloat(e.m)) - e.z) + '</td></tr>' : '') +
+        '<tr><td class="soft"><span class="pt-long">Atomic number</span><span class="pt-short">Atomic no.</span></td><td>' + e.z + '<span class="pt-more"> (' + e.z + ' protons, ' + e.z + ' electrons in an atom)</span></td></tr>' +
+        '<tr><td class="soft"><span class="pt-long">Relative atomic mass</span><span class="pt-short">Mass</span></td><td>' + esc(e.m) + '</td></tr>' +
+        (e.z <= 92 ? '<tr><td class="soft"><span class="pt-long">Neutrons (most common atom)</span><span class="pt-short">Neutrons</span></td><td>about ' + Math.max(0, Math.round(parseFloat(e.m)) - e.z) + '</td></tr>' : '') +
         '<tr><td class="soft">Group</td><td>' + g + '</td></tr><tr><td class="soft">Period</td><td>' + e.p + '</td></tr>' +
         '<tr><td class="soft">Kind</td><td>' + esc(KIND[e.k]) + '</td></tr>' +
-        '<tr><td class="soft">At room temperature</td><td>' + (STATE[e.s] || 'solid') + '</td></tr>' +
-        (sh ? '<tr><td class="soft">Electron arrangement</td><td>' + sh + '</td></tr>' : '') + '</tbody></table>' + bohr(e) + '</div>';
+        '<tr><td class="soft"><span class="pt-long">At room temperature</span><span class="pt-short">State</span></td><td>' + (STATE[e.s] || 'solid') + '</td></tr>' +
+        (sh ? '<tr><td class="soft"><span class="pt-long">Electron arrangement</span><span class="pt-short">Electrons</span></td><td>' + sh + '</td></tr>' : '') + '</tbody></table>' + bohr(e) + '</div>';
     }
     grid.addEventListener('click', function (e) { var b = e.target.closest('.pt-e'); if (b) show(E[+b.dataset.z - 1]); });
+    $('.pt-kind', box).addEventListener('change', function (ev) { var v = ev.target.value; kind = v; grid.classList.toggle('pick', !!v); $$('.pt-e', grid).forEach(function (b) { b.classList.toggle('on', !!v && b.classList.contains('k-' + v)); }); });
     T.onSeg(box, function (k, v) { kind = v; grid.classList.toggle('pick', !!v); $$('.pt-e', grid).forEach(function (b) { b.classList.toggle('on', !!v && b.classList.contains('k-' + v)); }); });
   } });
 })(window.JBR_TOOLS);

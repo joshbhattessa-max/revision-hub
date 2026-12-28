@@ -285,7 +285,7 @@ window.JBR_TOOLS = (function () {
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=9'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=10'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
@@ -300,6 +300,53 @@ window.JBR_TOOLS = (function () {
     var a = e.target.closest('a[href]'), names = app.querySelector('.main.names');
     if (a && names && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) names.classList.add('picked');
   });
+  // Every app but Equations fits the window: no page scroll. Parts marked data-fill (the calculator, the graph, a
+  // writing box) take the room there is, down to the height in data-fill; a big clock gets smaller; then, if it still
+  // doesn't fit, the whole app is drawn smaller.
+  function fitting(inner) {
+    var root = document.scrollingElement || document.documentElement, raf = 0;
+    function size(f, h) { if (f.tagName === 'CANVAS') { if (+f.dataset.fillH !== h) { f.dataset.fillH = h; f.dispatchEvent(new Event('fill')); } } else f.style.height = h + 'px'; }
+    // room left: the page fills the window with the footer at the bottom, so it's the gap above the footer, or less
+    // than nothing when the page is taller than the window
+    function room() {
+      var over = root.scrollHeight - window.innerHeight; if (over > 0) return -over;
+      var foot = document.querySelector('.pl-foot');
+      return foot ? Math.floor(foot.getBoundingClientRect().top - inner.getBoundingClientRect().bottom - 28) : 0;
+    }
+    function fit() {
+      raf = 0;
+      if (!inner.isConnected || document.fullscreenElement || document.webkitFullscreenElement) return;
+      inner.style.zoom = '';
+      var clk = $('.tl-clock', inner), fills = $$('[data-fill]', inner);
+      if (clk) clk.style.fontSize = '';
+      fills.forEach(function (f) { size(f, +f.dataset.fill); });
+      var spare = room();
+      if (fills.length && spare > 0) {
+        var grow = Math.floor(spare / fills.length);
+        fills.forEach(function (f) { size(f, +f.dataset.fill + grow); });
+        spare = room();
+        if (spare < 0) fills.forEach(function (f) { size(f, Math.max(+f.dataset.fill, +f.dataset.fill + grow + Math.floor(spare / fills.length) - 1)); });
+      }
+      spare = room();
+      if (spare < 0 && clk) {
+        var h = clk.offsetHeight, fs = parseFloat(getComputedStyle(clk).fontSize);
+        clk.style.fontSize = Math.max(44, fs * (h + spare) / h) + 'px';
+        spare = room();
+      }
+      for (var k = 0, z = 1; spare < 0 && k < 4 && z > .6; k++) {   // zoom changes more than the box's own height, so a few rounds
+        var ih = inner.offsetHeight * z; z = Math.max(.6, z * (ih + spare - 2) / ih); inner.style.zoom = z;
+        spare = room();
+      }
+    }
+    function soon() { if (!raf) raf = requestAnimationFrame(fit); }
+    var mo = new MutationObserver(function (list) { if (list.some(function (m) { return !(m.target.closest && m.target.closest('.tl-clock')); })) soon(); });
+    mo.observe(inner, { childList: true, subtree: true });
+    window.addEventListener('resize', soon);
+    var t = setTimeout(soon, 400);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+    soon();
+    return function () { mo.disconnect(); window.removeEventListener('resize', soon); clearTimeout(t); cancelAnimationFrame(raf); inner.style.zoom = ''; };
+  }
   function render() {
     if (stop) { try { stop(); } catch (e) {} stop = null; }
     awake(false);
@@ -320,8 +367,8 @@ window.JBR_TOOLS = (function () {
     need(GROUP[on[2]]).then(function () {
       if (current() !== on) return;
       inner.innerHTML = '';
-      var r = defs[on[0]].open(inner, on);
-      stop = typeof r === 'function' ? r : null;
+      var r = defs[on[0]].open(inner, on), unfit = on[0] === 'equations' ? null : fitting(inner);
+      stop = function () { if (typeof r === 'function') r(); if (unfit) unfit(); };
     }, function (e) { inner.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
   }
   // the old addresses: /apps/#calculator, and the two equation tools that are one app now
