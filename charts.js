@@ -104,14 +104,14 @@
       if (pick.indexOf(i) < 0) return;
       // labels at either end line up with the edge instead of hanging over it
       var x = X(i), anchor = x > W - 26 ? 'end' : x < L + 18 ? 'start' : 'middle';
-      s += '<text x="' + (anchor === 'end' ? W - 2 : anchor === 'start' ? Math.max(2, x - 6) : x).toFixed(1) + '" y="' + (H - B + 19) + '" font-size="12" text-anchor="' + anchor + '" fill="currentColor" fill-opacity=".85">' + esc(b.label) + '</text>';
+      s += '<text x="' + (anchor === 'end' ? W - 2 : anchor === 'start' ? Math.max(2, x - 6) : x).toFixed(1) + '" y="' + (H - B + 19) + '" font-size="11.5" text-anchor="' + anchor + '" fill="currentColor" fill-opacity=".45">' + esc(b.label) + '</text>';
     });
     return s;
   }
   function yGrid(ticks, Y, label) {
-    return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="currentColor" stroke-opacity=".45"/>' + ticks.map(function (v) {
-      return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="currentColor" stroke-opacity=".2"/>' +
-        '<text x="' + (L - 6) + '" y="' + (Y(v) + 4.2).toFixed(1) + '" font-size="12" text-anchor="end" fill="currentColor" fill-opacity=".85">' + esc(label(v)) + '</text>';
+    return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="currentColor" stroke-opacity=".7"/>' + ticks.map(function (v, k) {
+      return (k ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="currentColor" stroke-opacity=".08"/>' : '') +
+        '<text x="' + (L - 8) + '" y="' + (Y(v) + 4.2).toFixed(1) + '" font-size="11.5" text-anchor="end" fill="currentColor" fill-opacity=".45">' + esc(label(v)) + '</text>';
     }).join('');
   }
   function refLines(refs, Y) {
@@ -123,6 +123,39 @@
   function svg(body) {
     var t = /<(?:title|text)[^>]*>([^<]*)</.exec(body);   // the chart's title (already escaped) names it for screen readers
     return '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + (t && t[1] ? t[1] : 'Chart') + '" style="font-family:' + FONT + ';display:block">' + body + '</svg>';
+  }
+  // gaps (weeks with nothing marked) are filled with a straight run between the points either side, so a line never
+  // breaks between your first week and your latest; before the first and after the latest there's nothing to draw
+  function fill(vals) {
+    var out = vals.slice(), idx = [];
+    vals.forEach(function (v, i) { if (v != null) idx.push(i); });
+    if (!idx.length) return out;
+    for (var i = 0; i < out.length; i++) {
+      if (out[i] != null) continue;
+      var a = null, b = null;
+      idx.forEach(function (j) { if (j < i) a = j; if (j > i && b == null) b = j; });
+      if (a != null && b != null) out[i] = vals[a] + (vals[b] - vals[a]) * (i - a) / (b - a);
+    }
+    return out;
+  }
+  // a smooth line through points [[x, y]] that never overshoots them (monotone cubic)
+  function pathOf(vals, X, Y) {
+    var p = [];
+    fill(vals).forEach(function (v, i) { if (v != null) p.push([X(i), Y(v)]); });
+    return smooth(p);
+  }
+  function smooth(p) {
+    if (p.length < 3) return 'M' + p.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join('L');
+    var n = p.length, d = [], m = [], i;
+    for (i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0] || 1));
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]);
+    var s = 'M' + p[0][0].toFixed(1) + ',' + p[0][1].toFixed(1);
+    for (i = 0; i < n - 1; i++) {
+      var h = (p[i + 1][0] - p[i][0]) / 3;
+      s += 'C' + (p[i][0] + h).toFixed(1) + ',' + (p[i][1] + m[i] * h).toFixed(1) + ' ' + (p[i + 1][0] - h).toFixed(1) + ',' + (p[i + 1][1] - m[i + 1] * h).toFixed(1) + ' ' + p[i + 1][0].toFixed(1) + ',' + p[i + 1][1].toFixed(1);
+    }
+    return s;
   }
   function niceMax(v) { var steps = [4, 8, 12, 20, 40, 60, 80, 100, 160, 200, 300, 400, 600, 800, 1000]; for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i]; return Math.ceil(v / 500) * 500; }
 
@@ -147,10 +180,9 @@
   function lineChart(title, sub, bs, series, refs, parts, opts) {
     size();
     opts = opts || {};
-    var id = 'pcg' + (++uid);
     var X = function (i) { return L + (W - L - R) * (bs.length === 1 ? 0.5 : i / (bs.length - 1)); };
     var Y = function (v) { return T + (H - T - B) * (1 - v); };
-    var s = frame(title, opts.bare) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
+    var s = frame(title, opts.bare) + yGrid([0, 0.5, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
     var ghosts = opts.ghosts || [];
     var half = (W - L - R) / Math.max(1, bs.length - 1) / 2;
     // a faint column behind each week, lit when you hover it
@@ -159,26 +191,18 @@
     });
     // the other subjects: thin grey lines behind, so the one picked reads against them without crossing labels
     ghosts.forEach(function (g) {
-      var seg = [], segs = [];
-      g.vals.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push(X(i).toFixed(1) + ',' + Y(v).toFixed(1)); });
-      if (seg.length) segs.push(seg);
-      segs.forEach(function (sg) { if (sg.length > 1) s += '<polyline class="pc-ghost" points="' + sg.join(' ') + '" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="1.25" stroke-linejoin="round"/>'; });
+      if (!g.vals.some(function (v) { return v != null; })) return;
+      s += '<path class="pc-ghost" d="' + pathOf(g.vals, X, Y) + '" fill="none" stroke="currentColor" stroke-opacity=".14" stroke-width="1.25"/>';
     });
-    if (series.length === 1 && !ghosts.length) s += '<defs><linearGradient id="' + id + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + series[0].color + '" stop-opacity=".22"/><stop offset="1" stop-color="' + series[0].color + '" stop-opacity="0"/></linearGradient></defs>';
     series.forEach(function (sr, k) {
-      var seg = [], segs = [];
-      sr.vals.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([X(i), Y(v)]); });
-      if (seg.length) segs.push(seg);
-      segs.forEach(function (sg) {
-        if (sg.length < 2) return;
-        var pts = sg.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
-        // one subject: the space under its line is shaded, fading down
-        if (series.length === 1 && !ghosts.length) s += '<polygon class="pc-area" points="' + sg[0][0].toFixed(1) + ',' + (H - B) + ' ' + pts + ' ' + sg[sg.length - 1][0].toFixed(1) + ',' + (H - B) + '" fill="url(#' + id + ')"/>';
-        s += '<polyline class="pc-draw" pathLength="1" style="--d:' + k + '" points="' + pts + '" fill="none" stroke="' + sr.color + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
-      });
+      if (!sr.vals.some(function (v) { return v != null; })) return;
+      var last = -1;
+      sr.vals.forEach(function (v, i) { if (v != null) last = i; });
+      s += '<path class="pc-draw" pathLength="1" style="--d:' + k + '" d="' + pathOf(sr.vals, X, Y) + '" fill="none" stroke="' + sr.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      // dots only show when you point at a week; the latest one stays
       sr.vals.forEach(function (v, i) {
         if (v == null) return;
-        s += '<circle class="pc-dot" data-i="' + i + '" style="--d:' + i + '" cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4.5" fill="' + sr.color + '" style="stroke:var(--surface,var(--card,#fff))" stroke-width="0"/>';
+        s += '<circle class="pc-dot' + (i === last ? ' pc-last' : '') + '" data-i="' + i + '" cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.5" fill="' + sr.color + '"/>';
       });
     });
     // what you hover: the whole column, so you needn't land on a dot
@@ -205,14 +229,14 @@
     opts = opts || {};
     var tot = bs.map(function (b, i) { return series.reduce(function (a, sr) { return a + sr.vals[i]; }, 0); });
     var max = niceMax(Math.max.apply(null, tot.concat(opts.back || []).concat([4])));
-    var slot = (W - L - R) / bs.length, bw = Math.min(38, slot * 0.7);
+    var slot = (W - L - R) / bs.length, bw = Math.min(16, slot * 0.5);
     var X = function (i) { return L + slot * (i + 0.5); };
     var Y = function (v) { return T + (H - T - B) * (1 - v / max); };
-    var s = frame(title, opts.bare) + yGrid([0, max / 4, max / 2, 3 * max / 4, max], Y, function (v) { return Math.round(v); });
+    var s = frame(title, opts.bare) + yGrid([0, max / 2, max], Y, function (v) { return Math.round(v); });
     bs.forEach(function (b, i) {
       var y0 = 0, rows = [];
       s += '<rect class="pc-band" data-i="' + i + '" x="' + (L + slot * i).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" fill="currentColor" fill-opacity="0"/>';
-      if (opts.back && opts.back[i]) s += '<rect class="pc-bar pc-back" data-i="' + i + '" style="--d:' + i + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(opts.back[i]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(0) - Y(opts.back[i])).toFixed(1) + '" fill="currentColor" fill-opacity=".14"/>';
+      if (opts.back && opts.back[i]) s += '<rect class="pc-bar pc-back" data-i="' + i + '" style="--d:' + i + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(opts.back[i]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(0) - Y(opts.back[i])).toFixed(1) + '" fill="currentColor" fill-opacity=".12"/>';
       series.forEach(function (sr) {
         var v = sr.vals[i];
         if (!v) return;
@@ -220,7 +244,6 @@
         rows.unshift({ color: series.length > 1 ? sr.color : null, html: (series.length > 1 ? esc(sr.name) + ': ' : '') + '<b>' + v + '</b> ' + (v === 1 ? 'part' : 'parts') });
         y0 += v;
       });
-      if (tot[i] && series.length > 1) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(tot[i]) - 4).toFixed(1) + '" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor" fill-opacity=".9">' + tot[i] + '</text>';
       if (series.length > 1 && rows.length > 1) rows.push({ html: 'Total: <b>' + tot[i] + '</b>' });
       (opts.parts || []).forEach(function (p) { if (p.vals[i]) rows.push({ html: esc(p.name) + ': <b>' + p.vals[i] + '</b> ' + (p.vals[i] === 1 ? 'part' : 'parts') }); });
       if (opts.back && opts.back[i]) rows.push({ html: '<em>All subjects: ' + opts.back[i] + '</em>' });
@@ -239,7 +262,7 @@
     opts = opts || {};
     var X = function (t) { return L + (W - L - R) * Math.max(0, Math.min(1, (t - w.from) / ((w.to - w.from) || 1))); };
     var Y = function (v) { return T + (H - T - B) * (1 - v); };
-    var s = frame(title, opts.bare) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
+    var s = frame(title, opts.bare) + yGrid([0, 0.5, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
     var by = {}, hits = '', n = 0, keys;
     mocks.forEach(function (m) { (by[m.s] = by[m.s] || []).push(m); });
     keys = Object.keys(by);
@@ -251,7 +274,7 @@
       xs.forEach(function (m) { s += '<circle class="pc-ghost" cx="' + X(m.t).toFixed(1) + '" cy="' + Y(m.pct).toFixed(1) + '" r="2.5" fill="currentColor" fill-opacity=".3"/>'; });
     });
     var xs = by[hl] || [], c = colorOf(hl);
-    if (xs.length > 1) s += '<polyline class="pc-draw" pathLength="1" points="' + xs.map(function (m) { return X(m.t).toFixed(1) + ',' + Y(m.pct).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    if (xs.length > 1) s += '<polyline class="pc-draw" pathLength="1" points="' + xs.map(function (m) { return X(m.t).toFixed(1) + ',' + Y(m.pct).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
     xs.forEach(function (m) {
       var i = 'm' + (n++), x = X(m.t), y = Y(m.pct), href = opts.href ? opts.href(m) : null, r = m.grade ? 11 : 6;
       // hovering a mock drops a line to its date
@@ -269,7 +292,7 @@
     ticks.forEach(function (b, i) {
       if (i % step || b.a < w.from) return;
       var tx = X(b.a), ta = tx > W - 26 ? 'end' : 'middle';
-      s += '<text x="' + (ta === 'end' ? W - 2 : tx).toFixed(1) + '" y="' + (H - B + 19) + '" font-size="12" text-anchor="' + ta + '" fill="currentColor" fill-opacity=".85">' + esc(b.label) + '</text>';
+      s += '<text x="' + (ta === 'end' ? W - 2 : tx).toFixed(1) + '" y="' + (H - B + 19) + '" font-size="11.5" text-anchor="' + ta + '" fill="currentColor" fill-opacity=".45">' + esc(b.label) + '</text>';
     });
     return svg(s + hits);
   }
@@ -330,8 +353,9 @@
       '.pc-tf::after{content:" \\2192"}',
       '.pc-band{transition:fill-opacity .18s}.pc-band.on{fill-opacity:.06}',
       '.pc-dot{transform-box:fill-box;transform-origin:center;transition:transform .22s cubic-bezier(.3,1.7,.5,1),opacity .18s,stroke-width .18s}',
-      '.pc-dot.on{transform:scale(1.6);stroke-width:2}.pc-mdot.on{transform:scale(1.2)}',
-      'svg.pc-hot .pc-dot:not(.on),svg.pc-hot .pc-bar:not(.on),svg.pc-hot .pc-row:not(.on),svg.pc-hot .pc-grade:not(.on){opacity:.4}',
+      '.pc-dot:not(.pc-mdot):not(.pc-last){opacity:0}.pc-dot.on:not(.pc-mdot){opacity:1!important;transform:scale(1.3)}.pc-band.on{fill-opacity:.035!important}',
+      '.pc-dot.on{stroke-width:2}.pc-mdot.on{transform:scale(1.2)}',
+      'svg.pc-hot .pc-mdot:not(.on),svg.pc-hot .pc-bar:not(.on),svg.pc-hot .pc-row:not(.on),svg.pc-hot .pc-grade:not(.on){opacity:.4}',
       '.pc-bar,.pc-row,.pc-grade{transition:opacity .18s}',
       '.pc-guide{transition:stroke-opacity .18s}.pc-guide.on{stroke-opacity:.6}',
       '@keyframes pc-draw{to{stroke-dashoffset:0}}@keyframes pc-up{from{transform:scaleY(0)}}@keyframes pc-right{from{transform:scaleX(0)}}',
