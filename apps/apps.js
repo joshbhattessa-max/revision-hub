@@ -12,6 +12,7 @@ window.JBR_TOOLS = (function () {
     ['calculator', 'Scientific calculator', 'maths', 'Desmos’s scientific calculator'],
     ['graph', 'Graph plotter', 'maths', 'Draw y = f(x), drag and zoom'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
+    ['molecules', 'Molecules', null, 'Draw a molecule or type its name: formulas and a 3D model', '/apps/molecules/'],
     ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
     ['units', 'Unit and SI prefix converter', 'maths', 'Length, mass, energy, temperature and more'],
     ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
@@ -303,6 +304,7 @@ window.JBR_TOOLS = (function () {
     if (stop) { try { stop(); } catch (e) {} stop = null; }
     awake(false);
     var on = current();
+    if (on && on[4]) { location.replace(on[4]); return; }   // an app with a page of its own
     document.title = on ? on[1] + ' · Apps' : 'Apps · JB Revision';
     if (!on) {
       // every app by name in one running line, the way the home page shows the subjects

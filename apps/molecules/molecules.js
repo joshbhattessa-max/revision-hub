@@ -1,0 +1,436 @@
+/* Molecules (/apps/molecules/): draw a molecule or type its name or formula; see its molecular, empirical,
+   structural, displayed and skeletal formulas, its Mr, and a 3D model you can turn. The chemistry is in chem.js. */
+(function () {
+  'use strict';
+  var PL = window.JBR_PLAIN, CH = window.JBR_CHEM, app = document.getElementById('app');
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(h) { var d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; }
+  function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+  // C2H6O -> C<sub>2</sub>H<sub>6</sub>O
+  function sub(s) { return esc(s).replace(/(\d+)/g, '<sub>$1</sub>'); }
+
+  var SITE = '<a class="step" href="/apps/" aria-current="page">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
+  var ROOT = { t: 'Apps', href: '/apps/' };
+  var ELS = ['C', 'H', 'O', 'N', 'Cl', 'Br', 'I', 'F', 'S', 'P'];
+  var EXAMPLES = ['ethanol', 'ethanoic acid', 'ethyl ethanoate', 'but-2-ene', '2-methylpropane', 'C4H10', 'CH3COCH3', 'glucose', 'benzene', 'water'];
+
+  var box = el('<div class="mo">' +
+    '<h1 class="big"><span class="t" data-f="Molecules">Molecules</span></h1>' +
+    '<form class="mo-q" autocomplete="off"><label class="sr" for="mo-in">Name or formula</label>' +
+      '<input id="mo-in" type="text" spellcheck="false" autocapitalize="off" placeholder="A name or formula: ethanol, C2H6O, CH3CH2OH">' +
+      '<button type="submit" class="mo-go">Show</button></form>' +
+    '<p class="mo-ex">Try ' + EXAMPLES.map(function (x) { return '<button type="button" class="mo-w" data-q="' + esc(x) + '">' + (/^[A-Z]/.test(x) ? sub(x) : esc(x)) + '</button>'; }).join(', ') + '</p>' +
+    '<div class="mo-msg" role="status" aria-live="polite"></div>' +
+    '<div class="mo-lay">' +
+      '<section class="mo-draw" aria-label="Drawing board">' +
+        '<div class="mo-bar">' +
+          '<div class="mo-seg" data-g="el" role="radiogroup" aria-label="Atom">' + ELS.map(function (e) { return '<button type="button" role="radio" data-v="' + e + '" aria-checked="' + (e === 'C') + '" title="' + esc(cap(CH.NAMES[e] || e)) + '">' + e + '</button>'; }).join('') + '</div>' +
+          '<div class="mo-seg" data-g="o" role="radiogroup" aria-label="Bond">' +
+            '<button type="button" role="radio" data-v="1" aria-checked="true" title="Single bond">Single</button><button type="button" role="radio" data-v="2" aria-checked="false" title="Double bond">Double</button><button type="button" role="radio" data-v="3" aria-checked="false" title="Triple bond">Triple</button></div>' +
+          '<div class="mo-seg" data-g="mode" role="radiogroup" aria-label="Tool">' +
+            '<button type="button" role="radio" data-v="draw" aria-checked="true">Draw</button><button type="button" role="radio" data-v="ring" aria-checked="false">Ring</button><button type="button" role="radio" data-v="benzene" aria-checked="false">Benzene</button><button type="button" role="radio" data-v="erase" aria-checked="false">Erase</button></div>' +
+          '<div class="mo-acts"><button type="button" class="mo-w" data-a="undo">Undo</button><button type="button" class="mo-w" data-a="tidy">Tidy</button><button type="button" class="mo-w" data-a="clear">Clear</button></div>' +
+        '</div>' +
+        '<div class="mo-board"><svg class="mo-svgb" role="img" aria-label="Your molecule"></svg><p class="mo-hint">Tap to add an atom. Drag from an atom to bond a new one. Tap an atom to add to it, or to change it to the chosen element. Tap a bond to change it.</p></div>' +
+      '</section>' +
+      '<section class="mo-3d" aria-label="3D model">' +
+        '<div class="mo-bar"><div class="mo-seg" data-g="look" role="radiogroup" aria-label="Model"><button type="button" role="radio" data-v="ball" aria-checked="true">Ball and stick</button><button type="button" role="radio" data-v="space" aria-checked="false">Space filling</button></div>' +
+        '<div class="mo-seg" data-g="spin" role="radiogroup" aria-label="Spin"><button type="button" role="radio" data-v="1" aria-checked="true">Spin</button><button type="button" role="radio" data-v="0" aria-checked="false">Still</button></div></div>' +
+        '<div class="mo-stage"><canvas class="mo-cv" aria-label="3D model: drag to turn it, pinch or scroll to zoom"></canvas></div>' +
+        '<p class="mo-key"></p>' +
+      '</section>' +
+    '</div>' +
+    '<div class="mo-out"></div>' +
+  '</div>');
+  document.title = 'Molecules · Apps';
+  PL.frame({ app: app, key: 'apps:molecules', ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, mainCls: 'W' });
+
+  var input = $('#mo-in', box), msg = $('.mo-msg', box), out = $('.mo-out', box), svg = $('.mo-svgb', box), boardEl = $('.mo-board', box), hint = $('.mo-hint', box);
+  var tool = { el: 'C', o: 1, mode: 'draw' }, M = CH.mol(), undo = [], typedName = null;
+
+  // ------------------------------------------------------------------ the bars of choices
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('.mo-seg button');
+    if (b) {
+      var g = b.parentNode, k = g.getAttribute('data-g'), v = b.getAttribute('data-v');
+      $$('button', g).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+      if (k === 'el') { tool.el = v; if (tool.mode !== 'draw') pick('mode', 'draw'); }
+      else if (k === 'o') { tool.o = +v; if (tool.mode !== 'draw') pick('mode', 'draw'); }
+      else if (k === 'mode') tool.mode = v;
+      else if (k === 'look') view.look(v);
+      else if (k === 'spin') view.spin(v === '1');
+      return;
+    }
+    var w = e.target.closest('.mo-w');
+    if (w && w.hasAttribute('data-q')) { input.value = w.getAttribute('data-q'); show(input.value); return; }
+    if (w && w.getAttribute('data-a') === 'undo') { if (undo.length) { M = JSON.parse(undo.pop()); typedName = null; changed(); } return; }
+    if (w && w.getAttribute('data-a') === 'clear') { keep(); M = CH.mol(); typedName = null; changed(); return; }
+    if (w && w.getAttribute('data-a') === 'tidy') { if (M.atoms.length) { keep(); M = fit(CH.layout(M)); changed(); } return; }
+    var c = e.target.closest('[data-pick]');
+    if (c) { var it = picks[+c.getAttribute('data-pick')]; if (it) { input.value = it.name; load(it.m, it.name); history.replaceState(null, '', '#' + encodeURIComponent(it.name)); } }
+  });
+  function pick(g, v) { tool[g] = v; $$('.mo-seg[data-g="' + g + '"] button', box).forEach(function (x) { x.setAttribute('aria-checked', String(x.getAttribute('data-v') === v)); }); }
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== input && undo.length) { e.preventDefault(); M = JSON.parse(undo.pop()); typedName = null; changed(); }
+  });
+
+  // ------------------------------------------------------------------ typing a name or formula
+  var picks = [];
+  $('.mo-q', box).addEventListener('submit', function (e) { e.preventDefault(); show(input.value); });
+  function say(h, bad) { msg.innerHTML = h || ''; msg.classList.toggle('bad', !!bad); }
+  function show(q) {
+    q = String(q || '').trim(); if (!q) return;
+    history.replaceState(null, '', '#' + encodeURIComponent(q));
+    var r; try { r = CH.find(q); } catch (e) { r = { kind: 'none' }; }
+    picks = [];
+    if (!r || r.kind === 'none') {
+      say('I don’t know “' + esc(q) + '”. Try a name like propan-1-ol, a formula like C3H8O or CH3CH2CH2OH, or draw it below.' + (r && r.why ? ' (' + esc(r.why) + ')' : ''), true);
+      return;
+    }
+    if (r.kind === 'many') {
+      picks = r.list;
+      say((r.why === 'formula' ? sub(CH.text(r.f)) + ' could be any of these. Pick one: ' : 'Did you mean ') +
+        r.list.map(function (x, i) { return '<button type="button" class="mo-w on" data-pick="' + i + '">' + esc(x.name) + '</button>'; }).join(', ') + (r.why === 'formula' ? '' : '?'));
+      load(r.list[0].m, r.list[0].name, true);
+      return;
+    }
+    if (r.kind === 'formula') { say(''); formulaOnly(r.f, q); return; }
+    say('');
+    load(r.m, r.name || null);
+  }
+  // a typed molecule goes on the board, laid out neatly
+  function load(m, name, keepMsg) {
+    if (!keepMsg) say('');
+    keep();
+    M = fit(CH.layout(CH.tidy(m)));
+    typedName = name;
+    changed();
+  }
+
+  // ------------------------------------------------------------------ the drawing board
+  var U = 46, ox = 0, oy = 0, W = 600, Hh = 400;
+  function size() { var r = boardEl.getBoundingClientRect(); W = Math.max(200, r.width); Hh = Math.max(200, r.height); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh); }
+  // centre a molecule on the board, at a size that fits
+  function fit(m) {
+    size();
+    if (!m.atoms.length) return m;
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    m.atoms.forEach(function (a) { x0 = Math.min(x0, a.x); x1 = Math.max(x1, a.x); y0 = Math.min(y0, a.y); y1 = Math.max(y1, a.y); });
+    U = Math.max(22, Math.min(62, (W - 80) / Math.max(1, x1 - x0), (Hh - 80) / Math.max(1, y1 - y0)));
+    ox = W / 2 - (x0 + x1) / 2 * U; oy = Hh / 2 - (y0 + y1) / 2 * U;
+    return m;
+  }
+  function keep() { undo.push(JSON.stringify(M)); if (undo.length > 60) undo.shift(); }
+  function px(a) { return [ox + a.x * U, oy + a.y * U]; }
+  function toU(e) { var r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left - ox) / U, y: (e.clientY - r.top - oy) / U }; }
+  function atomAt(p, not) {
+    var best = -1, bd = .36;
+    M.atoms.forEach(function (a, i) { var d = Math.hypot(a.x - p.x, a.y - p.y); if (i !== not && d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  function bondAt(p) {
+    var best = -1, bd = .2;
+    M.bonds.forEach(function (b, i) {
+      var A = M.atoms[b.a], B = M.atoms[b.b], dx = B.x - A.x, dy = B.y - A.y, L = dx * dx + dy * dy || 1;
+      var t = Math.max(0, Math.min(1, ((p.x - A.x) * dx + (p.y - A.y) * dy) / L)), d = Math.hypot(A.x + dx * t - p.x, A.y + dy * t - p.y);
+      if (t > .15 && t < .85 && d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+  // the way to grow a new atom from atom i: a zigzag at 120°, into the most open space
+  function freeDir(i) {
+    var a = M.atoms[i], n = CH.nbrs(M)[i], used = n.map(function (x) { var b = M.atoms[x.to]; return Math.atan2(b.y - a.y, b.x - a.x); });
+    if (!used.length) return -Math.PI / 6;
+    var cands = [];
+    if (used.length === 1) cands = [used[0] + 2 * Math.PI / 3, used[0] - 2 * Math.PI / 3];
+    else for (var k = 0; k < 12; k++) cands.push(k * Math.PI / 6);
+    var best = cands[0], bs = -1;
+    cands.forEach(function (c) {
+      var x = a.x + Math.cos(c), y = a.y + Math.sin(c), s = Infinity;
+      M.atoms.forEach(function (b, j) { if (j !== i) s = Math.min(s, Math.hypot(b.x - x, b.y - y)); });
+      used.forEach(function (u) { var d = Math.abs(((c - u) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); s = Math.min(s, d * 1.2 + .3); });
+      if (s > bs + 1e-6) { bs = s; best = c; }
+    });
+    return best;
+  }
+  function snapEnd(from, p) {
+    var a = M.atoms[from], ang = Math.atan2(p.y - a.y, p.x - a.x), st = Math.PI / 6;
+    ang = Math.round(ang / st) * st;
+    return { x: a.x + Math.cos(ang), y: a.y + Math.sin(ang) };
+  }
+  function addRing(at, p, arom) {
+    var cx, cy, start;
+    if (at >= 0) { var d = freeDir(at), A = M.atoms[at]; cx = A.x + Math.cos(d) * 2; cy = A.y + Math.sin(d) * 2; start = d + Math.PI; }
+    else { cx = p.x; cy = p.y; start = -Math.PI / 2; }
+    var ids = [];
+    for (var k = 0; k < 6; k++) { var ang = start + k * Math.PI / 3; ids.push(CH.add(M, 'C', { x: cx + Math.cos(ang), y: cy + Math.sin(ang) })); }
+    ids.forEach(function (id, k) { CH.bond(M, id, ids[(k + 1) % 6], arom && k % 2 === 0 ? 2 : 1); });
+    if (at >= 0) CH.bond(M, at, ids[0], 1);
+  }
+  function removeAtom(i) {
+    M.bonds = M.bonds.filter(function (b) { return b.a !== i && b.b !== i; }).map(function (b) { return { a: b.a > i ? b.a - 1 : b.a, b: b.b > i ? b.b - 1 : b.b, o: b.o }; });
+    M.atoms.splice(i, 1);
+  }
+
+  var drag = null;
+  svg.addEventListener('pointerdown', function (e) {
+    if (e.button) return;
+    svg.setPointerCapture(e.pointerId);
+    var p = toU(e);
+    drag = { p: p, atom: atomAt(p), moved: false, end: null };
+    drag.bond = drag.atom < 0 ? bondAt(p) : -1;
+  });
+  svg.addEventListener('pointermove', function (e) {
+    var p = toU(e);
+    hover = atomAt(p);
+    if (!drag) { draw(); return; }
+    if (!drag.moved && Math.hypot(p.x - drag.p.x, p.y - drag.p.y) > .3) drag.moved = true;
+    if (drag.moved && tool.mode === 'draw') {
+      var tgt = atomAt(p, drag.atom);
+      if (drag.atom >= 0) drag.end = tgt >= 0 ? { x: M.atoms[tgt].x, y: M.atoms[tgt].y, to: tgt } : snapEnd(drag.atom, p);
+      else drag.end = tgt >= 0 ? { x: M.atoms[tgt].x, y: M.atoms[tgt].y, to: tgt } : p;
+      draw();
+    }
+  });
+  svg.addEventListener('pointerleave', function () { if (!drag) { hover = -1; draw(); } });
+  svg.addEventListener('pointercancel', function () { drag = null; draw(); });
+  svg.addEventListener('pointerup', function (e) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    var p = toU(e);
+    if (tool.mode === 'erase') {
+      if (d.atom >= 0) { keep(); removeAtom(d.atom); done(); }
+      else if (d.bond >= 0) { keep(); M.bonds.splice(d.bond, 1); done(); }
+      else draw();
+      return;
+    }
+    if (tool.mode === 'ring' || tool.mode === 'benzene') { keep(); addRing(d.atom, d.p, tool.mode === 'benzene'); done(); return; }
+    if (!d.moved) {
+      keep();
+      if (d.atom >= 0) {
+        var a = M.atoms[d.atom];
+        if (a.el !== tool.el) a.el = tool.el;
+        else { var ang = freeDir(d.atom), n = CH.add(M, tool.el, { x: a.x + Math.cos(ang), y: a.y + Math.sin(ang) }); CH.bond(M, d.atom, n, tool.o); }
+      } else if (d.bond >= 0) {
+        var b = M.bonds[d.bond]; b.o = b.o === tool.o ? b.o % 3 + 1 : tool.o;
+      } else CH.add(M, tool.el, { x: p.x, y: p.y });
+      done();
+      return;
+    }
+    if (!d.end) { draw(); return; }
+    keep();
+    var from = d.atom >= 0 ? d.atom : CH.add(M, tool.el, { x: d.p.x, y: d.p.y });
+    var to = d.end.to != null ? d.end.to : CH.add(M, tool.el, { x: d.end.x, y: d.end.y });
+    if (from !== to) CH.bond(M, from, to, tool.o);
+    done();
+  });
+  function done() { typedName = null; if (input.value) { input.value = ''; history.replaceState(null, '', location.pathname); say(''); } changed(); }
+
+  var hover = -1;
+  function draw() {
+    size();
+    var h = '', m = M, bad = {};
+    CH.overfull(m).forEach(function (i) { bad[i] = 1; });
+    var lab = m.atoms.map(function (a, i) { return a.el !== 'C' || !CH.nbrs(m)[i].length; });
+    m.bonds.forEach(function (b) { h += bondSvg(px(m.atoms[b.a]), px(m.atoms[b.b]), b.o, lab[b.a] ? U * .3 : 0, lab[b.b] ? U * .3 : 0, Math.max(2.5, U * .08), ''); });
+    if (drag && drag.end && tool.mode === 'draw') {
+      var s = drag.atom >= 0 ? px(M.atoms[drag.atom]) : [ox + drag.p.x * U, oy + drag.p.y * U];
+      h += bondSvg(s, [ox + drag.end.x * U, oy + drag.end.y * U], tool.o, 0, 0, Math.max(2.5, U * .08), ' mo-ghost');
+    }
+    m.atoms.forEach(function (a, i) {
+      var p = px(a), hc = CH.hOf(m, i), c = bad[i] ? ' bad' : '';
+      if (i === hover) h += '<circle class="mo-hov" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (U * .36) + '"/>';
+      if (!lab[i]) { h += '<circle class="mo-dot' + c + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + Math.max(3, U * .07) + '"/>'; return; }
+      h += label(p, a.el, hc, U * .42, c, leftH(m, i));
+    });
+    svg.innerHTML = h;
+    hint.hidden = !!M.atoms.length;
+  }
+  // a label like OH or NH2 reads HO when the bond comes in from the right
+  function leftH(m, i) { var n = CH.nbrs(m)[i], sx = 0; n.forEach(function (x) { sx += m.atoms[x.to].x - m.atoms[i].x; }); return n.length === 1 && sx > .3; }
+  function label(p, e, hc, fs, cls, left) {
+    var we = fs * (e.length > 1 ? 1.02 : e === 'I' ? .3 : .66), d = fs * .25;
+    var hs = hc ? 'H' + (hc > 1 ? '<tspan dy="' + d + '" font-size="' + fs * .7 + '">' + hc + '</tspan>' : '') : '';
+    var back = hc > 1 ? ' dy="' + (-d) + '"' : '';
+    var t = !hc ? '<tspan>' + e + '</tspan>' : left ? hs + '<tspan' + back + '>' + e + '</tspan>' : e + hs;
+    var x = !hc ? p[0] : left ? p[0] + we / 2 : p[0] - we / 2, anchor = !hc ? 'middle' : left ? 'end' : 'start';
+    return '<text class="mo-l' + cls + '" x="' + x + '" y="' + p[1] + '" font-size="' + fs + '" text-anchor="' + anchor + '" dominant-baseline="central">' + t + '</text>';
+  }
+  function bondSvg(a, b, o, ta, tb, gapPx, cls, inner) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    var A = [a[0] + ux * ta, a[1] + uy * ta], B = [b[0] - ux * tb, b[1] - uy * tb], s = '';
+    function ln(p, q, k) { return '<line class="mo-b' + cls + '" x1="' + (p[0] + nx * k) + '" y1="' + (p[1] + ny * k) + '" x2="' + (q[0] + nx * k) + '" y2="' + (q[1] + ny * k) + '"/>'; }
+    if (o === 1) s = ln(A, B, 0);
+    else if (o === 2 && inner) { var sh = L * .14; s = ln(A, B, 0) + ln([A[0] + ux * sh, A[1] + uy * sh], [B[0] - ux * sh, B[1] - uy * sh], gapPx * 2 * inner); }
+    else if (o === 2) s = ln(A, B, -gapPx) + ln(A, B, gapPx);
+    else s = ln(A, B, -gapPx * 1.6) + ln(A, B, 0) + ln(A, B, gapPx * 1.6);
+    return s;
+  }
+  window.addEventListener('resize', function () { var w0 = W; size(); if (Math.abs(W - w0) > 2) { M = fit(M); draw(); } });
+
+  // ------------------------------------------------------------------ the formulas
+  var timer = 0;
+  function changed() { draw(); clearTimeout(timer); timer = setTimeout(analyse, 60); }
+  function formulaOnly(f, typed) {
+    keep(); M = CH.mol(); typedName = null; draw(); view.set(null);
+    var ordr = typedOrder(typed, f), emp = CH.empirical(f), mr = CH.mr(f);
+    out.innerHTML = '<h2 class="mo-name">' + sub(CH.text(f, ordr)) + '</h2>' +
+      '<p class="mo-fam">This looks like an ionic compound, or a molecule I can’t draw from its formula alone, so there’s no structure. Draw it above to see one.</p>' +
+      table([['Molecular formula', sub(CH.text(f, ordr))], ['Empirical formula', sub(CH.text(emp, ordr))], ['Relative formula mass, M<sub>r</sub>', mr == null ? '—' : fmt(mr)], ['By mass', bymass(f)]]);
+  }
+  function typedOrder(s, f) { var o = []; (s.match(/[A-Z][a-z]?/g) || []).forEach(function (e) { if (o.indexOf(e) < 0 && f[e]) o.push(e); }); return o; }
+  function fmt(v) { return String(v).replace(/\.0$/, ''); }
+  function bymass(c) { return CH.share(c).map(function (x) { return esc(x.el) + ' ' + (Math.round(x.pc * 10) / 10) + '%'; }).join(', '); }
+  function table(rows) { return '<dl class="mo-t">' + rows.map(function (r) { return '<div class="mo-r"><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>'; }
+  function analyse() {
+    if (!M.atoms.length) { out.innerHTML = '<p class="mo-fam">Draw a molecule above, or type its name or formula.</p>'; view.set(null); return; }
+    var t = CH.tidy(M), c = CH.counts(t), emp = CH.empirical(c), bad = CH.overfull(M), np = CH.parts(t).length;
+    var name = bad.length ? null : (CH.nameOf(t) || typedName), fam = bad.length ? [] : CH.family(t);
+    var cond = bad.length ? null : CH.condensed(t), mr = CH.mr(c);
+    var warn = bad.map(function (i) { var e = M.atoms[i].el, v = CH.VALENCE[e]; return cap(CH.NAMES[e] || e) + ' can only make ' + v[v.length - 1] + ' bond' + (v[v.length - 1] > 1 ? 's' : ''); });
+    warn = warn.filter(function (w, i) { return warn.indexOf(w) === i; });
+    var h = '<h2 class="mo-name">' + (name ? esc(cap(name)) : '<span class="soft">' + (bad.length ? 'Not a real molecule yet' : 'No name I know') + '</span>') + '</h2>';
+    if (warn.length) h += '<p class="mo-fam bad">' + esc(warn.join('. ')) + '.</p>';
+    if (np > 1) h += '<p class="mo-fam">These are ' + np + ' separate molecules. The formulas are for all of them together.</p>';
+    if (fam.length) h += '<p class="mo-fam">' + fam.map(function (f) { return cap(f) + (CH.GENERAL[f] && fam.length === 1 ? ' <span class="soft">(general formula ' + CH.GENERAL[f] + ')</span>' : ''); }).join(', ') + '</p>';
+    var rows = [['Molecular formula', sub(CH.text(c, t))], ['Empirical formula', sub(CH.text(emp, t))]];
+    rows.push(['Structural formula', cond ? sub(cond).replace(/=/g, '<span class="mo-eq">=</span>') : '<span class="soft">' + (np > 1 ? '—' : CH.parts(t).length && /C/.test(CH.text(c)) && CH.rings(t).length ? 'Not written for rings: see the skeletal formula' : 'The same as its molecular formula') + '</span>']);
+    rows.push(['Relative formula mass, M<sub>r</sub>', mr == null ? '—' : fmt(mr)]);
+    rows.push(['By mass', bymass(c)]);
+    h += table(rows);
+    if (!bad.length) {
+      var heavy = t.atoms.length;
+      h += '<div class="mo-pics"><figure><figcaption>Displayed formula</figcaption>' + picture(CH.displayed(t), 'displayed') + '</figure>' +
+        (heavy > 1 && /C/.test(CH.text(c)) ? '<figure><figcaption>Skeletal formula</figcaption>' + picture(CH.layout(t), 'skeletal') + '</figure>' : '') + '</div>';
+    }
+    out.innerHTML = h;
+    view.set(bad.length ? null : CH.build3d(t));
+  }
+  // a molecule as an SVG picture, every atom shown (displayed) or carbons as corners (skeletal)
+  function picture(m, kind) {
+    if (!m.atoms.length) return '';
+    var S = kind === 'displayed' ? (m.spaced ? 34 : 44) : 40, pad = 26, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    // skeletal: flip so it reads the usual way up
+    m.atoms.forEach(function (a) { x0 = Math.min(x0, a.x); x1 = Math.max(x1, a.x); y0 = Math.min(y0, a.y); y1 = Math.max(y1, a.y); });
+    var w = (x1 - x0) * S + pad * 2, hh = (y1 - y0) * S + pad * 2;
+    function P(a) { return [(a.x - x0) * S + pad, (a.y - y0) * S + pad]; }
+    var n = CH.nbrs(m), ringAtoms = {}, rs = kind === 'skeletal' ? CH.rings(m) : [];
+    rs.forEach(function (r, k) { if (!r.fused) r.forEach(function (a) { ringAtoms[a] = k; }); });
+    var show = m.atoms.map(function (a, i) { return kind === 'displayed' || a.el !== 'C' || !n[i].length; });
+    var s = '';
+    m.bonds.forEach(function (b) {
+      var inner = 0;
+      if (kind === 'skeletal' && b.o === 2 && ringAtoms[b.a] != null && ringAtoms[b.a] === ringAtoms[b.b]) {
+        var r = rs[ringAtoms[b.a]], cx = 0, cy = 0; r.forEach(function (a) { cx += m.atoms[a].x; cy += m.atoms[a].y; }); cx /= r.length; cy /= r.length;
+        var A = m.atoms[b.a], B = m.atoms[b.b], side = (B.x - A.x) * (cy - A.y) - (B.y - A.y) * (cx - A.x);
+        inner = side > 0 ? 1 : -1;
+      }
+      s += bondSvg(P(m.atoms[b.a]), P(m.atoms[b.b]), b.o, show[b.a] ? 12 : 0, show[b.b] ? 12 : 0, 3, '', inner);
+    });
+    m.atoms.forEach(function (a, i) { if (show[i]) s += label(P(a), a.el, kind === 'displayed' ? 0 : CH.hOf(m, i), 17, '', leftH(m, i)); });
+    return '<svg class="mo-pic" viewBox="0 0 ' + w + ' ' + hh + '" width="' + w + '" height="' + hh + '" role="img" aria-label="' + kind + ' formula">' + s + '</svg>';
+  }
+
+  // ------------------------------------------------------------------ the 3D model
+  var COL = { H: '#f1f1f1', C: '#3c3c3c', N: '#3b5bdb', O: '#e03131', F: '#8fd14f', Cl: '#2f9e44', Br: '#a0522d', I: '#7048e8', S: '#f2c200', P: '#f08c00', B: '#f4a7a7', Si: '#c8a165' };
+  var VDW = { H: 1.1, C: 1.7, N: 1.55, O: 1.52, F: 1.47, Cl: 1.75, Br: 1.85, I: 1.98, S: 1.8, P: 1.8, B: 1.92, Si: 2.1 };
+  function mulI() { var a = .45, c = Math.cos(a), s = Math.sin(a), b = -.5, d = Math.cos(b), e = Math.sin(b); return [[d, 0, e], [s * e, c, -s * d], [-c * e, s, c * d]]; }
+  var view = (function () {
+    var cv = $('.mo-cv', box), stage = $('.mo-stage', box), ctx = cv.getContext('2d'), key = $('.mo-key', box);
+    var model = null, R = mulI(), zoom = 1, look = 'ball', spin = true, raf = 0, last = 0, grab = null, pts = {};
+    function mul(A, B) { var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) for (var k = 0; k < 3; k++) C[i][j] += A[i][k] * B[k][j]; return C; }
+    function rx(a) { var c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; }
+    function ry(a) { var c = Math.cos(a), s = Math.sin(a); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; }
+    function shade(hex, k) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+      function f(v) { return Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)); }
+      return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+    }
+    function frame(t) {
+      raf = 0;
+      var dt = last ? Math.min(50, t - last) : 16; last = t;
+      if (spin && !grab && model) R = mul(ry(dt * .0005), R);
+      paint();
+      if (spin && model && !document.hidden && stage.isConnected) raf = requestAnimationFrame(frame);
+    }
+    function go() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+    function paint() {
+      var dpr = window.devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (!model) return;
+      var A = model.atoms, ext = 1;
+      A.forEach(function (a) { ext = Math.max(ext, Math.hypot(a.x, a.y, a.z) + (look === 'space' ? VDW[a.el] || 1.8 : .5)); });
+      var S = Math.min(w, h) / 2 / ext * .92 * zoom, cx = w / 2, cy = h / 2, D = ext * 4;
+      var P = A.map(function (a) {
+        var x = R[0][0] * a.x + R[0][1] * a.y + R[0][2] * a.z, y = R[1][0] * a.x + R[1][1] * a.y + R[1][2] * a.z, z = R[2][0] * a.x + R[2][1] * a.y + R[2][2] * a.z;
+        var f = D / (D - z);
+        return { x: cx + x * S * f, y: cy + y * S * f, z: z, f: f };
+      });
+      var items = [], dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() === '#000';
+      A.forEach(function (a, i) {
+        var r = (look === 'space' ? (VDW[a.el] || 1.8) : a.el === 'H' ? .24 : .36) * S * P[i].f;
+        items.push({ z: P[i].z, f: function () {
+          var c = a.el === 'C' && dark ? '#707070' : COL[a.el] || '#c070c0', p = P[i], g = ctx.createRadialGradient(p.x - r * .35, p.y - r * .4, r * .1, p.x, p.y, r);
+          g.addColorStop(0, shade(c, .55)); g.addColorStop(.45, c); g.addColorStop(1, shade(c, -.45));
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fillStyle = g; ctx.fill();
+          if (a.el === 'H' && !dark) { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.stroke(); }
+        } });
+      });
+      if (look === 'ball') model.bonds.forEach(function (b) {
+        var p = P[b.a], q = P[b.b], dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+        var w0 = .13 * S * (p.f + q.f) / 2, offs = b.o === 1 ? [0] : b.o === 2 ? [-1, 1] : [-1.7, 0, 1.7], ww = b.o === 1 ? w0 : w0 * .62;
+        [[p, b.a, 0, .5], [q, b.b, .5, 1]].forEach(function (half) {
+          var c = A[half[1]].el === 'C' && dark ? '#707070' : COL[A[half[1]].el] || '#c070c0', z = p.z + (q.z - p.z) * (half[2] + half[3]) / 2;
+          items.push({ z: z - .3, f: function () {
+            offs.forEach(function (o) {
+              var ox2 = nx * o * ww * 1.1, oy2 = ny * o * ww * 1.1;
+              var x1 = p.x + dx * half[2] + ox2, y1 = p.y + dy * half[2] + oy2, x2 = p.x + dx * half[3] + ox2, y2 = p.y + dy * half[3] + oy2;
+              ctx.lineCap = 'butt';
+              ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = ww + 1.5; ctx.strokeStyle = shade(c, -.5); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = ww; ctx.strokeStyle = shade(c, .1); ctx.stroke();
+            });
+          } });
+        });
+      });
+      items.sort(function (a, b) { return a.z - b.z; }).forEach(function (it) { it.f(); });
+    }
+    // turning it: drag; zooming: wheel or two fingers
+    cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); pts[e.pointerId] = { x: e.clientX, y: e.clientY }; grab = { d: dist() }; });
+    cv.addEventListener('pointermove', function (e) {
+      var p = pts[e.pointerId]; if (!p || !grab) return;
+      var ids = Object.keys(pts);
+      if (ids.length === 1) { R = mul(mul(ry((e.clientX - p.x) * .01), rx(-(e.clientY - p.y) * .01)), R); }
+      p.x = e.clientX; p.y = e.clientY;
+      if (ids.length === 2) { var d = dist(); if (grab.d) zoom = Math.max(.4, Math.min(4, zoom * d / grab.d)); grab.d = d; }
+      paint();
+    });
+    function dist() { var k = Object.keys(pts); return k.length === 2 ? Math.hypot(pts[k[0]].x - pts[k[1]].x, pts[k[0]].y - pts[k[1]].y) : 0; }
+    function up(e) { delete pts[e.pointerId]; if (!Object.keys(pts).length) { grab = null; if (spin) go(); } else grab = { d: dist() }; }
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', function (e) { if (!model) return; e.preventDefault(); zoom = Math.max(.4, Math.min(4, zoom * Math.exp(-e.deltaY * .0015))); paint(); }, { passive: false });
+    window.addEventListener('resize', function () { paint(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && spin) go(); });
+    return {
+      set: function (m) {
+        model = m && m.atoms.length ? m : null;
+        stage.classList.toggle('empty', !model);
+        var els = {}; if (model) model.atoms.forEach(function (a) { els[a.el] = 1; });
+        key.innerHTML = Object.keys(els).sort(function (a, b) { return (a === 'C' ? -2 : a === 'H' ? -1 : 0) - (b === 'C' ? -2 : b === 'H' ? -1 : 0) || (a < b ? -1 : 1); })
+          .map(function (e) { return '<span><i style="background:' + (COL[e] || '#c070c0') + '"></i>' + esc(cap(CH.NAMES[e] || e)) + '</span>'; }).join('');
+        paint(); if (spin) go();
+      },
+      look: function (v) { look = v; paint(); },
+      spin: function (v) { spin = v; if (v) go(); }
+    };
+  })();
+
+  // ------------------------------------------------------------------ start: whatever the address names, or ethanol
+  var first = decodeURIComponent(location.hash.replace(/^#/, '')) || 'ethanol';
+  input.value = first;
+  requestAnimationFrame(function () { show(first); });
+  window.addEventListener('hashchange', function () { var q = decodeURIComponent(location.hash.replace(/^#/, '')); if (q && q !== input.value) { input.value = q; show(q); } });
+})();
