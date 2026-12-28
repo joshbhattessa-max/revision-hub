@@ -121,6 +121,8 @@
     Array.prototype.forEach.call(tabs, function (b) {
       var on = b.getAttribute('data-tab') === name;
       b.disabled = on; b.setAttribute('aria-selected', on);
+      // on a phone the sections are one swipeable row: keep the open one in sight
+      if (on) { var r = b.parentNode; if (r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - r.offsetLeft - 18; }
     });
     TABS.forEach(function (n) { document.getElementById('tab-' + n).hidden = n !== name; });
     say('');

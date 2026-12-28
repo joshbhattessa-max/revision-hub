@@ -5,18 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>jbr-hub/admin</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="fonts.css?v=3">
-  <link rel="stylesheet" href="admin.css?v=4">
-  <script src="press.js?v=2" defer></script>
+  <meta name="color-scheme" content="light dark">
+  <script>try { var t = localStorage.getItem('hub-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts.css?v=4">
+  <link rel="stylesheet" href="admin.css?v=5">
+  <script src="press.js?v=3" defer></script>
 </head>
 <body>
   <div class="admin">
     <header class="top">
-      <h1>JB Revision admin</h1>
+      <a class="logo" href="/" aria-label="JB Revision: back to the site"><svg class="jbr" viewBox="0 0 248 248" aria-hidden="true"><defs><mask id="jbr-ring-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="248" height="248"><rect width="248" height="248" fill="#fff"/><g transform="translate(26.00 164.25) scale(0.05402 -0.05402)" fill="#000" stroke="#000" stroke-width="222" stroke-linejoin="round"><path transform="translate(-45 0)" d="M573 -24Q319 -24 182.0 105.0Q45 234 45 474V592H429V470Q429 398 464.37254901960785 359.0Q499.7450980392157 320 566 320Q631.6929133858267 320 667.3464566929133 359.0Q703 398 703 470V1490H1119V462.3348982785603Q1119 228 977.5 102.0Q836 -24 573 -24Z"/><path transform="translate(1034 0)" d="M80 0V1490H726Q896 1490 1012.0 1442.0Q1128 1394 1187.0 1310.5Q1246 1227 1246 1118Q1246 1032 1210.0 962.5Q1174 893 1109.5 847.5Q1045 802 958 785V783Q1054 780 1130.5 733.5Q1207 687 1251.5 607.0Q1296 527 1296 422Q1296 300 1235.0 204.5Q1174 109 1059.0 54.5Q944 0 782 0ZM484 312H704Q780 312 825.0 352.0Q870 392 870 459Q870 504 849.5 537.0Q829 570 792.0 588.0Q755 606 704 606H484ZM484 900H679Q725 900 759.0 917.0Q793 934 811.5 965.5Q830 997 830 1039Q830 1102 789.0 1140.0Q748 1178 679 1178H484Z"/><path transform="translate(2290 0)" d="M80 0V1490H713Q891 1490 1021.0 1426.5Q1151 1363 1221.5 1246.5Q1292 1130 1292 970Q1292 815 1218.5 702.0Q1145 589 1010.5 527.5Q876 466 691 466H336V788H682Q745 788 790.5 811.0Q836 834 861.0 875.0Q886 916 886 970Q886 1025 861.0 1065.5Q836 1106 790.5 1129.0Q745 1152 682 1152H496V0ZM905 0 581 676H1006L1338 0Z"/></g></mask></defs><circle cx="124" cy="124" r="92" fill="none" stroke-width="6.5" mask="url(#jbr-ring-gap)" class="jbr-ring"/><g class="jbr-ink"><g transform="translate(26.00 164.25) scale(0.05402 -0.05402)"><path transform="translate(-45 0)" d="M573 -24Q319 -24 182.0 105.0Q45 234 45 474V592H429V470Q429 398 464.37254901960785 359.0Q499.7450980392157 320 566 320Q631.6929133858267 320 667.3464566929133 359.0Q703 398 703 470V1490H1119V462.3348982785603Q1119 228 977.5 102.0Q836 -24 573 -24Z"/><path transform="translate(1034 0)" d="M80 0V1490H726Q896 1490 1012.0 1442.0Q1128 1394 1187.0 1310.5Q1246 1227 1246 1118Q1246 1032 1210.0 962.5Q1174 893 1109.5 847.5Q1045 802 958 785V783Q1054 780 1130.5 733.5Q1207 687 1251.5 607.0Q1296 527 1296 422Q1296 300 1235.0 204.5Q1174 109 1059.0 54.5Q944 0 782 0ZM484 312H704Q780 312 825.0 352.0Q870 392 870 459Q870 504 849.5 537.0Q829 570 792.0 588.0Q755 606 704 606H484ZM484 900H679Q725 900 759.0 917.0Q793 934 811.5 965.5Q830 997 830 1039Q830 1102 789.0 1140.0Q748 1178 679 1178H484Z"/><path transform="translate(2290 0)" d="M80 0V1490H713Q891 1490 1021.0 1426.5Q1151 1363 1221.5 1246.5Q1292 1130 1292 970Q1292 815 1218.5 702.0Q1145 589 1010.5 527.5Q876 466 691 466H336V788H682Q745 788 790.5 811.0Q836 834 861.0 875.0Q886 916 886 970Q886 1025 861.0 1065.5Q836 1106 790.5 1129.0Q745 1152 682 1152H496V0ZM905 0 581 676H1006L1338 0Z"/></g></g></svg></a>
+      <h1>Admin</h1>
       <div class="top-actions"><button type="button" class="quick-maint" hidden></button><a href="/stats">Stats</a> <a href="/">Back to site</a></div>
     </header>
-    <div class="sysbar">build <span id="sys-build">…</span> · branch <span id="sys-branch">…</span> · edge <span id="sys-colo">…</span> · signed in as <span id="sys-op">…</span> · <span id="sys-utc">…</span> UTC</div>
-    <details class="help"><summary>What does each tab do?</summary>
+    <div class="body">
+    <div class="side">
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" data-tab="accounts" title="key 1">Accounts</button>
+      <button type="button" role="tab" data-tab="replies" title="key 2">Replies <span class="badge" hidden></span></button>
+      <button type="button" role="tab" data-tab="activity" title="key 3">Activity</button>
+      <button type="button" role="tab" data-tab="sessions" title="key 4">Sessions</button>
+      <button type="button" role="tab" data-tab="content" title="key 5">Home page</button>
+      <button type="button" role="tab" data-tab="updates" title="key 6">Update notes</button>
+      <button type="button" role="tab" data-tab="maintenance" title="key 7">Site status</button>
+      <button type="button" role="tab" data-tab="usage" title="key 8">Visitors</button>
+    </nav>
+    <details class="help"><summary><span>What does each tab do?</span></summary>
       <dl>
         <dt>Accounts</dt><dd>Everyone's account: set a password, rename, make admin, fix their handed-in mocks, message, sign out, ban or delete. Add an account or an agent key at the bottom.</dd>
         <dt>Replies</dt><dd>Answers students typed back to your messages. They are kept here, not in the accounts list.</dd>
@@ -29,16 +44,8 @@
       </dl>
       <p>Keys: press 1 to 8 to switch tab (when you are not typing). Anything that can't be undone asks first. The result of every action shows in the status line under the tabs.</p>
     </details>
-    <nav class="tabs" role="tablist" aria-label="Sections">
-      <button type="button" role="tab" data-tab="accounts" title="key 1">Accounts</button>
-      <button type="button" role="tab" data-tab="replies" title="key 2">Replies <span class="badge" hidden></span></button>
-      <button type="button" role="tab" data-tab="activity" title="key 3">Activity</button>
-      <button type="button" role="tab" data-tab="sessions" title="key 4">Sessions</button>
-      <button type="button" role="tab" data-tab="content" title="key 5">Home page</button>
-      <button type="button" role="tab" data-tab="updates" title="key 6">Update notes</button>
-      <button type="button" role="tab" data-tab="maintenance" title="key 7">Site status</button>
-      <button type="button" role="tab" data-tab="usage" title="key 8">Visitors</button>
-    </nav>
+    </div>
+    <main class="main">
     <p class="notice" role="status" aria-live="polite"><samp>status: ready</samp></p>
     <section id="tab-accounts" hidden></section>
     <section id="tab-replies" hidden></section>
@@ -50,8 +57,11 @@
       <p>Two ways to close the site. Admins can always still use it. Use <b>maintenance</b> for a short break; <b>takedown</b> hides the whole site.</p>
       <div id="maint-box"></div><div id="takedown-box"></div><div id="papers-box"></div></section>
     <section id="tab-usage" hidden></section>
-    <hr>
-    <footer class="reqlog"><div>request log (this tab, newest first) · <span id="sys-bind"></span></div><pre id="reqlog"></pre></footer>
+    </main>
+    </div>
+    <footer class="reqlog">
+      <div class="sysbar">build <span id="sys-build">…</span> · branch <span id="sys-branch">…</span> · edge <span id="sys-colo">…</span> · signed in as <span id="sys-op">…</span> · <span id="sys-utc">…</span> UTC</div>
+<div>request log (this tab, newest first) · <span id="sys-bind"></span></div><pre id="reqlog"></pre></footer>
   </div>
   <dialog class="ask"><form method="dialog"><p><label><span class="ask-q"></span><br><input class="ask-in" size="40"></label></p><p class="ask-hint"></p><div class="ask-btns">
     <button value="cancel" type="submit" formnovalidate>cancel</button> <button value="ok" type="submit" class="ask-ok">ok</button></div></form></dialog>
@@ -74,6 +84,6 @@
     <p>Fix a mock handed in by accident: change its marks or grade and press <i>save</i>, or <i>remove</i> it. The change shows on every device they use, from their next page.</p>
     <div class="mk-body"></div>
     <form method="dialog"><p><button type="submit">close</button></p></form></dialog>
-  <script src="admin.js?v=11"></script>
+  <script src="admin.js?v=12"></script>
 </body>
 </html>

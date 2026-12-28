@@ -22,7 +22,7 @@
   var last = null;   // the button that was just clicked, and when
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button,[role=button],input[type=button],input[type=submit]');
-    if (b && b.closest('.theme-toggle,.look-btn')) return;
+    if (b && b.closest('.theme-toggle,.look-btn,[role=tab]')) return;
     if (b && !b.disabled && !b.hasAttribute('data-busy')) last = { el: b, t: Date.now(), n: 0, done: false };
   }, true);
 
