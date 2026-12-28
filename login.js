@@ -79,7 +79,6 @@
         // a new account checks its email address first
         if (d.verify) { location.replace('/verify?next=' + encodeURIComponent(next)); return; }
         // the home page says hello once, just after signing in
-        if (next === '/') try { sessionStorage.setItem('jbr-hello', '1'); } catch (e3) { /* storage blocked */ }
         location.replace(next);
       })
       .catch(function (e2) {

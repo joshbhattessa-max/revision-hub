@@ -41,7 +41,7 @@
 
     sec('account', 'Account', key
       ? row('Signed in with an access key', 'Sign in with a username and password to change account details.', '')
-      : row('Username', 'What you sign in with, and the name the site greets you by.',
+      : row('Username', 'What you sign in with.',
           '<form class="set-name" novalidate><input name="username" value="' + esc(me.username) + '" autocomplete="username" maxlength="30" aria-label="Username" spellcheck="false"><button type="submit" class="set-btn" disabled>Save</button></form>') +
         (me.canEmail ? row('Email', email, '<a class="set-btn" href="/verify?next=/settings">' + (me.email ? 'Change email' : 'Add email') + '</a>') : '') +
         row('Password', 'Changing it signs you out on your other devices.', '<button type="button" class="set-btn" data-act="password">Change password</button>'));

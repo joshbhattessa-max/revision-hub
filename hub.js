@@ -81,19 +81,7 @@
       b.parentNode.remove(); PL.fitNames();
     });
     if (!first) window.scrollTo(0, 0);
-    if (first && o.home && me) hello();
     first = false;
-  }
-
-  // "Hello, name" once, just after signing in: the greeting shows for a moment, then the subjects take its place
-  function hello() {
-    var flag;
-    try { flag = sessionStorage.getItem('jbr-hello'); sessionStorage.removeItem('jbr-hello'); } catch (e) { /* storage blocked */ }
-    if (!flag) return;
-    var o = PL.el('<div class="hello" role="status"><p>Hello, ' + esc(me.username) + '</p></div>');
-    document.body.appendChild(o);
-    function gone() { o.classList.add('out'); setTimeout(function () { o.remove(); }, 320); }
-    o.addEventListener('click', gone); setTimeout(gone, 1100);
   }
 
   // Every subject's page, scripts, styles and data are fetched quietly in the background (one subject at a time, the
