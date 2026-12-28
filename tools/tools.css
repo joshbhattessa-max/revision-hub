@@ -83,7 +83,7 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 
 /* periodic table */
 .pt-scroll { overflow-x: auto; margin: 8px 0 0; padding-bottom: 6px; }
-.pt { display: grid; grid-template-columns: repeat(18, minmax(42px, 1fr)); grid-template-rows: auto repeat(7, auto) 14px auto auto; gap: 2px; min-width: 780px; }
+.pt { display: grid; grid-template-columns: repeat(18, minmax(36px, 1fr)); grid-template-rows: auto repeat(7, auto) 14px auto auto; gap: 2px; min-width: 680px; }
 .pt-grp { grid-row: 1; color: var(--mid); font-size: 11px; text-align: center; padding-bottom: 4px; }
 .pt-e { display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 1 / 1.08; padding: 3px 4px; background: color-mix(in srgb, var(--fg) 6%, var(--bg)); font-size: 10px; line-height: 1.1; transition: background .2s, color .3s; }
 .pt-e b { font-size: clamp(13px, 1.2vw, 19px); letter-spacing: -.03em; }
@@ -93,20 +93,28 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .pt.pick .pt-e:not(.on) .pt-z, .pt.pick .pt-e:not(.on) .pt-m { color: inherit; }
 .pt-e[aria-pressed=true] { background: var(--fg) !important; color: var(--bg) !important; } .pt-e[aria-pressed=true] span { color: inherit !important; }
 :where(html:not(.still)) .pt-e:hover { background: color-mix(in srgb, var(--fg) 30%, var(--bg)); }
-.pt-info { padding-top: 22px; min-height: 260px; } .pt-name { font-size: var(--L); letter-spacing: -.04em; padding-bottom: 8px; }
+.pt-lay { display: grid; grid-template-columns: minmax(0, 1fr) clamp(230px, 20vw, 300px); gap: 0 44px; align-items: start; }
+.pt-info { position: sticky; top: calc(var(--top) + 16px); padding-top: 22px; }
+.pt-info > .soft { padding-bottom: 12px; max-width: 34ch; }
+.pt-sym { font-size: min(6vw, 96px); line-height: 1; letter-spacing: -.05em; margin-left: -.05em; } .pt-name { font-size: var(--L); letter-spacing: -.04em; padding: 6px 0 20px; }
+.pt-t, .pt-t tbody, .pt-t tr, .pt-t td { display: block; } .pt-t tr { padding: 0 0 12px; } .pt-t td { padding: 0; } .pt-t td.soft { font-size: var(--s); }
+@media (max-width: 1239px) { .pt-lay { grid-template-columns: minmax(0, 1fr); } .pt-info { position: static; } .pt-sym { font-size: var(--X); } }
 
-/* formula sheets and physics equations */
-.fx { max-width: 900px; } .fx-r { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 4px 30px; padding: 8px 0; }
-.fx dt { color: var(--mid); } .fx dd { margin: 0; display: flex; flex-direction: column; gap: 2px; } .fx dd .soft { font-size: var(--s); }
-.fx-e { font-variant-numeric: tabular-nums; }
-.phy-r { padding: 2px 0 6px; max-width: 900px; }
-.phy-h { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 4px 30px; width: 100%; min-height: 40px; align-items: baseline; padding-top: 6px; }
-.phy-n { color: var(--mid); transition: color .4s; } .phy-r.on .phy-n, :where(html:not(.still)) .phy-h:hover .phy-n { color: var(--fg); }
-.phy-u { font-size: var(--s); padding: 0 0 0 calc(15em + 30px); }
-.phy-s { display: flex; flex-wrap: wrap; gap: 10px 26px; padding: 14px 0 8px calc(15em + 30px); }
-.phy-s label { display: flex; flex-direction: column; color: var(--mid); font-size: var(--s); width: 190px; } .phy-s i { font-style: normal; }
+/* formula sheets and physics equations: the names; one tapped opens to show its equation, typeset (KaTeX) */
+.fx { max-width: 980px; }
+.fx-n { display: block; font-size: var(--M); line-height: 1.15; letter-spacing: -.034em; padding: .32em 0; color: var(--fg); transition: color .55s ease-in-out .06s; }
+.tl-in:has(.fx-r.on) .fx-n { color: var(--mid); } .tl-in .fx-r.on .fx-n { color: var(--fg); }
+:where(html:not(.still)) .fx .fx-n:hover { color: var(--fg); transition: color .2s ease-out; }
+.fx-b { padding: 22px 0 46px; }
+.fx-e { overflow-x: auto; overflow-y: hidden; padding: 4px 0; } .fx-e .katex-display { margin: 0 0 18px; text-align: left; } .fx-e .katex-display > .katex { text-align: left; }
+.fx-e .katex { font-size: 1.55em; } .fx-w { padding-top: 6px; max-width: 60ch; line-height: 1.6; } .fx-w .katex { font-size: 1.08em; }
+.tl-note .katex { font-size: 1.05em; }
+.phy-s { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 22px 34px; padding-top: 18px; max-width: 900px; }
+.phy-s label { display: flex; flex-direction: column; gap: 2px; }
+.phy-k .katex { font-size: 1.45em; } .phy-what { font-size: var(--s); min-height: 2.6em; } .phy-what .katex { font-size: 1em; }
 .phy-s input { font-size: var(--T); color: var(--fg); }
-.phy-a { flex: 1 0 100%; font-size: var(--L); letter-spacing: -.03em; min-height: 1.3em; padding-top: 6px; }
+.phy-a { grid-column: 1 / -1; min-height: 3.2em; } .phy-a .katex-display { margin: 8px 0 0; text-align: left; } .phy-a .katex-display > .katex { text-align: left; font-size: 1.7em; }
+@media print { .fx-b { padding: 6px 0 18px; } .fx-n { font-size: 15px; color: #000 !important; } }
 
 /* grade calculator */
 .gc label { flex: 0 1 auto; } .gc label:first-child { flex: 1 1 360px; max-width: 520px; }
@@ -160,8 +168,7 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
   .tl-lab { min-width: 0; flex: 1 0 100%; }
   .gr-fs { grid-template-columns: minmax(0, 1fr); }
   .calc-keys button { min-height: 48px; }
-  .fx-r, .phy-h { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .phy-u, .phy-s { padding-left: 0; } .phy-s label { width: calc(50% - 13px); }
+  .phy-s { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; } .fx-e .katex { font-size: 1.3em; }
   .un-in { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .tt-subs { grid-template-columns: minmax(0, 1fr); } .tt-n { min-width: 0; flex: 1 0 100%; } .tt-s { padding: 4px 0; }
   .tt-d { width: auto; } .tt-w td { display: block; padding: 2px 0; } .tt-w tr { display: block; padding: 6px 0; }

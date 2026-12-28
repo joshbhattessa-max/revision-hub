@@ -36,13 +36,13 @@
     });
     [1, 2, 13, 14, 15, 16, 17, 18].forEach(function (g) { html += '<span class="pt-grp" style="grid-column:' + g + '">' + (g < 3 ? g : g === 18 ? 0 : g - 10) + '</span>'; });
     box.innerHTML = '<div class="tl-row tl-wrap">' + T.seg('kind', [['', 'All']].concat(Object.keys(KIND).map(function (k) { return [k, KIND[k].replace(/ \(.*/, '')]; })), '') + '</div>' +
-      '<div class="pt-scroll"><div class="pt">' + html + '</div></div><div class="pt-info" aria-live="polite"><p class="soft">Tap an element. The groups are numbered 1 to 7 and 0, as at GCSE. Each box shows the atomic number at the top and the relative atomic mass at the bottom.</p></div>';
+      '<div class="pt-lay"><div class="pt-scroll"><div class="pt">' + html + '</div></div><aside class="pt-info" aria-live="polite"><p class="soft">Tap an element to see it here.</p><p class="soft">Each box shows the atomic number at the top and the relative atomic mass at the bottom. The groups are numbered 1 to 7 and 0, as at GCSE.</p></aside></div>';
     var info = $('.pt-info', box), grid = $('.pt', box);
     function show(e) {
       $$('.pt-e', grid).forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.z === e.z)); });
       var g = e.g ? (e.g < 3 ? e.g : e.g === 18 ? '0 (18)' : (e.g > 12 ? (e.g - 10) + ' (' + e.g + ')' : e.g + ' (transition)')) : '–';
       var sh = shells(e.z);
-      info.innerHTML = '<p class="pt-name">' + esc(e.n) + ' <span class="soft">' + esc(e.s) + '</span></p><table class="tl-table"><tbody>' +
+      info.innerHTML = '<p class="pt-sym">' + esc(e.s) + '</p><p class="pt-name">' + esc(e.n) + '</p><table class="tl-table pt-t"><tbody>' +
         '<tr><td class="soft">Atomic number</td><td>' + e.z + ' (' + e.z + ' protons, ' + e.z + ' electrons in an atom)</td></tr>' +
         '<tr><td class="soft">Relative atomic mass</td><td>' + esc(e.m) + '</td></tr>' +
         (e.z <= 92 ? '<tr><td class="soft">Neutrons (most common atom)</td><td>about ' + Math.max(0, Math.round(parseFloat(e.m)) - e.z) + '</td></tr>' : '') +
@@ -55,158 +55,194 @@
     T.onSeg(box, function (k, v) { kind = v; grid.classList.toggle('pick', !!v); $$('.pt-e', grid).forEach(function (b) { b.classList.toggle('on', !!v && b.classList.contains('k-' + v)); }); });
   } });
 
-  // ------------------------------------------------------------------ formula sheets
+  // ------------------------------------------------------------------ maths typeset with KaTeX (vendor/katex), loaded once
+  var KX = '/vendor/katex-0.19.4/', kx = null;
+  function katex() {
+    if (!kx) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KX + 'katex.min.css'; document.head.appendChild(l);
+      kx = T.script(KX + 'katex.min.js').then(function () { return document.fonts && document.fonts.load ? document.fonts.load('20px KaTeX_Main').catch(function () {}) : null; }).catch(function (e) { kx = null; throw e; });
+    }
+    return kx;
+  }
+  function tex(src, big) {
+    try { return window.katex.renderToString(src, { displayMode: !!big, throwOnError: false, output: 'html' }); } catch (e) { return esc(src); }
+  }
+  // plain words with $maths$ inside
+  function words(s) { return String(s).split(/(\$[^$]+\$)/).map(function (x) { return /^\$.+\$$/.test(x) ? tex(x.slice(1, -1)) : esc(x); }).join(''); }
+  var R = String.raw;
+
+  // ------------------------------------------------------------------ formula sheets: [name, equation(s) in LaTeX, note]
   var SHEETS = {
     Maths: [
       ['Number and algebra', [
-        ['Quadratic formula', 'x = (−b ± √(b² − 4ac)) / 2a', 'for ax² + bx + c = 0'],
-        ['Difference of two squares', 'a² − b² = (a + b)(a − b)'],
-        ['Completing the square', 'x² + bx + c = (x + b/2)² − (b/2)² + c'],
-        ['Index laws', 'aᵐ × aⁿ = aᵐ⁺ⁿ,  aᵐ ÷ aⁿ = aᵐ⁻ⁿ,  (aᵐ)ⁿ = aᵐⁿ,  a⁰ = 1,  a⁻ⁿ = 1/aⁿ,  a^(1/n) = ⁿ√a'],
-        ['Surds', '√a × √b = √(ab),  √a / √b = √(a/b)'],
-        ['nth term (arithmetic)', 'a + (n − 1)d', 'a is the first term, d the common difference'],
-        ['Sum of an arithmetic series', 'Sₙ = n/2 (2a + (n − 1)d)'],
-        ['Compound interest', 'A = P(1 + r/100)ⁿ'],
-        ['Percentage change', 'change ÷ original × 100'],
-        ['Speed, density, pressure', 'speed = distance ÷ time,  density = mass ÷ volume,  pressure = force ÷ area']]],
+        ['Quadratic formula', R`x = \dfrac{-b \pm \sqrt{b^2 - 4ac}}{2a}`, 'Solves $ax^2 + bx + c = 0$'],
+        ['Difference of two squares', R`a^2 - b^2 = (a + b)(a - b)`],
+        ['Completing the square', R`x^2 + bx + c = \left(x + \tfrac{b}{2}\right)^2 - \left(\tfrac{b}{2}\right)^2 + c`],
+        ['Index laws', R`a^m \times a^n = a^{m+n} \qquad a^m \div a^n = a^{m-n} \qquad (a^m)^n = a^{mn}`, null, [R`a^0 = 1 \qquad a^{-n} = \dfrac{1}{a^n} \qquad a^{\frac{1}{n}} = \sqrt[n]{a}`]],
+        ['Surds', R`\sqrt{a} \times \sqrt{b} = \sqrt{ab} \qquad \dfrac{\sqrt{a}}{\sqrt{b}} = \sqrt{\dfrac{a}{b}}`],
+        ['nth term of an arithmetic sequence', R`u_n = a + (n - 1)d`, '$a$ is the first term and $d$ the common difference'],
+        ['Sum of an arithmetic series', R`S_n = \dfrac{n}{2}\big(2a + (n - 1)d\big)`],
+        ['Compound interest', R`A = P\left(1 + \dfrac{r}{100}\right)^n`, '$P$ is the amount at the start, $r$ the rate in percent, $n$ the number of years'],
+        ['Percentage change', R`\text{percentage change} = \dfrac{\text{change}}{\text{original}} \times 100`],
+        ['Speed, density and pressure', R`\text{speed} = \dfrac{\text{distance}}{\text{time}} \qquad \text{density} = \dfrac{\text{mass}}{\text{volume}} \qquad \text{pressure} = \dfrac{\text{force}}{\text{area}}`]]],
       ['Graphs', [
-        ['Straight line', 'y = mx + c', 'm is the gradient, c where it crosses the y-axis'],
-        ['Gradient', 'm = (y₂ − y₁) / (x₂ − x₁)'],
-        ['Perpendicular gradients', 'm₁ × m₂ = −1'],
-        ['Midpoint', '((x₁ + x₂)/2, (y₁ + y₂)/2)'],
-        ['Distance between points', '√((x₂ − x₁)² + (y₂ − y₁)²)'],
-        ['Circle, centre the origin', 'x² + y² = r²'],
-        ['Circle, centre (a, b)', '(x − a)² + (y − b)² = r²']]],
+        ['Straight line', R`y = mx + c`, '$m$ is the gradient and $c$ where the line crosses the $y$-axis'],
+        ['Gradient', R`m = \dfrac{y_2 - y_1}{x_2 - x_1}`],
+        ['Perpendicular lines', R`m_1 \times m_2 = -1`],
+        ['Midpoint', R`\left(\dfrac{x_1 + x_2}{2},\ \dfrac{y_1 + y_2}{2}\right)`],
+        ['Distance between two points', R`d = \sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}`],
+        ['Circle with its centre at the origin', R`x^2 + y^2 = r^2`],
+        ['Circle with centre (a, b)', R`(x - a)^2 + (y - b)^2 = r^2`]]],
       ['Shapes', [
-        ['Area of a triangle', '½ × base × height,  or  ½ab sin C'],
-        ['Area of a trapezium', '½(a + b)h'],
-        ['Area of a parallelogram', 'base × perpendicular height'],
-        ['Circle', 'area = πr²,  circumference = 2πr = πd'],
-        ['Arc and sector', 'arc = θ/360 × 2πr,  sector = θ/360 × πr²'],
-        ['Prism and cylinder', 'volume = area of cross-section × length,  cylinder = πr²h'],
-        ['Cylinder surface', 'curved area = 2πrh'],
-        ['Cone', 'volume = ⅓πr²h,  curved surface area = πrl'],
-        ['Pyramid', 'volume = ⅓ × area of base × height'],
-        ['Sphere', 'volume = ⁴⁄₃πr³,  surface area = 4πr²'],
-        ['Angles', 'interior angles of an n-sided polygon add to (n − 2) × 180°, exterior angles to 360°']]],
+        ['Area of a triangle', R`A = \tfrac{1}{2} b h \qquad A = \tfrac{1}{2} ab \sin C`],
+        ['Area of a trapezium', R`A = \tfrac{1}{2}(a + b)h`],
+        ['Area of a parallelogram', R`A = b h`, '$h$ is the perpendicular height'],
+        ['Circle', R`A = \pi r^2 \qquad C = 2\pi r = \pi d`],
+        ['Arc length and sector area', R`\text{arc} = \dfrac{\theta}{360} \times 2\pi r \qquad \text{sector} = \dfrac{\theta}{360} \times \pi r^2`],
+        ['Prism and cylinder', R`V = \text{area of cross-section} \times \text{length} \qquad V_{\text{cylinder}} = \pi r^2 h`],
+        ['Curved surface of a cylinder', R`A = 2\pi r h`],
+        ['Cone', R`V = \tfrac{1}{3}\pi r^2 h \qquad \text{curved surface area} = \pi r l`, '$l$ is the slant height'],
+        ['Pyramid', R`V = \tfrac{1}{3} \times \text{area of base} \times h`],
+        ['Sphere', R`V = \tfrac{4}{3}\pi r^3 \qquad A = 4\pi r^2`],
+        ['Angles in a polygon', R`\text{interior angles} = (n - 2) \times 180^\circ \qquad \text{exterior angles} = 360^\circ`, 'For a shape with $n$ sides']]],
       ['Triangles', [
-        ['Pythagoras', 'a² + b² = c²', 'c is the hypotenuse'],
-        ['SOH CAH TOA', 'sin θ = opp/hyp,  cos θ = adj/hyp,  tan θ = opp/adj'],
-        ['Sine rule', 'a / sin A = b / sin B = c / sin C'],
-        ['Cosine rule', 'a² = b² + c² − 2bc cos A'],
-        ['Exact values', 'sin 30° = ½, sin 45° = √2/2, sin 60° = √3/2;  cos 30° = √3/2, cos 45° = √2/2, cos 60° = ½;  tan 30° = √3/3, tan 45° = 1, tan 60° = √3;  sin 0° = cos 90° = tan 0° = 0, sin 90° = cos 0° = 1']]],
+        ['Pythagoras’ theorem', R`a^2 + b^2 = c^2`, '$c$ is the hypotenuse'],
+        ['Trigonometry (SOH CAH TOA)', R`\sin\theta = \dfrac{\text{opp}}{\text{hyp}} \qquad \cos\theta = \dfrac{\text{adj}}{\text{hyp}} \qquad \tan\theta = \dfrac{\text{opp}}{\text{adj}}`],
+        ['Sine rule', R`\dfrac{a}{\sin A} = \dfrac{b}{\sin B} = \dfrac{c}{\sin C}`],
+        ['Cosine rule', R`a^2 = b^2 + c^2 - 2bc\cos A`],
+        ['Exact values', R`\begin{array}{c|ccccc} & 0^\circ & 30^\circ & 45^\circ & 60^\circ & 90^\circ \\ \hline \sin & 0 & \tfrac{1}{2} & \tfrac{\sqrt{2}}{2} & \tfrac{\sqrt{3}}{2} & 1 \\[4pt] \cos & 1 & \tfrac{\sqrt{3}}{2} & \tfrac{\sqrt{2}}{2} & \tfrac{1}{2} & 0 \\[4pt] \tan & 0 & \tfrac{\sqrt{3}}{3} & 1 & \sqrt{3} & \end{array}`]]],
       ['Probability and statistics', [
-        ['Either of two that can’t both happen', 'P(A or B) = P(A) + P(B)'],
-        ['Both of two independent events', 'P(A and B) = P(A) × P(B)'],
-        ['Any two events', 'P(A or B) = P(A) + P(B) − P(A and B)'],
-        ['Conditional', 'P(A given B) = P(A and B) / P(B)'],
-        ['Not happening', 'P(not A) = 1 − P(A)'],
-        ['Mean from a table', 'Σfx ÷ Σf'],
-        ['Frequency density', 'frequency ÷ class width']]]
+        ['Either of two that can’t both happen', R`P(A \text{ or } B) = P(A) + P(B)`],
+        ['Two independent events', R`P(A \text{ and } B) = P(A) \times P(B)`],
+        ['Any two events', R`P(A \cup B) = P(A) + P(B) - P(A \cap B)`],
+        ['Conditional probability', R`P(A \mid B) = \dfrac{P(A \cap B)}{P(B)}`],
+        ['Not happening', R`P(A') = 1 - P(A)`],
+        ['Mean from a frequency table', R`\bar{x} = \dfrac{\sum f x}{\sum f}`],
+        ['Frequency density', R`\text{frequency density} = \dfrac{\text{frequency}}{\text{class width}}`]]]
     ],
     Chemistry: [
       ['Amounts', [
-        ['Moles', 'moles = mass (g) ÷ Mr', 'n = m / Mr'],
-        ['Avogadro constant', '6.02 × 10²³ particles in one mole'],
-        ['Concentration', 'concentration (mol/dm³) = moles ÷ volume (dm³)', 'or in g/dm³: mass ÷ volume'],
-        ['Volume units', '1 dm³ = 1000 cm³, so dm³ = cm³ ÷ 1000'],
-        ['Gas volume', 'volume (dm³) = moles × 24', 'one mole of any gas takes 24 dm³ at room temperature and pressure'],
-        ['Percentage by mass', 'Ar × number of atoms ÷ Mr × 100'],
-        ['Empirical formula', 'divide each mass by Ar, then by the smallest answer']]],
+        ['Moles', R`n = \dfrac{m}{M_r}`, '$n$ in moles, $m$ in grams'],
+        ['Avogadro constant', R`N_A = 6.02 \times 10^{23}\ \text{per mole}`],
+        ['Concentration', R`c = \dfrac{n}{V}`, '$c$ in $\\mathrm{mol/dm^3}$ and $V$ in $\\mathrm{dm^3}$. In $\\mathrm{g/dm^3}$ it is mass ÷ volume'],
+        ['Volume units', R`1\ \text{dm}^3 = 1000\ \text{cm}^3`],
+        ['Volume of a gas', R`V = n \times 24\ \text{dm}^3`, 'At room temperature and pressure'],
+        ['Percentage by mass', R`\%\ \text{by mass} = \dfrac{A_r \times \text{number of atoms}}{M_r} \times 100`],
+        ['Empirical formula', R`\text{ratio of atoms} = \dfrac{\text{mass}}{A_r}\ \text{for each element, then} \div \text{the smallest}`]]],
       ['Reactions', [
-        ['Percentage yield', 'actual yield ÷ theoretical yield × 100'],
-        ['Atom economy', 'Mr of the useful product ÷ total Mr of the reactants × 100'],
-        ['Mean rate of reaction', 'quantity of reactant used or product made ÷ time'],
-        ['Energy change', 'energy to break bonds − energy released making bonds', 'negative means exothermic'],
-        ['Heat energy (calorimetry)', 'Q = mcΔT', 'c of water is 4.18 J/g/°C'],
-        ['Rf value', 'distance moved by the substance ÷ distance moved by the solvent'],
-        ['Titration', 'moles = concentration × volume (dm³), then use the ratio in the equation']]],
-      ['Ions to know', [
-        ['Positive', 'H⁺, Na⁺, K⁺, Ag⁺, NH₄⁺, Mg²⁺, Ca²⁺, Cu²⁺, Fe²⁺, Zn²⁺, Fe³⁺, Al³⁺'],
-        ['Negative', 'OH⁻, Cl⁻, Br⁻, I⁻, NO₃⁻, HCO₃⁻, O²⁻, S²⁻, SO₄²⁻, CO₃²⁻'],
-        ['Acids', 'HCl hydrochloric, H₂SO₄ sulfuric, HNO₃ nitric'],
-        ['Acid reactions', 'acid + metal → salt + hydrogen;  acid + base → salt + water;  acid + carbonate → salt + water + carbon dioxide']]]
+        ['Percentage yield', R`\%\ \text{yield} = \dfrac{\text{actual yield}}{\text{theoretical yield}} \times 100`],
+        ['Atom economy', R`\text{atom economy} = \dfrac{M_r \text{ of the useful product}}{\text{total } M_r \text{ of the reactants}} \times 100`],
+        ['Mean rate of reaction', R`\text{rate} = \dfrac{\text{amount used or made}}{\text{time}}`],
+        ['Energy change', R`\Delta H = \text{bonds broken} - \text{bonds made}`, 'Negative means exothermic'],
+        ['Heat energy (calorimetry)', R`Q = m c \Delta T`, 'For water, $c = 4.18\\ \\mathrm{J/g/{}^\\circ C}$'],
+        ['Rf value', R`R_f = \dfrac{\text{distance moved by the substance}}{\text{distance moved by the solvent}}`],
+        ['Titration', R`n = c \times V`, 'Then use the ratio in the balanced equation']]],
+      ['Ions and acids', [
+        ['Positive ions', R`\mathrm{H^+,\ Na^+,\ K^+,\ Ag^+,\ NH_4^{\,+},\ Mg^{2+},\ Ca^{2+},\ Cu^{2+},\ Fe^{2+},\ Zn^{2+},\ Fe^{3+},\ Al^{3+}}`],
+        ['Negative ions', R`\mathrm{OH^-,\ Cl^-,\ Br^-,\ I^-,\ NO_3^{\,-},\ HCO_3^{\,-},\ O^{2-},\ S^{2-},\ SO_4^{\,2-},\ CO_3^{\,2-}}`],
+        ['Acids', R`\mathrm{HCl} \quad \mathrm{H_2SO_4} \quad \mathrm{HNO_3}`, 'Hydrochloric, sulfuric and nitric acid'],
+        ['Acid and metal', R`\text{acid} + \text{metal} \rightarrow \text{salt} + \text{hydrogen}`],
+        ['Acid and base', R`\text{acid} + \text{base} \rightarrow \text{salt} + \text{water}`],
+        ['Acid and carbonate', R`\text{acid} + \text{carbonate} \rightarrow \text{salt} + \text{water} + \text{carbon dioxide}`]]]
     ],
     Biology: [
       ['Cells and the body', [
-        ['Magnification', 'magnification = image size ÷ real size'],
-        ['Units', '1 mm = 1000 µm,  1 µm = 1000 nm'],
-        ['Surface area to volume', 'surface area ÷ volume'],
-        ['Cardiac output', 'cardiac output = stroke volume × heart rate'],
-        ['BMI', 'mass (kg) ÷ height (m)²'],
-        ['Percentage change in mass', '(final − start) ÷ start × 100']]],
+        ['Magnification', R`\text{magnification} = \dfrac{\text{image size}}{\text{real size}}`],
+        ['Units', R`1\ \text{mm} = 1000\ \mu\text{m} \qquad 1\ \mu\text{m} = 1000\ \text{nm}`],
+        ['Surface area to volume ratio', R`\text{ratio} = \dfrac{\text{surface area}}{\text{volume}}`],
+        ['Cardiac output', R`\text{cardiac output} = \text{stroke volume} \times \text{heart rate}`],
+        ['Body mass index', R`\text{BMI} = \dfrac{\text{mass (kg)}}{\text{height (m)}^2}`],
+        ['Percentage change in mass', R`\%\ \text{change} = \dfrac{\text{final} - \text{start}}{\text{start}} \times 100`]]],
       ['Plants and ecology', [
-        ['Photosynthesis', 'carbon dioxide + water → glucose + oxygen  (6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂)'],
-        ['Aerobic respiration', 'glucose + oxygen → carbon dioxide + water'],
-        ['Anaerobic respiration', 'muscles: glucose → lactic acid;  yeast: glucose → ethanol + carbon dioxide'],
-        ['Light intensity', 'proportional to 1 / distance²'],
-        ['Rate', '1000 ÷ time, or amount ÷ time'],
-        ['Mean rate of water uptake', 'distance the bubble moves × cross-section of the tube ÷ time'],
-        ['Population estimate', '(first catch × second catch) ÷ number marked in the second catch'],
-        ['Efficiency of energy transfer', 'energy in the next level ÷ energy in this level × 100']]]
+        ['Photosynthesis', R`6\mathrm{CO_2} + 6\mathrm{H_2O} \rightarrow \mathrm{C_6H_{12}O_6} + 6\mathrm{O_2}`, 'Carbon dioxide and water make glucose and oxygen'],
+        ['Aerobic respiration', R`\mathrm{C_6H_{12}O_6} + 6\mathrm{O_2} \rightarrow 6\mathrm{CO_2} + 6\mathrm{H_2O}`],
+        ['Anaerobic respiration', R`\text{muscles: glucose} \rightarrow \text{lactic acid}`, null, [R`\text{yeast: glucose} \rightarrow \text{ethanol} + \text{carbon dioxide}`]],
+        ['Light intensity', R`\text{light intensity} \propto \dfrac{1}{d^2}`, '$d$ is the distance from the light'],
+        ['Rate', R`\text{rate} = \dfrac{1000}{\text{time}}`, 'Or $\\dfrac{\\text{amount}}{\\text{time}}$'],
+        ['Population estimate', R`N = \dfrac{\text{first catch} \times \text{second catch}}{\text{marked in the second catch}}`],
+        ['Efficiency of energy transfer', R`\text{efficiency} = \dfrac{\text{energy in the next level}}{\text{energy in this level}} \times 100`]]]
     ]
   };
-  function sheetHtml(list) {
-    return list.map(function (sec) {
-      return '<h2 class="g">' + esc(sec[0]) + '</h2><dl class="fx">' + sec[1].map(function (r) {
-        return '<div class="fx-r"><dt>' + esc(r[0]) + '</dt><dd><span class="fx-e">' + esc(r[1]) + '</span>' + (r[2] ? '<span class="soft">' + esc(r[2]) + '</span>' : '') + '</dd></div>';
-      }).join('') + '</dl>';
+  // the names of a sheet; the one tapped opens to show its equation
+  function sheetHtml(list, open) {
+    return list.map(function (sec, si) {
+      return '<h2 class="g">' + esc(sec[0]) + '</h2><div class="fx">' + sec[1].map(function (r, ri) {
+        var id = si + ':' + ri, on = open[id];
+        return '<div class="fx-r' + (on ? ' on' : '') + '"><button type="button" class="fx-n" data-o="' + id + '" aria-expanded="' + !!on + '">' + esc(r[0]) + '</button>' +
+          (on ? '<div class="fx-b"><div class="fx-e">' + tex(r[1], true) + (r[3] || []).map(function (x) { return tex(x, true); }).join('') + '</div>' + (r[2] ? '<p class="fx-w soft">' + words(r[2]) + '</p>' : '') + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
     }).join('');
   }
   T.def('formulas', { open: function (box) {
-    var st = T.load('sheet', 'Maths'); if (!SHEETS[st]) st = 'Maths';
-    box.innerHTML = '<div class="tl-row">' + T.seg('s', Object.keys(SHEETS).map(function (k) { return [k, k]; }), st) + '<button type="button" class="tl-btn" data-a="print">Print</button></div><div class="fx-out"></div>';
-    function draw() { $('.fx-out', box).innerHTML = sheetHtml(SHEETS[st]); }
-    T.onSeg(box, function (k, v) { st = v; T.save('sheet', v); draw(); });
-    box.addEventListener('click', function (e) { if (e.target.closest('[data-a=print]')) window.print(); });
-    draw();
+    var st = T.load('sheet', 'Maths'), open = {}; if (!SHEETS[st]) st = 'Maths';
+    box.innerHTML = '<p class="soft">Loading…</p>';
+    katex().then(function () {
+      box.innerHTML = '<div class="tl-row">' + T.seg('s', Object.keys(SHEETS).map(function (k) { return [k, k]; }), st) + '<button type="button" class="tl-btn" data-a="all">Show them all</button><button type="button" class="tl-btn" data-a="print">Print</button></div><div class="fx-out"></div>';
+      function draw() {
+        $('.fx-out', box).innerHTML = sheetHtml(SHEETS[st], open);
+        var all = SHEETS[st].every(function (sec, si) { return sec[1].every(function (r, ri) { return open[si + ':' + ri]; }); });
+        $('[data-a=all]', box).textContent = all ? 'Hide them all' : 'Show them all';
+      }
+      T.onSeg(box, function (k, v) { st = v; open = {}; T.save('sheet', v); draw(); });
+      box.addEventListener('click', function (e) {
+        var n = e.target.closest('.fx-n'), a = e.target.closest('[data-a]');
+        if (n) { open[n.dataset.o] = !open[n.dataset.o]; draw(); }
+        if (a && a.dataset.a === 'print') { SHEETS[st].forEach(function (sec, si) { sec[1].forEach(function (r, ri) { open[si + ':' + ri] = true; }); }); draw(); setTimeout(function () { window.print(); }, 50); }
+        if (a && a.dataset.a === 'all') {
+          var show = a.textContent === 'Show them all';
+          open = {}; if (show) SHEETS[st].forEach(function (sec, si) { sec[1].forEach(function (r, ri) { open[si + ':' + ri] = true; }); }); draw();
+        }
+      });
+      draw();
+    }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
   } });
 
   // ------------------------------------------------------------------ physics equations, with a solver
-  // [name, equation as shown, quantities [symbol, name, unit], f(values) = 0]
+  // [name, equation in LaTeX, quantities [key, symbol in LaTeX, name, unit in LaTeX], f(values) = 0]
   var PHY = [
     ['Forces and motion', [
-      ['Weight', 'W = m g', [['W', 'weight', 'N'], ['m', 'mass', 'kg'], ['g', 'gravitational field strength', 'N/kg']], function (o) { return o.W - o.m * o.g; }],
-      ['Resultant force', 'F = m a', [['F', 'force', 'N'], ['m', 'mass', 'kg'], ['a', 'acceleration', 'm/s²']], function (o) { return o.F - o.m * o.a; }],
-      ['Work done', 'W = F s', [['W', 'work done', 'J'], ['F', 'force', 'N'], ['s', 'distance moved along the force', 'm']], function (o) { return o.W - o.F * o.s; }],
-      ['Speed', 'v = s / t', [['v', 'speed', 'm/s'], ['s', 'distance', 'm'], ['t', 'time', 's']], function (o) { return o.v * o.t - o.s; }],
-      ['Acceleration', 'a = (v − u) / t', [['a', 'acceleration', 'm/s²'], ['v', 'final speed', 'm/s'], ['u', 'starting speed', 'm/s'], ['t', 'time', 's']], function (o) { return o.a * o.t - (o.v - o.u); }],
-      ['Speed, acceleration and distance', 'v² − u² = 2 a s', [['v', 'final speed', 'm/s'], ['u', 'starting speed', 'm/s'], ['a', 'acceleration', 'm/s²'], ['s', 'distance', 'm']], function (o) { return o.v * o.v - o.u * o.u - 2 * o.a * o.s; }],
-      ['Momentum', 'p = m v', [['p', 'momentum', 'kg m/s'], ['m', 'mass', 'kg'], ['v', 'velocity', 'm/s']], function (o) { return o.p - o.m * o.v; }],
-      ['Force and momentum', 'F = (m v − m u) / t', [['F', 'force', 'N'], ['m', 'mass', 'kg'], ['v', 'final velocity', 'm/s'], ['u', 'starting velocity', 'm/s'], ['t', 'time', 's']], function (o) { return o.F * o.t - o.m * (o.v - o.u); }],
-      ['Moment', 'M = F d', [['M', 'moment', 'N m'], ['F', 'force', 'N'], ['d', 'perpendicular distance to the pivot', 'm']], function (o) { return o.M - o.F * o.d; }],
-      ['Spring (Hooke’s law)', 'F = k e', [['F', 'force', 'N'], ['k', 'spring constant', 'N/m'], ['e', 'extension', 'm']], function (o) { return o.F - o.k * o.e; }],
-      ['Pressure', 'p = F / A', [['p', 'pressure', 'Pa'], ['F', 'force', 'N'], ['A', 'area', 'm²']], function (o) { return o.p * o.A - o.F; }],
-      ['Pressure in a liquid', 'p = h ρ g', [['p', 'pressure', 'Pa'], ['h', 'depth', 'm'], ['ρ', 'density', 'kg/m³'], ['g', 'gravitational field strength', 'N/kg']], function (o) { return o.p - o.h * o['ρ'] * o.g; }]]],
+      ['Weight', R`W = mg`, [['W', 'W', 'weight', 'N'], ['m', 'm', 'mass', 'kg'], ['g', 'g', 'gravitational field strength', 'N/kg']], function (o) { return o.W - o.m * o.g; }],
+      ['Resultant force', R`F = ma`, [['F', 'F', 'force', 'N'], ['m', 'm', 'mass', 'kg'], ['a', 'a', 'acceleration', 'm/s^2']], function (o) { return o.F - o.m * o.a; }],
+      ['Work done', R`W = Fs`, [['W', 'W', 'work done', 'J'], ['F', 'F', 'force', 'N'], ['s', 's', 'distance moved along the force', 'm']], function (o) { return o.W - o.F * o.s; }],
+      ['Speed', R`v = \dfrac{s}{t}`, [['v', 'v', 'speed', 'm/s'], ['s', 's', 'distance', 'm'], ['t', 't', 'time', 's']], function (o) { return o.v * o.t - o.s; }],
+      ['Acceleration', R`a = \dfrac{v - u}{t}`, [['a', 'a', 'acceleration', 'm/s^2'], ['v', 'v', 'final speed', 'm/s'], ['u', 'u', 'starting speed', 'm/s'], ['t', 't', 'time', 's']], function (o) { return o.a * o.t - (o.v - o.u); }],
+      ['Speed, acceleration and distance', R`v^2 - u^2 = 2as`, [['v', 'v', 'final speed', 'm/s'], ['u', 'u', 'starting speed', 'm/s'], ['a', 'a', 'acceleration', 'm/s^2'], ['s', 's', 'distance', 'm']], function (o) { return o.v * o.v - o.u * o.u - 2 * o.a * o.s; }],
+      ['Momentum', R`p = mv`, [['p', 'p', 'momentum', 'kg\\,m/s'], ['m', 'm', 'mass', 'kg'], ['v', 'v', 'velocity', 'm/s']], function (o) { return o.p - o.m * o.v; }],
+      ['Force and change in momentum', R`F = \dfrac{mv - mu}{t}`, [['F', 'F', 'force', 'N'], ['m', 'm', 'mass', 'kg'], ['v', 'v', 'final velocity', 'm/s'], ['u', 'u', 'starting velocity', 'm/s'], ['t', 't', 'time', 's']], function (o) { return o.F * o.t - o.m * (o.v - o.u); }],
+      ['Moment of a force', R`M = Fd`, [['M', 'M', 'moment', 'N\\,m'], ['F', 'F', 'force', 'N'], ['d', 'd', 'perpendicular distance to the pivot', 'm']], function (o) { return o.M - o.F * o.d; }],
+      ['Hooke’s law', R`F = ke`, [['F', 'F', 'force', 'N'], ['k', 'k', 'spring constant', 'N/m'], ['e', 'e', 'extension', 'm']], function (o) { return o.F - o.k * o.e; }],
+      ['Pressure', R`p = \dfrac{F}{A}`, [['p', 'p', 'pressure', 'Pa'], ['F', 'F', 'force', 'N'], ['A', 'A', 'area', 'm^2']], function (o) { return o.p * o.A - o.F; }],
+      ['Pressure in a liquid', R`p = h \rho g`, [['p', 'p', 'pressure', 'Pa'], ['h', 'h', 'depth', 'm'], ['rho', '\\rho', 'density', 'kg/m^3'], ['g', 'g', 'gravitational field strength', 'N/kg']], function (o) { return o.p - o.h * o.rho * o.g; }]]],
     ['Energy', [
-      ['Kinetic energy', 'Eₖ = ½ m v²', [['Ek', 'kinetic energy', 'J'], ['m', 'mass', 'kg'], ['v', 'speed', 'm/s']], function (o) { return o.Ek - .5 * o.m * o.v * o.v; }],
-      ['Gravitational potential energy', 'Eₚ = m g h', [['Ep', 'gravitational potential energy', 'J'], ['m', 'mass', 'kg'], ['g', 'gravitational field strength', 'N/kg'], ['h', 'height', 'm']], function (o) { return o.Ep - o.m * o.g * o.h; }],
-      ['Elastic potential energy', 'Eₑ = ½ k e²', [['Ee', 'elastic potential energy', 'J'], ['k', 'spring constant', 'N/m'], ['e', 'extension', 'm']], function (o) { return o.Ee - .5 * o.k * o.e * o.e; }],
-      ['Specific heat capacity', 'ΔE = m c Δθ', [['E', 'energy', 'J'], ['m', 'mass', 'kg'], ['c', 'specific heat capacity', 'J/kg °C'], ['θ', 'temperature change', '°C']], function (o) { return o.E - o.m * o.c * o['θ']; }],
-      ['Specific latent heat', 'E = m L', [['E', 'energy', 'J'], ['m', 'mass', 'kg'], ['L', 'specific latent heat', 'J/kg']], function (o) { return o.E - o.m * o.L; }],
-      ['Power', 'P = E / t', [['P', 'power', 'W'], ['E', 'energy transferred', 'J'], ['t', 'time', 's']], function (o) { return o.P * o.t - o.E; }],
-      ['Power and work', 'P = W / t', [['P', 'power', 'W'], ['W', 'work done', 'J'], ['t', 'time', 's']], function (o) { return o.P * o.t - o.W; }],
-      ['Efficiency', 'efficiency = useful output ÷ total input', [['eff', 'efficiency', '(0 to 1)'], ['out', 'useful energy out', 'J'], ['in', 'total energy in', 'J']], function (o) { return o.eff * o['in'] - o.out; }]]],
+      ['Kinetic energy', R`E_k = \tfrac{1}{2} m v^2`, [['Ek', 'E_k', 'kinetic energy', 'J'], ['m', 'm', 'mass', 'kg'], ['v', 'v', 'speed', 'm/s']], function (o) { return o.Ek - .5 * o.m * o.v * o.v; }],
+      ['Gravitational potential energy', R`E_p = mgh`, [['Ep', 'E_p', 'gravitational potential energy', 'J'], ['m', 'm', 'mass', 'kg'], ['g', 'g', 'gravitational field strength', 'N/kg'], ['h', 'h', 'height', 'm']], function (o) { return o.Ep - o.m * o.g * o.h; }],
+      ['Elastic potential energy', R`E_e = \tfrac{1}{2} k e^2`, [['Ee', 'E_e', 'elastic potential energy', 'J'], ['k', 'k', 'spring constant', 'N/m'], ['e', 'e', 'extension', 'm']], function (o) { return o.Ee - .5 * o.k * o.e * o.e; }],
+      ['Specific heat capacity', R`\Delta E = m c \Delta\theta`, [['E', '\\Delta E', 'energy', 'J'], ['m', 'm', 'mass', 'kg'], ['c', 'c', 'specific heat capacity', 'J/kg\\,{}^\\circ C'], ['th', '\\Delta\\theta', 'temperature change', '{}^\\circ C']], function (o) { return o.E - o.m * o.c * o.th; }],
+      ['Specific latent heat', R`E = mL`, [['E', 'E', 'energy', 'J'], ['m', 'm', 'mass', 'kg'], ['L', 'L', 'specific latent heat', 'J/kg']], function (o) { return o.E - o.m * o.L; }],
+      ['Power', R`P = \dfrac{E}{t}`, [['P', 'P', 'power', 'W'], ['E', 'E', 'energy transferred', 'J'], ['t', 't', 'time', 's']], function (o) { return o.P * o.t - o.E; }],
+      ['Power and work done', R`P = \dfrac{W}{t}`, [['P', 'P', 'power', 'W'], ['W', 'W', 'work done', 'J'], ['t', 't', 'time', 's']], function (o) { return o.P * o.t - o.W; }],
+      ['Efficiency', R`\text{efficiency} = \dfrac{\text{useful output}}{\text{total input}}`, [['eff', '\\text{eff}', 'efficiency (0 to 1)', ''], ['out', '\\text{out}', 'useful energy out', 'J'], ['in', '\\text{in}', 'total energy in', 'J']], function (o) { return o.eff * o['in'] - o.out; }]]],
     ['Electricity', [
-      ['Charge', 'Q = I t', [['Q', 'charge', 'C'], ['I', 'current', 'A'], ['t', 'time', 's']], function (o) { return o.Q - o.I * o.t; }],
-      ['Potential difference', 'V = I R', [['V', 'potential difference', 'V'], ['I', 'current', 'A'], ['R', 'resistance', 'Ω']], function (o) { return o.V - o.I * o.R; }],
-      ['Power', 'P = I V', [['P', 'power', 'W'], ['I', 'current', 'A'], ['V', 'potential difference', 'V']], function (o) { return o.P - o.I * o.V; }],
-      ['Power and resistance', 'P = I² R', [['P', 'power', 'W'], ['I', 'current', 'A'], ['R', 'resistance', 'Ω']], function (o) { return o.P - o.I * o.I * o.R; }],
-      ['Energy and charge', 'E = Q V', [['E', 'energy', 'J'], ['Q', 'charge', 'C'], ['V', 'potential difference', 'V']], function (o) { return o.E - o.Q * o.V; }],
-      ['Energy and power', 'E = P t', [['E', 'energy', 'J'], ['P', 'power', 'W'], ['t', 'time', 's']], function (o) { return o.E - o.P * o.t; }],
-      ['Transformer', 'Vₚ / Vₛ = nₚ / nₛ', [['Vp', 'primary voltage', 'V'], ['Vs', 'secondary voltage', 'V'], ['np', 'primary turns', ''], ['ns', 'secondary turns', '']], function (o) { return o.Vp * o.ns - o.Vs * o.np; }],
-      ['Transformer power', 'Vₚ Iₚ = Vₛ Iₛ', [['Vp', 'primary voltage', 'V'], ['Ip', 'primary current', 'A'], ['Vs', 'secondary voltage', 'V'], ['Is', 'secondary current', 'A']], function (o) { return o.Vp * o.Ip - o.Vs * o.Is; }],
-      ['Force on a wire', 'F = B I l', [['F', 'force', 'N'], ['B', 'magnetic flux density', 'T'], ['I', 'current', 'A'], ['l', 'length', 'm']], function (o) { return o.F - o.B * o.I * o.l; }]]],
+      ['Charge', R`Q = It`, [['Q', 'Q', 'charge', 'C'], ['I', 'I', 'current', 'A'], ['t', 't', 'time', 's']], function (o) { return o.Q - o.I * o.t; }],
+      ['Potential difference', R`V = IR`, [['V', 'V', 'potential difference', 'V'], ['I', 'I', 'current', 'A'], ['R', 'R', 'resistance', '\\Omega']], function (o) { return o.V - o.I * o.R; }],
+      ['Power', R`P = IV`, [['P', 'P', 'power', 'W'], ['I', 'I', 'current', 'A'], ['V', 'V', 'potential difference', 'V']], function (o) { return o.P - o.I * o.V; }],
+      ['Power and resistance', R`P = I^2 R`, [['P', 'P', 'power', 'W'], ['I', 'I', 'current', 'A'], ['R', 'R', 'resistance', '\\Omega']], function (o) { return o.P - o.I * o.I * o.R; }],
+      ['Energy and charge', R`E = QV`, [['E', 'E', 'energy', 'J'], ['Q', 'Q', 'charge', 'C'], ['V', 'V', 'potential difference', 'V']], function (o) { return o.E - o.Q * o.V; }],
+      ['Energy and power', R`E = Pt`, [['E', 'E', 'energy', 'J'], ['P', 'P', 'power', 'W'], ['t', 't', 'time', 's']], function (o) { return o.E - o.P * o.t; }],
+      ['Transformer turns', R`\dfrac{V_p}{V_s} = \dfrac{n_p}{n_s}`, [['Vp', 'V_p', 'primary voltage', 'V'], ['Vs', 'V_s', 'secondary voltage', 'V'], ['np', 'n_p', 'primary turns', ''], ['ns', 'n_s', 'secondary turns', '']], function (o) { return o.Vp * o.ns - o.Vs * o.np; }],
+      ['Transformer power', R`V_p I_p = V_s I_s`, [['Vp', 'V_p', 'primary voltage', 'V'], ['Ip', 'I_p', 'primary current', 'A'], ['Vs', 'V_s', 'secondary voltage', 'V'], ['Is', 'I_s', 'secondary current', 'A']], function (o) { return o.Vp * o.Ip - o.Vs * o.Is; }],
+      ['Force on a wire in a magnetic field', R`F = BIl`, [['F', 'F', 'force', 'N'], ['B', 'B', 'magnetic flux density', 'T'], ['I', 'I', 'current', 'A'], ['l', 'l', 'length', 'm']], function (o) { return o.F - o.B * o.I * o.l; }]]],
     ['Matter, waves and space', [
-      ['Density', 'ρ = m / V', [['ρ', 'density', 'kg/m³'], ['m', 'mass', 'kg'], ['V', 'volume', 'm³']], function (o) { return o['ρ'] * o.V - o.m; }],
-      ['Wave speed', 'v = f λ', [['v', 'wave speed', 'm/s'], ['f', 'frequency', 'Hz'], ['λ', 'wavelength', 'm']], function (o) { return o.v - o.f * o['λ']; }],
-      ['Period', 'T = 1 / f', [['T', 'period', 's'], ['f', 'frequency', 'Hz']], function (o) { return o.T * o.f - 1; }],
-      ['Gas pressure and volume', 'p₁ V₁ = p₂ V₂', [['p1', 'pressure before', 'Pa'], ['V1', 'volume before', 'm³'], ['p2', 'pressure after', 'Pa'], ['V2', 'volume after', 'm³']], function (o) { return o.p1 * o.V1 - o.p2 * o.V2; }],
-      ['Gas pressure and temperature', 'p₁ / T₁ = p₂ / T₂', [['p1', 'pressure before', 'Pa'], ['T1', 'temperature before', 'K'], ['p2', 'pressure after', 'Pa'], ['T2', 'temperature after', 'K']], function (o) { return o.p1 * o.T2 - o.p2 * o.T1; }],
-      ['Orbital speed', 'v = 2πr / T', [['v', 'orbital speed', 'm/s'], ['r', 'orbit radius', 'm'], ['T', 'time for one orbit', 's']], function (o) { return o.v * o.T - 2 * Math.PI * o.r; }],
-      ['Magnification (lens)', 'magnification = image height ÷ object height', [['M', 'magnification', ''], ['hi', 'image height', 'm'], ['ho', 'object height', 'm']], function (o) { return o.M * o.ho - o.hi; }],
-      ['Red shift', 'Δλ / λ₀ = v / c', [['dl', 'change in wavelength', 'm'], ['l0', 'wavelength at the source', 'm'], ['v', 'speed of the galaxy', 'm/s'], ['c', 'speed of light', 'm/s']], function (o) { return o.dl * o.c - o.v * o.l0; }]]]
+      ['Density', R`\rho = \dfrac{m}{V}`, [['rho', '\\rho', 'density', 'kg/m^3'], ['m', 'm', 'mass', 'kg'], ['V', 'V', 'volume', 'm^3']], function (o) { return o.rho * o.V - o.m; }],
+      ['Wave speed', R`v = f \lambda`, [['v', 'v', 'wave speed', 'm/s'], ['f', 'f', 'frequency', 'Hz'], ['lam', '\\lambda', 'wavelength', 'm']], function (o) { return o.v - o.f * o.lam; }],
+      ['Period', R`T = \dfrac{1}{f}`, [['T', 'T', 'period', 's'], ['f', 'f', 'frequency', 'Hz']], function (o) { return o.T * o.f - 1; }],
+      ['Gas pressure and volume', R`p_1 V_1 = p_2 V_2`, [['p1', 'p_1', 'pressure before', 'Pa'], ['V1', 'V_1', 'volume before', 'm^3'], ['p2', 'p_2', 'pressure after', 'Pa'], ['V2', 'V_2', 'volume after', 'm^3']], function (o) { return o.p1 * o.V1 - o.p2 * o.V2; }],
+      ['Gas pressure and temperature', R`\dfrac{p_1}{T_1} = \dfrac{p_2}{T_2}`, [['p1', 'p_1', 'pressure before', 'Pa'], ['T1', 'T_1', 'temperature before', 'K'], ['p2', 'p_2', 'pressure after', 'Pa'], ['T2', 'T_2', 'temperature after', 'K']], function (o) { return o.p1 * o.T2 - o.p2 * o.T1; }],
+      ['Orbital speed', R`v = \dfrac{2\pi r}{T}`, [['v', 'v', 'orbital speed', 'm/s'], ['r', 'r', 'radius of the orbit', 'm'], ['T', 'T', 'time for one orbit', 's']], function (o) { return o.v * o.T - 2 * Math.PI * o.r; }],
+      ['Magnification of a lens', R`\text{magnification} = \dfrac{\text{image height}}{\text{object height}}`, [['M', 'M', 'magnification', ''], ['hi', 'h_i', 'image height', 'm'], ['ho', 'h_o', 'object height', 'm']], function (o) { return o.M * o.ho - o.hi; }],
+      ['Red shift', R`\dfrac{\Delta\lambda}{\lambda_0} = \dfrac{v}{c}`, [['dl', '\\Delta\\lambda', 'change in wavelength', 'm'], ['l0', '\\lambda_0', 'wavelength at the source', 'm'], ['v', 'v', 'speed of the galaxy', 'm/s'], ['c', 'c', 'speed of light', 'm/s']], function (o) { return o.dl * o.c - o.v * o.l0; }]]]
   ];
+  function unit(u) { return u ? tex('\\mathrm{' + u + '}') : ''; }
   function solve(f, vals, k) {
     // the unknown, from where f(...) = 0, by the secant method from a few starting places
     function g(x) { var o = {}; for (var j in vals) o[j] = vals[j]; o[k] = x; return f(o); }
@@ -226,42 +262,52 @@
     }
     return NaN;
   }
+  // a number in LaTeX: 1.2 × 10^5 as standard form
+  function texNum(v) {
+    var s = T.num(v, 4), m = /^(.*) × 10\^(−?-?\d+)$/.exec(s);
+    return m ? m[1].replace('−', '-') + ' \\times 10^{' + m[2].replace('−', '-') + '}' : s.replace('−', '-');
+  }
   T.def('physics-equations', { open: function (box) {
-    var q = '';
-    box.innerHTML = '<input class="tl-search" type="search" placeholder="Find an equation, e.g. power" aria-label="Find an equation" autocomplete="off"><div class="phy"></div>' +
-      '<p class="soft tl-note">Tap an equation to work it out: fill in the ones you know and it finds the other. On Earth, g = 9.8 N/kg (some boards use 10).</p>';
-    var out = $('.phy', box), open = null;
-    function draw() {
-      out.innerHTML = PHY.map(function (sec, si) {
-        var rows = sec[1].map(function (r, ri) { return [r, si + ':' + ri]; }).filter(function (x) {
-          return !q || (x[0][0] + ' ' + x[0][1] + ' ' + x[0][2].map(function (v) { return v[1]; }).join(' ')).toLowerCase().indexOf(q) >= 0;
+    var q = '', open = null;
+    box.innerHTML = '<p class="soft">Loading…</p>';
+    katex().then(function () {
+      box.innerHTML = '<input class="tl-search" type="search" placeholder="Find an equation, e.g. power" aria-label="Find an equation" autocomplete="off"><div class="phy"></div>' +
+        '<p class="soft tl-note">Tap an equation to see it. Fill in the ones you know and it works out the other. On Earth, ' + tex('g = 9.8\\ \\mathrm{N/kg}') + ' (some boards use 10).</p>';
+      var out = $('.phy', box);
+      function draw() {
+        out.innerHTML = PHY.map(function (sec, si) {
+          var rows = sec[1].map(function (r, ri) { return [r, si + ':' + ri]; }).filter(function (x) {
+            return !q || (x[0][0] + ' ' + x[0][2].map(function (v) { return v[2]; }).join(' ')).toLowerCase().indexOf(q) >= 0;
+          });
+          if (!rows.length) return '';
+          return '<h2 class="g">' + esc(sec[0]) + '</h2><div class="fx">' + rows.map(function (x) {
+            var r = x[0], on = open === x[1];
+            return '<div class="fx-r' + (on ? ' on' : '') + '"><button type="button" class="fx-n" data-o="' + x[1] + '" aria-expanded="' + on + '">' + esc(r[0]) + '</button>' +
+              (on ? '<div class="fx-b"><div class="fx-e">' + tex(r[1], true) + '</div>' +
+                '<form class="phy-s" data-o="' + x[1] + '">' + r[2].map(function (v) {
+                  return '<label><span class="phy-k">' + tex(v[1]) + '</span><span class="phy-what soft">' + esc(v[2]) + (v[3] ? ', in ' + unit(v[3]) : '') + '</span><input inputmode="decimal" name="' + esc(v[0]) + '" autocomplete="off" placeholder="?" aria-label="' + esc(v[2]) + '"></label>';
+                }).join('') + '<div class="phy-a" aria-live="polite"></div></form></div>' : '') + '</div>';
+          }).join('') + '</div>';
+        }).join('') || '<p class="soft">No equation matches that.</p>';
+      }
+      function work(form) {
+        var p = form.dataset.o.split(':'), r = PHY[+p[0]][1][+p[1]], vals = {}, empty = [];
+        r[2].forEach(function (v) {
+          var raw = form.elements[v[0]].value.trim(), x;
+          if (!raw) { empty.push(v); return; }
+          try { x = T.compile(raw.replace(/×\s*10\^/g, 'e').replace(/(\d)\s*e\s*(-?\d)/g, '$1e$2'))({}); } catch (e) { x = NaN; }
+          vals[v[0]] = x;
         });
-        if (!rows.length) return '';
-        return '<h2 class="g">' + esc(sec[0]) + '</h2>' + rows.map(function (x) {
-          var r = x[0], on = open === x[1];
-          return '<div class="phy-r' + (on ? ' on' : '') + '"><button type="button" class="phy-h" data-o="' + x[1] + '" aria-expanded="' + on + '"><span class="phy-n">' + esc(r[0]) + '</span><span class="fx-e">' + esc(r[1]) + '</span></button>' +
-            '<div class="phy-u soft">' + r[2].map(function (v) { return esc(v[0] + ' ' + v[1]) + (v[2] ? ' (' + esc(v[2]) + ')' : ''); }).join(' · ') + '</div>' +
-            (on ? '<form class="phy-s" data-o="' + x[1] + '">' + r[2].map(function (v) { return '<label><span>' + esc(v[1]) + (v[2] ? ' <i class="soft">' + esc(v[2]) + '</i>' : '') + '</span><input inputmode="decimal" name="' + esc(v[0]) + '" autocomplete="off" placeholder="?"></label>'; }).join('') + '<p class="phy-a" aria-live="polite"></p></form>' : '') + '</div>';
-        }).join('');
-      }).join('') || '<p class="soft">No equation matches that.</p>';
-    }
-    function work(form) {
-      var p = form.dataset.o.split(':'), r = PHY[+p[0]][1][+p[1]], vals = {}, empty = [];
-      r[2].forEach(function (v) {
-        var raw = form.elements[v[0]].value.trim(), x;
-        if (!raw) { empty.push(v); return; }
-        try { x = T.compile(raw.replace(/×\s*10\^/g, 'e').replace(/(\d)\s*e\s*(-?\d)/g, '$1e$2'))({}); } catch (e) { x = NaN; }
-        vals[v[0]] = x;
-      });
-      var a = $('.phy-a', form);
-      if (empty.length !== 1) { a.textContent = empty.length ? 'Fill in all but one.' : 'Leave one empty to work it out.'; return; }
-      var k = empty[0], v = solve(r[3], vals, k[0]);
-      a.innerHTML = isNaN(v) ? 'That has no answer.' : esc(k[1]) + ' = <b>' + esc(T.num(v, 4)) + '</b> ' + esc(k[2]);
-    }
-    box.querySelector('.tl-search').addEventListener('input', function (e) { q = e.target.value.trim().toLowerCase(); draw(); });
-    out.addEventListener('click', function (e) { var b = e.target.closest('.phy-h'); if (!b) return; open = open === b.dataset.o ? null : b.dataset.o; draw(); var f = $('.phy-s input', out); if (f && !matchMedia('(hover: none)').matches) f.focus(); });
-    out.addEventListener('input', function (e) { var f = e.target.closest('.phy-s'); if (f) work(f); });
-    out.addEventListener('submit', function (e) { e.preventDefault(); });
-    draw();
+        var a = $('.phy-a', form);
+        if (empty.length !== 1) { a.innerHTML = '<p class="soft">' + (empty.length ? 'Fill in all but one.' : 'Leave one empty to work it out.') + '</p>'; return; }
+        var k = empty[0], v = solve(r[3], vals, k[0]);
+        a.innerHTML = isNaN(v) ? '<p class="soft">That has no answer.</p>' : tex(k[1] + ' = ' + texNum(v) + (k[3] ? '\\ \\mathrm{' + k[3] + '}' : ''), true);
+      }
+      box.querySelector('.tl-search').addEventListener('input', function (e) { q = e.target.value.trim().toLowerCase(); draw(); });
+      out.addEventListener('click', function (e) { var b = e.target.closest('.fx-n'); if (!b) return; open = open === b.dataset.o ? null : b.dataset.o; draw(); var f = $('.phy-s input', out); if (f && !matchMedia('(hover: none)').matches) f.focus({ preventScroll: true }); });
+      out.addEventListener('input', function (e) { var f = e.target.closest('.phy-s'); if (f) work(f); });
+      out.addEventListener('submit', function (e) { e.preventDefault(); });
+      draw();
+    }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
   } });
 })(window.JBR_TOOLS);
