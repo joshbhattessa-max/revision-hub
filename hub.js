@@ -56,6 +56,7 @@
       o.cols = [{ name: 'Subject', crumb: { t: s.subject, href: '#/' + s.path }, rows: [{ t: s.subject, href: '#/' + s.path, on: true }] }];
       o.up = { t: 'All subjects', href: '#/' };
       o.main = [body(PL.rows(PL.sections('/' + s.path + '/')))];
+      warm(s.path);
     } else if (sec) {
       document.title = sec.title + ' · ' + data.title;
       o.name = o.key = sec.title; o.mainCls = 'M list';
@@ -95,6 +96,56 @@
     o.addEventListener('click', gone); setTimeout(gone, 1100);
   }
 
+  // Every subject's page, scripts, styles and data are fetched quietly in the background (one subject at a time, the
+  // one on screen first), so opening a subject, even one not opened for a while, comes straight from this device and
+  // its columns move without waiting for it to load. The browser still checks each file with the site when it's used
+  // (a quick "not changed"), so an update shows at once. Each subject is fetched again after half an hour at most.
+  var WARM = 'jbr-warm:', WARM_EVERY = 30 * 60000, warmQ = [], warming = false;
+  function warmWanted() {
+    var c = navigator.connection;
+    return !(c && (c.saveData || /2g/.test(c.effectiveType || ''))) && navigator.onLine !== false;
+  }
+  function warmed(p, set) {
+    try { if (set) localStorage.setItem(WARM + p, String(Date.now())); else return Date.now() - (+localStorage.getItem(WARM + p) || 0) < WARM_EVERY; }
+    catch (e) { return false; }
+  }
+  function grab(u) { return fetch(u, { credentials: 'same-origin', priority: 'low' }); }
+  function warmOne(p) {
+    var base = location.origin + '/' + p + '/';
+    return grab(base).then(function (r) { return r.ok ? r.text() : Promise.reject(new Error(r.status)); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html'), files = [];
+      Array.prototype.forEach.call(doc.querySelectorAll('script[src], link[rel~="stylesheet"][href]'), function (e) {
+        var u = new URL(e.getAttribute('src') || e.getAttribute('href'), base);
+        if (u.origin === location.origin && files.indexOf(u.href) < 0) files.push(u.href);
+      });
+      return Promise.all(files.map(function (u) {
+        return grab(u).then(function (r) {
+          if (!r.ok || !/\.css$/.test(new URL(u).pathname)) return r.ok && r.blob();
+          // a style sheet's fonts too, so the names are the right size from the first moment
+          return r.text().then(function (css) {
+            return Promise.all((css.match(/url\([^)]+\.woff2[^)]*\)/g) || []).map(function (m) {
+              return grab(new URL(m.slice(4, -1).replace(/['"]/g, ''), u).href).then(function (f) { return f.blob(); });
+            }));
+          });
+        }).catch(function () { /* one file can wait until the page itself asks */ });
+      }));
+    }).then(function () { warmed(p, true); });
+  }
+  function warmNext() {
+    if (warming || !warmQ.length) return;
+    var p = warmQ.shift();
+    if (warmed(p)) return warmNext();
+    warming = true;
+    var go = function () { warmOne(p).catch(function () {}).then(function () { warming = false; warmNext(); }); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 200);
+  }
+  function warm(now) {
+    if (!data || !warmWanted()) return;
+    var all = sites().filter(function (x) { return x.origin; }).map(function (x) { return x.path; });
+    warmQ = (now ? [now] : []).concat(warmQ, all).filter(function (p, i, l) { return l.indexOf(p) === i; });
+    warmNext();
+  }
+
   // drafts left over from the old editable version are no longer used
   try { localStorage.removeItem('hub-draft'); } catch (e) { /* storage blocked */ }
 
@@ -107,6 +158,7 @@
   }
   Promise.all([get('/api/hub'), get('/api/me')]).then(function (r) {
     data = r[0]; me = r[1]; render();
+    setTimeout(warm, 700);
     window.addEventListener('hashchange', render);
   }).catch(function (e) {
     if (e.message !== 'signed out') app.innerHTML = '<p class="ld">Could not load the page.</p>';

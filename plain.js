@@ -48,7 +48,8 @@ window.JBR_PLAIN = (function () {
   function frame(o) {
     ROOT.classList.add('still');
     var cols = o.work ? [] : o.cols || [], path = o.path || [], n = cols.length;
-    var old = moving(o) ? snap() : null, ghost = old ? lift() : null;
+    var mv = moving(o), old = mv ? snap() : carry || carried(), ghost = mv ? lift() : null;
+    carry = mv ? null : old;
     var crumbs = (o.home ? '' : crumb({ t: 'All subjects', href: o.all || '/' }, 'x-all')) +
       cols.map(function (c, i) { return c.crumb ? crumb(c.crumb, 'x' + i) : ''; }).join('') + path.map(function (p) { return crumb(p, 'x-keep'); }).join('');
     var up = path[path.length - 1] || (cols.length && cols[n - 1].crumb) || (o.home ? null : { t: 'All subjects', href: o.all || '/' });
@@ -113,6 +114,7 @@ window.JBR_PLAIN = (function () {
   }
   function play(old, ghost, pg) {
     if (!pg.isConnected) return;
+    if (old === carry) carry = null;
     var flown = {};
     $$('[data-f]', pg).map(function (e) { return { e: e, w: where(e), k: e.getAttribute('data-f') }; }).forEach(function (x) {
       var o = old[x.k], w = x.w, e = x.e;
@@ -140,6 +142,25 @@ window.JBR_PLAIN = (function () {
     document.body.appendChild(ghost);
     $$('.sm', ghost).forEach(function (s) { s.scrollTop = +s.dataset.st; });
     ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }).onfinish = function () { ghost.remove(); };
+  }
+
+  // across a page change (the main site into a subject's site, or back): where the names stood is kept for a moment,
+  // and the new page's first view moves them on from there, as it would within one page
+  // (kept until a view is actually shown with it: a page often draws itself twice as it opens)
+  var CARRY = 'jbr-move', carry = null;
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank' || a.hasAttribute('download')) return;
+    var u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || u.pathname === location.pathname && u.search === location.search) return;
+    try { sessionStorage.setItem(CARRY, JSON.stringify({ t: Date.now(), to: u.pathname, m: snap() })); } catch (x) { /* storage blocked */ }
+  });
+  function carried() {
+    var c = null;
+    try { c = JSON.parse(sessionStorage.getItem(CARRY)); sessionStorage.removeItem(CARRY); } catch (x) { /* storage blocked */ }
+    function bare(p) { return String(p).replace(/(\/index)?(\.html)?\/?$/, ''); }
+    if (!c || !c.m || Date.now() - c.t > 5000 || bare(c.to) !== bare(location.pathname) || calm() || !document.body.animate) return null;
+    return c.m;
   }
 
   // ------------------------------------------------------------------ home: the names in one running paragraph
