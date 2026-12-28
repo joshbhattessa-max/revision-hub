@@ -70,6 +70,25 @@
   // plain words with $maths$ inside
   function words(s) { return String(s).split(/(\$[^$]+\$)/).map(function (x) { return /^\$.+\$$/.test(x) ? tex(x.slice(1, -1)) : esc(x); }).join(''); }
   var R = String.raw;
+  // an equation wider than its space is made smaller to fit, so nothing scrolls sideways
+  function fit(root) {
+    $$('.fx-e .katex-display, .phy-a .katex-display', root).forEach(function (d) {
+      var k = d.firstElementChild, room = d.clientWidth;
+      if (!k || !room) return;
+      k.style.fontSize = ''; k.style.display = 'inline-block';
+      var w = k.getBoundingClientRect().width;
+      k.style.display = '';
+      if (w > room) k.style.fontSize = (parseFloat(getComputedStyle(k).fontSize) * room / w * 0.97) + 'px';
+    });
+  }
+  // keeps the equations in a box fitted as the window changes; returns the stop function
+  function fitting(box) {
+    var go = function () { fit(box); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+    if (!window.ResizeObserver) { window.addEventListener('resize', go); return function () { window.removeEventListener('resize', go); }; }
+    var w = 0, ro = new ResizeObserver(function () { if (box.clientWidth !== w) { w = box.clientWidth; go(); } });
+    ro.observe(box); return function () { ro.disconnect(); };
+  }
 
   // ------------------------------------------------------------------ formula sheets: [name, equation(s) in LaTeX, note]
   var SHEETS = {
@@ -128,7 +147,7 @@
         ['Volume units', R`1\ \text{dm}^3 = 1000\ \text{cm}^3`],
         ['Volume of a gas', R`V = n \times 24\ \text{dm}^3`, 'At room temperature and pressure'],
         ['Percentage by mass', R`\%\ \text{by mass} = \dfrac{A_r \times \text{number of atoms}}{M_r} \times 100`],
-        ['Empirical formula', R`\text{ratio of atoms} = \dfrac{\text{mass}}{A_r}\ \text{for each element, then} \div \text{the smallest}`]]],
+        ['Empirical formula', R`\text{ratio of atoms} = \dfrac{\text{mass}}{A_r}`, 'Work this out for each element, then divide each by the smallest']]],
       ['Reactions', [
         ['Percentage yield', R`\%\ \text{yield} = \dfrac{\text{actual yield}}{\text{theoretical yield}} \times 100`],
         ['Atom economy', R`\text{atom economy} = \dfrac{M_r \text{ of the useful product}}{\text{total } M_r \text{ of the reactants}} \times 100`],
@@ -138,12 +157,12 @@
         ['Rf value', R`R_f = \dfrac{\text{distance moved by the substance}}{\text{distance moved by the solvent}}`],
         ['Titration', R`n = c \times V`, 'Then use the ratio in the balanced equation']]],
       ['Ions and acids', [
-        ['Positive ions', R`\mathrm{H^+,\ Na^+,\ K^+,\ Ag^+,\ NH_4^{\,+},\ Mg^{2+},\ Ca^{2+},\ Cu^{2+},\ Fe^{2+},\ Zn^{2+},\ Fe^{3+},\ Al^{3+}}`],
-        ['Negative ions', R`\mathrm{OH^-,\ Cl^-,\ Br^-,\ I^-,\ NO_3^{\,-},\ HCO_3^{\,-},\ O^{2-},\ S^{2-},\ SO_4^{\,2-},\ CO_3^{\,2-}}`],
+        ['Positive ions', R`\mathrm{H^+,\ Na^+,\ K^+,\ Ag^+,\ NH_4^{\,+}} \qquad \mathrm{Mg^{2+},\ Ca^{2+},\ Cu^{2+},\ Fe^{2+},\ Zn^{2+}} \qquad \mathrm{Fe^{3+},\ Al^{3+}}`],
+        ['Negative ions', R`\mathrm{OH^-,\ Cl^-,\ Br^-,\ I^-} \qquad \mathrm{NO_3^{\,-},\ HCO_3^{\,-}} \qquad \mathrm{O^{2-},\ S^{2-},\ SO_4^{\,2-},\ CO_3^{\,2-}}`],
         ['Acids', R`\mathrm{HCl} \quad \mathrm{H_2SO_4} \quad \mathrm{HNO_3}`, 'Hydrochloric, sulfuric and nitric acid'],
         ['Acid and metal', R`\text{acid} + \text{metal} \rightarrow \text{salt} + \text{hydrogen}`],
         ['Acid and base', R`\text{acid} + \text{base} \rightarrow \text{salt} + \text{water}`],
-        ['Acid and carbonate', R`\text{acid} + \text{carbonate} \rightarrow \text{salt} + \text{water} + \text{carbon dioxide}`]]]
+        ['Acid and carbonate', R`\begin{aligned} &\text{acid} + \text{carbonate} \\ &\rightarrow \text{salt} + \text{water} + \text{carbon dioxide} \end{aligned}`]]]
     ],
     Biology: [
       ['Cells and the body', [
@@ -169,7 +188,7 @@
     return SIDE.matches ? '<div class="fx-lay"><div class="fx-list">' + names + '</div><aside class="fx-side" aria-live="polite">' + (body || '<p class="soft">' + empty + '</p>') + '</aside></div>' : names;
   }
   function sheetBody(r) {
-    return '<div class="fx-b"><p class="fx-t">' + esc(r[0]) + '</p><div class="fx-e">' + tex(r[1], true) + (r[3] || []).map(function (x) { return tex(x, true); }).join('') + '</div>' + (r[2] ? '<p class="fx-w soft">' + words(r[2]) + '</p>' : '') + '</div>';
+    return '<div class="fx-b"><p class="fx-t">' + esc(r[0]) + '</p><div class="fx-e">' + [r[1]].concat(r[3] || []).join(' \\qquad ').split(/\s*\\qquad\s*/).map(function (x) { return tex(x, true); }).join('') + '</div>' + (r[2] ? '<p class="fx-w soft">' + words(r[2]) + '</p>' : '') + '</div>';
   }
   // the names of a sheet; the one tapped shows its equation (every one when printing)
   function sheetHtml(list, open, all) {
@@ -189,7 +208,7 @@
     box.innerHTML = '<p class="soft">Loading…</p>';
     katex().then(function () {
       box.innerHTML = '<div class="tl-row">' + T.seg('s', Object.keys(SHEETS).map(function (k) { return [k, k]; }), st) + '<button type="button" class="tl-btn" data-a="print">Print them all</button></div><div class="fx-out"></div>';
-      function draw(all) { $('.fx-out', box).innerHTML = sheetHtml(SHEETS[st], open, all); }
+      function draw(all) { $('.fx-out', box).innerHTML = sheetHtml(SHEETS[st], open, all); fit(box); }
       T.onSeg(box, function (k, v) { st = v; open = null; T.save('sheet', v); draw(); });
       box.addEventListener('click', function (e) {
         var n = e.target.closest('.fx-n'), a = e.target.closest('[data-a]');
@@ -199,7 +218,8 @@
       var re = function () { draw(); };
       SIDE.addEventListener ? SIDE.addEventListener('change', re) : SIDE.addListener(re);
       draw();
-      stopSheet = function () { SIDE.removeEventListener ? SIDE.removeEventListener('change', re) : SIDE.removeListener(re); };
+      var unfit = fitting(box);
+      stopSheet = function () { unfit(); SIDE.removeEventListener ? SIDE.removeEventListener('change', re) : SIDE.removeListener(re); };
     }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
     var stopSheet = null;
     return function () { if (stopSheet) stopSheet(); };
@@ -302,6 +322,7 @@
           }).join('') + '</div>';
         }).join('') || '<p class="soft">No equation matches that.</p>';
         out.innerHTML = lay(names, body, 'Tap a name to see its equation here and work it out.');
+        fit(out);
       }
       function work(form) {
         var p = form.dataset.o.split(':'), r = PHY[+p[0]][1][+p[1]], vals = {}, empty = [];
@@ -315,6 +336,7 @@
         if (empty.length !== 1) { a.innerHTML = '<p class="soft">' + (empty.length ? 'Fill in all but one.' : 'Leave one empty to work it out.') + '</p>'; return; }
         var k = empty[0], v = solve(r[3], vals, k[0]);
         a.innerHTML = isNaN(v) ? '<p class="soft">That has no answer.</p>' : tex(k[1] + ' = ' + texNum(v) + (k[3] ? '\\ \\mathrm{' + k[3] + '}' : ''), true);
+        fit(form);
       }
       box.querySelector('.tl-search').addEventListener('input', function (e) { q = e.target.value.trim().toLowerCase(); draw(); });
       out.addEventListener('click', function (e) { var b = e.target.closest('.fx-n'); if (!b) return; open = open === b.dataset.o ? null : b.dataset.o; draw(); var f = $('.phy-s input', out); if (f && !matchMedia('(hover: none)').matches) f.focus({ preventScroll: true }); });
@@ -323,8 +345,9 @@
       re = function () { draw(); };
       SIDE.addEventListener ? SIDE.addEventListener('change', re) : SIDE.addListener(re);
       draw();
+      unfit = fitting(box);
     }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
-    var re = null;
-    return function () { if (re) { SIDE.removeEventListener ? SIDE.removeEventListener('change', re) : SIDE.removeListener(re); } };
+    var re = null, unfit = null;
+    return function () { if (unfit) unfit(); if (re) { SIDE.removeEventListener ? SIDE.removeEventListener('change', re) : SIDE.removeListener(re); } };
   } });
 })(window.JBR_TOOLS);
