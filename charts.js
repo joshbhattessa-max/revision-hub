@@ -296,6 +296,98 @@
     });
     return svg(s + hits);
   }
+  // marks you got, as a grid: one row per subject (the first can be every subject together), one square a week, darker
+  // for a bigger share of the marks. Rows never cross, however many subjects. A week with nothing marked between two
+  // that have marks is filled with the share between them, drawn as a smaller square so you can tell it apart.
+  // rows = [{ name, vals: [0..1 or null], g, m, n: [per bucket], lead }]
+  function heatChart(title, bs, rows, opts) {
+    size();
+    opts = opts || {};
+    var small = W < 500, cw = 7, top = 4, RH = small ? 26 : 28, gap = 3;
+    var nameW = Math.min(small ? 112 : 170, 14 + Math.max.apply(null, rows.map(function (r) { return r.name.length; })) * cw);
+    var room = Math.floor((nameW - 12) / cw), cell = (W - nameW) / bs.length, sq = Math.min(RH - gap, cell - gap);
+    H = top + rows.length * RH + 30;
+    var s = frame(title, true), hits = '';
+    var X = function (i) { return nameW + cell * i + (cell - sq) / 2; };
+    rows.forEach(function (r, k) {
+      var y = top + k * RH, f = fill(r.vals);
+      var name = r.name.length > room ? r.name.slice(0, room - 1) + '…' : r.name;
+      s += '<text x="0" y="' + (y + sq / 2 + 4.5).toFixed(1) + '" font-size="13" fill="currentColor"' + (r.lead ? '' : ' fill-opacity=".75"') + '>' + esc(name) + '</text>';
+      bs.forEach(function (b, i) {
+        var v = r.vals[i], fv = f[i], x = X(i);
+        if (fv == null) {
+          s += '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + sq.toFixed(1) + '" height="' + sq.toFixed(1) + '" fill="currentColor" fill-opacity=".04"/>';
+          return;
+        }
+        var op = (0.1 + 0.9 * fv).toFixed(2), inset = v == null ? sq * 0.3 : 0;
+        s += '<rect class="pc-bar" data-i="' + k + '-' + i + '" style="--d:' + i + '" x="' + (x + inset).toFixed(1) + '" y="' + (y + inset).toFixed(1) + '" width="' + (sq - 2 * inset).toFixed(1) + '" height="' + (sq - 2 * inset).toFixed(1) + '" fill="currentColor" fill-opacity="' + op + '"/>';
+        var rowsT = v == null ? [{ html: '<em>Nothing marked. Filled in between the weeks either side: about <b>' + pc(fv) + '</b></em>' }] :
+          [{ html: '<b>' + pc(v) + '</b> of the marks' + (r.m ? ' <em>' + marksLine(r.g[i], r.m[i]) + '</em>' : '') + (r.n ? ' <em>' + pl(r.n[i], 'question part') + '</em>' : '') }];
+        hits += '<rect class="pc-hit"' + hitAttrs(k + '-' + i, tipHtml(r.name + ', ' + bucketName(b).replace(/^Week of /, 'week of '), rowsT), x + sq / 2, y) +
+          ' x="' + x.toFixed(1) + '" y="' + y + '" width="' + sq.toFixed(1) + '" height="' + sq.toFixed(1) + '" fill="transparent"/>';
+      });
+    });
+    // dates under the grid, and a key: light = few of the marks, dark = most
+    var step = Math.max(1, Math.ceil(bs.length / (small ? 3 : 6))), ly = top + rows.length * RH + 14;
+    bs.forEach(function (b, i) {
+      if (i % step) return;
+      s += '<text x="' + (X(i) + sq / 2).toFixed(1) + '" y="' + ly + '" font-size="11.5" text-anchor="' + (i ? 'middle' : 'start') + '" fill="currentColor" fill-opacity=".45">' + esc(b.label) + '</text>';
+    });
+    s += '<text x="0" y="' + ly + '" font-size="11.5" fill="currentColor" fill-opacity=".45">0%</text>' +
+      [0.1, 0.4, 0.7, 1].map(function (o, j) { return '<rect x="' + (22 + j * 11) + '" y="' + (ly - 9) + '" width="9" height="9" fill="currentColor" fill-opacity="' + o + '"/>'; }).join('') +
+      '<text x="70" y="' + ly + '" font-size="11.5" fill="currentColor" fill-opacity=".45">100%</text>';
+    return svg(s + hits);
+  }
+
+  // mock papers as lanes: one row per subject along the same dates, the grade written in each circle (your latest one
+  // filled). Mocks too close together to sit side by side go on a second line within their row, so none overlap.
+  // keys: the subjects in order; opts.name(key), opts.href(m), opts.more(m)
+  function laneChart(title, w, mocks, keys, opts) {
+    size();
+    opts = opts || {};
+    var small = W < 500, cw = 7, r = 11, RH = 2 * r + 10, top = 4, R = r + 2;
+    var names = keys.map(function (k) { return opts.name ? opts.name(k) : k; });
+    var nameW = keys.length > 1 ? Math.min(small ? 104 : 150, 16 + Math.max.apply(null, names.map(function (n) { return n.length; })) * cw) : r + 2;
+    var X = function (t) { return nameW + r + (W - nameW - r - R) * Math.max(0, Math.min(1, (t - w.from) / ((w.to - w.from) || 1))); };
+    var s = frame(title, true), hits = '', y = top, n = 0;
+    keys.forEach(function (k, ki) {
+      var xs = mocks.filter(function (m) { return m.s === k; }).map(function (m) { return { m: m }; }), lines = [];
+      // greedy: each mock takes the first line where it clears the one before it
+      xs.forEach(function (p) {
+        var x = X(p.m.t), li = 0;
+        while (lines[li] != null && x - lines[li] < 2 * r + 4) li++;
+        lines[li] = x; p.li = li; p.x = x;
+      });
+      var nl = Math.max(1, lines.length), h = nl * (2 * r + 4) + 6, mid = y + h / 2;
+      if (keys.length > 1) s += '<text x="0" y="' + (y + r + 3 + 4.5).toFixed(1) + '" font-size="13" fill="currentColor">' + esc(names[ki]) + '</text>';
+      s += '<line x1="' + nameW + '" x2="' + W + '" y1="' + (y + h).toFixed(1) + '" y2="' + (y + h).toFixed(1) + '" stroke="currentColor" stroke-opacity=".08"/>';
+      if (xs.length > 1) s += '<line x1="' + xs[0].x.toFixed(1) + '" x2="' + xs[xs.length - 1].x.toFixed(1) + '" y1="' + (y + r + 3) + '" y2="' + (y + r + 3) + '" stroke="currentColor" stroke-opacity=".2" stroke-width="1.5"/>';
+      xs.forEach(function (p, j) {
+        var m = p.m, i = 'm' + (n++), cx = p.x, cy = y + r + 3 + p.li * (2 * r + 4), last = j === xs.length - 1, href = opts.href ? opts.href(m) : null;
+        var g = m.grade ? String(m.grade).slice(0, 3) : Math.round(m.pct * 100);
+        s += '<g class="pc-dot pc-mdot" data-i="' + i + '" style="--d:' + n + '"><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r + '" ' +
+          (last ? 'fill="currentColor"' : 'style="fill:var(--bg,#fff)" stroke="currentColor" stroke-width="1.5"') + '/>' +
+          '<text x="' + cx.toFixed(1) + '" y="' + (cy + 4.3).toFixed(1) + '" font-size="' + (String(g).length > 2 ? 10 : 12.5) + '" font-weight="500" text-anchor="middle"' + (last ? ' style="fill:var(--bg,#fff)"' : ' fill="currentColor"') + '>' + esc(g) + '</text></g>';
+        var rows = [{ html: (keys.length > 1 ? esc(names[ki]) + ': ' : '') + '<b>' + m.got + ' / ' + m.max + '</b> · ' + pc(m.pct) + (m.grade ? ' · grade <b>' + esc(m.grade) + '</b>' : '') }];
+        if (m.max > m.got) rows.push({ html: '<em><b>' + (m.max - m.got) + ' marks dropped</b></em>' });
+        (opts.more ? opts.more(m) || [] : []).forEach(function (h2) { rows.push({ html: h2 }); });
+        var head = (m.kind === 'pp' && m.name ? m.name + ', ' : 'Mock paper, ') + fmt(m.t, 'y');
+        hits += '<circle class="pc-hit"' + hitAttrs(i, tipHtml(head, rows, href ? (m.kind === 'pp' ? 'Open the papers' : 'Open this mock') : ''), cx, cy - r, href, head + ': ' + m.got + ' out of ' + m.max) +
+          ' cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r + 2) + '" fill="transparent"/>';
+      });
+      y += h;
+    });
+    // dates along the bottom
+    var ticks = buckets(w), step = Math.max(1, Math.ceil(ticks.length / (small ? 3 : 6))), ly = y + 18;
+    ticks.forEach(function (b, i) {
+      if (i % step || b.a < w.from) return;
+      var tx = X(b.a), ta = tx > W - 26 ? 'end' : 'middle';
+      s += '<text x="' + (ta === 'end' ? W : tx).toFixed(1) + '" y="' + ly + '" font-size="11.5" text-anchor="' + ta + '" fill="currentColor" fill-opacity=".45">' + esc(b.label) + '</text>';
+    });
+    H = ly + 6;
+    return svg(s + hits);
+  }
+
   // where you dropped marks: one row per topic (or subject): its name, a thin bar filled for the share of its marks you
   // dropped, and the marks dropped, the topics you dropped most first. rows = [{ name, got, max, color, href, n }]
   function dropChart(title, rows, opts) {
@@ -486,5 +578,5 @@
   }
 
   window.JBR_CHARTS = { RANGES: RANGES, attempts: attempts, window: window_, buckets: buckets, tally: tally, drops: drops,
-    lineChart: lineChart, barChart: barChart, mockChart: mockChart, dropChart: dropChart, card: card, rangeButtons: rangeButtons, savePng: savePng, onResize: onResize };
+    lineChart: lineChart, barChart: barChart, heatChart: heatChart, laneChart: laneChart, mockChart: mockChart, dropChart: dropChart, card: card, rangeButtons: rangeButtons, savePng: savePng, onResize: onResize };
 })();
