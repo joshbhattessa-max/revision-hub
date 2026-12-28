@@ -36,44 +36,52 @@
     var key = !!me.viaKey, email = me.email
       ? esc(me.email) + ' <span class="set-tag' + (me.verified ? ' ok' : '') + '">' + (me.verified ? 'Checked' : 'Not checked') + '</span>'
       : 'None yet. Add one so you can reset your password if you forget it.';
-    var h = '';
+    var secs = [];
+    function sec(id, name, inner) { secs.push({ id: id, name: name, html: '<section class="set-sec" id="' + id + '"><h2 class="sr">' + name + '</h2>' + inner + '</section>' }); }
 
-    h += '<section class="set-sec"><h2>Account</h2>' + (key
+    sec('account', 'Account', key
       ? row('Signed in with an access key', 'Sign in with a username and password to change account details.', '')
       : row('Username', 'What you sign in with, and the name the site greets you by.',
           '<form class="set-name" novalidate><input name="username" value="' + esc(me.username) + '" autocomplete="username" maxlength="30" aria-label="Username" spellcheck="false"><button type="submit" class="set-btn" disabled>Save</button></form>') +
         (me.canEmail ? row('Email', email, '<a class="set-btn" href="/verify?next=/settings">' + (me.email ? 'Change email' : 'Add email') + '</a>') : '') +
-        row('Password', 'Changing it signs you out on your other devices.', '<button type="button" class="set-btn" data-act="password">Change password</button>')) +
-      '</section>';
+        row('Password', 'Changing it signs you out on your other devices.', '<button type="button" class="set-btn" data-act="password">Change password</button>'));
 
-    h += '<section class="set-sec"><h2>Appearance</h2>' +
-      row('Light or dark', 'Same as device follows your phone or computer setting.', seg('theme', THEMES, theme())) + '</section>';
+    sec('appearance', 'Appearance', row('Light or dark', 'Same as device follows your phone or computer setting.', seg('theme', THEMES, theme())));
 
-    h += '<section class="set-sec"><h2>Study</h2>' +
-      row('Programming language', 'For Computer Science: the questions, mocks and progress you see.', seg('csLang', LANGS, lang())) +
+    sec('study', 'Study', row('Programming language', 'For Computer Science: the questions, mocks and progress you see.', seg('csLang', LANGS, lang())) +
       (key ? '' : row('Dark papers', 'Mock papers you print, with their mark schemes, come out as dark copies: black pages with light writing. Past papers, mark schemes and inserts open dark too, with a Download button and a link back to the normal version.',
-        seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off'))) +
-      '</section>';
+        seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off'))));
 
     // Offline: download subjects to this device (offline.js)
-    h += '<section class="set-sec" id="offline"></section>';
+    secs.push({ id: 'offline', name: 'Offline', html: '<section class="set-sec" id="offline"></section>' });
 
-    if (!key) h += '<section class="set-sec"><h2>Your data</h2>' +
-      row('Download your data', 'Your account details, settings, every question you marked and every mock you handed in, as one file.', '<button type="button" class="set-btn" data-act="download">Download</button>') +
-      row('Clear your progress', 'Removes every question you marked and every mock, on all subjects. Your account stays.', '<button type="button" class="set-btn warn" data-act="clear">Clear progress</button>') +
-      '</section>' +
-      '<section class="set-sec"><h2>Signing in</h2>' +
-      row('Other devices', 'Signs you out everywhere except here.', '<button type="button" class="set-btn" data-act="others">Sign out other devices</button>') +
-      row('Log out', 'Sign out on this device.', '<button type="button" class="set-btn" data-act="logout">Log out</button>') +
-      row('Delete your account', "Removes your account and everything saved with it. This can't be undone.", '<button type="button" class="set-btn danger" data-act="delete">Delete account</button>') +
-      '</section>';
-    var page = window.JBR_PLAIN.el('<div class="sheet"><h1>Settings</h1></div>');
-    page.insertAdjacentHTML('beforeend', h);
-    window.JBR_PLAIN.frame({ app: app, key: 'settings', ownTitle: true, main: [page], site: '<a class="step" href="/progress">Progress</a><a class="step" href="/settings" aria-current="page">Settings</a>' });
+    if (!key) {
+      sec('data', 'Your data',
+        row('Download your data', 'Your account details, settings, every question you marked and every mock you handed in, as one file.', '<button type="button" class="set-btn" data-act="download">Download</button>') +
+        row('Clear your progress', 'Removes every question you marked and every mock, on all subjects. Your account stays.', '<button type="button" class="set-btn warn" data-act="clear">Clear progress</button>'));
+      sec('signin', 'Signing in',
+        row('Other devices', 'Signs you out everywhere except here.', '<button type="button" class="set-btn" data-act="others">Sign out other devices</button>') +
+        row('Log out', 'Sign out on this device.', '<button type="button" class="set-btn" data-act="logout">Log out</button>') +
+        row('Delete your account', "Removes your account and everything saved with it. This can't be undone.", '<button type="button" class="set-btn danger" data-act="delete">Delete account</button>'));
+    }
+    // /settings: the parts, large; /settings#<part>: the parts in a small column, that part beside them
+    var on = secs.filter(function (x) { return '#' + x.id === location.hash; })[0], PL = window.JBR_PLAIN;
+    var site = '<a class="step" href="/progress">Progress</a><a class="step" href="/settings" aria-current="page">Settings</a>';
+    function rowsOf(cur) { return secs.map(function (x) { return { t: x.name, href: '#' + x.id, on: x === cur }; }); }
+    document.title = (on ? on.name + ' · ' : '') + 'Settings · JB Revision';
+    if (!on) {
+      PL.frame({ app: app, key: 'settings', name: 'Settings', mainCls: 'X list', main: [PL.el('<div class="body">' + PL.rows(rowsOf()) + '</div>')], site: site });
+      return;
+    }
+    var page = PL.el('<div class="sheet"><h1 class="big">' + esc(on.name) + '</h1></div>');
+    page.insertAdjacentHTML('beforeend', on.html);
+    PL.frame({ app: app, key: 'settings:' + on.id, ownTitle: true, main: [page], site: site, up: { t: 'Settings', href: '/settings' },
+      cols: [{ name: 'Settings', rows: rowsOf(on), crumb: { t: 'Settings', href: '/settings' } }] });
     wire(me);
-    if (window.JBR_OFFLINE) window.JBR_OFFLINE.mount(app.querySelector('#offline'), toast);
-    if (location.hash === '#offline') app.querySelector('#offline').scrollIntoView();
+    if (on.id === 'offline' && window.JBR_OFFLINE) window.JBR_OFFLINE.mount(app.querySelector('#offline'), toast);
   }
+  var LAST = null;
+  window.addEventListener('hashchange', function () { if (LAST) { render(LAST[0], LAST[1]); window.scrollTo(0, 0); } });
 
   function wire(me) {
     // light/dark, the programming language
@@ -88,9 +96,12 @@
       });
     });
     // another tab changed the theme: show it here
-    new MutationObserver(function () {
-      pick(app.querySelector('[data-name=theme]'), app.querySelector('[data-name=theme] [data-v=' + theme() + ']'));
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (!wire.watching) {
+      wire.watching = new MutationObserver(function () {
+        pick(app.querySelector('[data-name=theme]'), app.querySelector('[data-name=theme] [data-v=' + theme() + ']'));
+      });
+      wire.watching.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
 
     var name = app.querySelector('.set-name');
     if (name) {
@@ -205,7 +216,7 @@
     setTimeout(function () { t.remove(); }, 2700);
   }
 
-  Promise.all([api('GET', '/api/account'), api('GET', '/api/prefs').catch(function () { return {}; })]).then(function (r) { render(r[0], r[1]); }).catch(function (e) {
+  Promise.all([api('GET', '/api/account'), api('GET', '/api/prefs').catch(function () { return {}; })]).then(function (r) { LAST = r; render(r[0], r[1]); }).catch(function (e) {
     if (e.message !== 'Signed out') app.innerHTML = '<p class="ld">Could not load your settings.</p>';
   });
 })();

@@ -105,26 +105,41 @@
   }).catch(function () {});
   (function tick() { document.getElementById('sys-utc').textContent = iso(Date.now() + sysSkew); setTimeout(tick, 1000); })();
 
-  // ------------------------------------------------------------------ tabs
-  var tabs = document.querySelectorAll('.tabs button');
-  Array.prototype.forEach.call(tabs, function (b) {
-    b.addEventListener('click', function () { show(b.getAttribute('data-tab')); });
-  });
+  // ------------------------------------------------------------------ sections, in the frame of the whole site (plain.js)
+  // /admin: the sections in large words; /admin#<section>: they stand small at the left of the section, as everywhere
+  // else on the site. The parts of the page are kept in #keep between frames, so what is wired to them stays.
+  var PL = window.JBR_PLAIN, app = document.getElementById('app'), keep = document.getElementById('keep');
   var TABS = ['accounts', 'replies', 'activity', 'sessions', 'content', 'updates', 'maintenance', 'usage'], current = null;
+  var LABEL = { accounts: 'Accounts', replies: 'Replies', activity: 'Activity', sessions: 'Sessions', content: 'Home page', updates: 'Update notes', maintenance: 'Site status', usage: 'Visitors' };
+  var KEEP = ['.notice', '.top-actions', '.help', '.reqlog'].map(function (s) { return keep.querySelector(s); }), replyN = 0;
   // unsaved edits on hub.json or the update list: ask before leaving them
   function unsaved() { return current === 'content' ? dirty : current === 'updates' ? upDirty : false; }
+  function draw(name) {
+    KEEP.concat(TABS.map(function (n) { var t = document.getElementById('tab-' + n); t.hidden = true; return t; })).forEach(function (e) { keep.appendChild(e); });
+    var rows = TABS.map(function (n, i) { return { t: LABEL[n], v: n === 'replies' && replyN ? replyN : null, href: '#' + n, on: n === name, x: 'title="key ' + (i + 1) + '"' }; });
+    var help = KEEP[2], notice = KEEP[0], o = { app: app, site: ' ', foots: ' ', all: '/', key: 'admin:' + (name || '') };
+    if (!name) { o.name = 'Admin'; o.mainCls = 'X list'; o.main = [PL.el('<div class="body">' + PL.rows(rows) + '</div>'), notice, help]; }
+    else {
+      var sec = document.getElementById('tab-' + name); sec.hidden = false;
+      o.ownTitle = true; o.main = [notice, sec]; o.up = { t: 'Admin', href: '#' };
+      o.cols = [{ name: 'Admin', rows: rows, crumb: { t: 'Admin', href: '#' } }];
+    }
+    var pg = PL.frame(o);
+    pg.querySelector('#site').appendChild(KEEP[1]);
+    pg.querySelector('.pl-foot').replaceWith(KEEP[3]);
+    document.title = (name ? LABEL[name] + ' · ' : '') + 'Admin · JB Revision';
+  }
   function show(name) {
-    if (name !== current && unsaved() && !confirm('You have changes on this tab that are not saved yet. Leave without saving?')) return;
+    if (name && TABS.indexOf(name) < 0) name = null;
+    if (name !== current && unsaved() && !confirm('You have changes on this tab that are not saved yet. Leave without saving?')) {
+      history.replaceState(null, '', current ? '#' + current : location.pathname); return;
+    }
     if (name === 'content' && current !== 'content') loadContent();
+    var was = current;
     current = name;
-    if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
-    Array.prototype.forEach.call(tabs, function (b) {
-      var on = b.getAttribute('data-tab') === name;
-      b.disabled = on; b.setAttribute('aria-selected', on);
-      // on a phone the sections are one swipeable row: keep the open one in sight
-      if (on) { var r = b.parentNode; if (r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - r.offsetLeft - 18; }
-    });
-    TABS.forEach(function (n) { document.getElementById('tab-' + n).hidden = n !== name; });
+    if ((location.hash.slice(1) || null) !== name) history.pushState(null, '', name ? '#' + name : location.pathname);
+    draw(name);
+    if (name !== was) window.scrollTo(0, 0);
     say('');
     if (name === 'sessions') loadSessions();
     if (name === 'activity') loadActivity(); else stopActivity();
@@ -133,6 +148,15 @@
     if (name === 'updates') loadUpdates();
     if (name === 'maintenance') loadMaintenance();
     if (name === 'usage') loadUsage();
+  }
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1) || null); });
+  window.addEventListener('popstate', function () { if ((location.hash.slice(1) || null) !== current) show(location.hash.slice(1) || null); });
+  // the count of new replies beside its section
+  function replyCount(n) {
+    replyN = n;
+    var r = app.querySelector('.row[href="#replies"]'); if (!r) return;
+    var v = r.querySelector('.v'); if (!v) { v = document.createElement('span'); v.className = 'v'; r.appendChild(document.createTextNode(' ')); r.appendChild(v); }
+    v.textContent = n || ''; v.hidden = !n;
   }
 
   // keys 1-8 switch tab, unless you're typing in a box
@@ -217,7 +241,7 @@
     var box = actbox.querySelector('.act-detail');
     box.innerHTML = '<p class="muted">GET /api/admin/activity/' + esc(id) + ' …</p>';
     api('GET', 'activity/' + encodeURIComponent(id) + '?days=' + adays).then(function (a) {
-      var head = '<div class="row act-head"><h2 class="grow">trace: ' + esc(name) + ' <code class="muted">' + esc(id) + '</code></h2><label class="muted">window <select class="act-days">' +
+      var head = '<div class="arow act-head"><h2 class="grow">trace: ' + esc(name) + ' <code class="muted">' + esc(id) + '</code></h2><label class="muted">window <select class="act-days">' +
         [1, 7, 30, 90].map(function (n) { return '<option value="' + n + '"' + (n === adays ? ' selected' : '') + '>' + n + 'd</option>'; }).join('') +
         '</select></label><button type="button" class="act-close">close trace</button></div>';
       var papers = '<h3>papers [' + a.papers.length + ']</h3>' + (a.papers.length ? '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>paper</th><th>site</th><th class="num">q_opened</th><th>first_seen</th><th>last_seen</th></tr></thead><tbody>' +
@@ -264,7 +288,7 @@
       var pct = function (n) { return Math.round(n / devTotal * 100) + '%'; };
       var pages = Object.keys(u.pages).sort(function (a, b) { return u.pages[b] - u.pages[a]; }).slice(0, 25);
       ubox.innerHTML = '<h2>telemetry</h2><p>Visitor numbers. Only people who pressed "Accept all" on the cookie popup are counted, and never linked to an account.</p>' +
-        '<div class="row"><span class="muted grow">scope=consented_visitors (anonymous, not joined to accounts) retention=90d</span> ' +
+        '<div class="arow"><span class="muted grow">scope=consented_visitors (anonymous, not joined to accounts) retention=90d</span> ' +
         '<label class="muted">window <select class="udays">' + [7, 30, 90].map(function (n) { return '<option value="' + n + '"' + (n === udays ? ' selected' : '') + '>' + n + 'd</option>'; }).join('') + '</select></label></div>' +
         '<div class="u-tiles"><div><b>' + u.visitors + '</b>uniq_visitors</div><div><b>' + views + '</b>pageviews</div>' +
         '<div><b>' + u.devices.phone + '</b>ua.phone (' + pct(u.devices.phone) + ')</div><div><b>' + u.devices.tablet + '</b>ua.tablet (' + pct(u.devices.tablet) + ')</div><div><b>' + u.devices.computer + '</b>ua.desktop (' + pct(u.devices.computer) + ')</div></div>' +
@@ -364,12 +388,12 @@
       sec.cards.forEach(function (card, ci) {
         var row = document.createElement('fieldset');
         row.innerHTML = '<legend><code>cards[' + ci + ']</code> ' + esc(card.title || '(untitled)') + '</legend>' +
-          '<label>title <input type="text" class="t" value="' + esc(card.title) + '"></label> ' +
-          '<label>url <input type="url" class="u" size="36" value="' + esc(card.url) + '" placeholder="https://"></label>' +
+          '<label>title <input type="text" class="ct" value="' + esc(card.title) + '"></label> ' +
+          '<label>url <input type="url" class="cu" size="36" value="' + esc(card.url) + '" placeholder="https://"></label>' +
           '<div class="img"></div><p><button type="button" class="up"' + (ci ? '' : ' disabled') + '>↑</button> <button type="button" class="down"' + (ci < sec.cards.length - 1 ? '' : ' disabled') + '>↓</button> ' +
           '<button type="button" class="del">rm: remove link</button></p>';
-        row.querySelector('.t').addEventListener('input', function (e) { card.title = e.target.value; markDirty(); });
-        row.querySelector('.u').addEventListener('input', function (e) { card.url = e.target.value.trim(); markDirty(); });
+        row.querySelector('.ct').addEventListener('input', function (e) { card.title = e.target.value; markDirty(); });
+        row.querySelector('.cu').addEventListener('input', function (e) { card.url = e.target.value.trim(); markDirty(); });
         row.querySelector('.img').appendChild(imageField(card.image, function (v) { card.image = v; }));
         row.querySelector('.up').addEventListener('click', function () { move(sec.cards, ci, -1); });
         row.querySelector('.down').addEventListener('click', function () { move(sec.cards, ci, 1); });
@@ -719,7 +743,7 @@
     var box = document.getElementById('tab-replies');
     if (!box) return;
     api('GET', 'replies').then(function (rs) {
-      var bd = document.querySelector('.tabs .badge'); bd.textContent = rs.length; bd.hidden = !rs.length;
+      replyCount(rs.length);
       if (!rs.length) { box.innerHTML = '<h2>Replies</h2><p class="muted">No replies yet. Tick "ask for a reply" when you write a message to someone and their answer will show up here.</p>'; return; }
       box.innerHTML = '<h2>Replies (' + rs.length + ')</h2><p class="muted">Newest first. Each one was also emailed to you.</p><div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>When</th><th>From</th><th>Your message</th><th>Their reply</th><th>Emailed</th><th></th></tr></thead><tbody>' +
         rs.map(function (r) {
@@ -1094,7 +1118,7 @@
     }).catch(function (e) { say(e.message, true); });
   }
 
-  // opens on the tab in the address (#accounts, #maintenance from the banner on the home page, …), else accounts
+  // opens on the section in the address (#accounts, #maintenance from the banner on the home page, …), else on the list of them
   drawReplies();  // fills the Replies tab and its count badge
-  show(TABS.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'accounts');
+  show(TABS.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : null);
 })();

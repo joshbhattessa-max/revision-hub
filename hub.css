@@ -67,3 +67,6 @@
   :where(html:not(.still)) .main.names .body:has(> a:hover) > .row.tint:not(:hover) .t { color: var(--mid); transition: color .2s ease-out; }
 }
 .main.names.picked .row.tint .t { color: inherit !important; transition: none !important; }
+/* progress: the subjects stand in the column at the left; on a phone they are a line of choices */
+.pg-subj { display: none; } .pg-name { padding-bottom: 6px; }
+@media (max-width: 759px) { .pg-subj { display: flex; flex-wrap: wrap; gap: 0 18px; flex-basis: 100%; } }
