@@ -249,5 +249,7 @@ export async function hubContent(ctx) {
     sites.push(o ? { ...s, ...pick(o, EDITABLE) } : s);
   }
   for (const o of saved.sites || []) if (!sites.some(s => s.path === o.path)) sites.push(o);
+  // a subject is called by its subject name, whatever an older saved copy called it
+  for (let i = 0; i < sites.length; i++) sites[i] = { ...sites[i], name: sites[i].subject || sites[i].name };
   return { ...saved, sites };
 }

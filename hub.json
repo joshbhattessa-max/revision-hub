@@ -3,7 +3,7 @@
   "sites": [
     {
       "path": "chemistry",
-      "name": "ChemQ",
+      "name": "Chemistry",
       "subject": "Chemistry",
       "origin": "https://chemq.pages.dev",
       "color": "#17A398",
@@ -13,7 +13,7 @@
     },
     {
       "path": "biology",
-      "name": "BioQ",
+      "name": "Biology",
       "subject": "Biology",
       "origin": "https://bioq.pages.dev",
       "color": "#2E9E4F",
@@ -23,7 +23,7 @@
     },
     {
       "path": "physics",
-      "name": "PhysQ",
+      "name": "Physics",
       "subject": "Physics",
       "origin": "https://physq.pages.dev",
       "color": "#067BC2",
@@ -33,7 +33,7 @@
     },
     {
       "path": "maths",
-      "name": "MathsQ",
+      "name": "Maths",
       "subject": "Maths",
       "origin": "https://mathsq.pages.dev",
       "color": "#6750D5",
@@ -43,7 +43,7 @@
     },
     {
       "path": "geography",
-      "name": "GeoQ",
+      "name": "Geography",
       "subject": "Geography",
       "origin": "https://geoq.pages.dev",
       "color": "#7D8A2E",
@@ -53,7 +53,7 @@
     },
     {
       "path": "computer-science",
-      "name": "CSQ",
+      "name": "Computer Science",
       "subject": "Computer Science",
       "origin": "https://csq-o88.pages.dev",
       "color": "#33312E",
@@ -63,7 +63,7 @@
     },
     {
       "path": "spanish",
-      "name": "SpanishQ",
+      "name": "Spanish",
       "subject": "Spanish",
       "origin": "https://spanishq.pages.dev",
       "color": "#E0453A",
@@ -73,7 +73,7 @@
     },
     {
       "path": "english-language",
-      "name": "LangQ",
+      "name": "English Language",
       "subject": "English Language",
       "origin": "https://englangq.pages.dev",
       "color": "#D6457A",
@@ -85,7 +85,7 @@
     },
     {
       "path": "english-literature",
-      "name": "LitQ",
+      "name": "English Literature",
       "subject": "English Literature",
       "origin": "https://englitq.pages.dev",
       "color": "#A8326B",
@@ -97,7 +97,7 @@
     },
     {
       "path": "history",
-      "name": "HistoryQ",
+      "name": "History",
       "subject": "History",
       "origin": "https://historyq.pages.dev",
       "color": "#7B4FA6",
@@ -107,7 +107,7 @@
     },
     {
       "path": "religious-studies",
-      "name": "RPQ",
+      "name": "Religion and Philosophy",
       "subject": "Religion and Philosophy",
       "origin": "https://rpq.pages.dev",
       "color": "#D9A514",
@@ -117,7 +117,7 @@
     },
     {
       "path": "pe",
-      "name": "PEQ",
+      "name": "Sports Science (PE)",
       "subject": "Sports Science (PE)",
       "origin": "https://peq.pages.dev",
       "color": "#1F6B6E",
@@ -127,7 +127,7 @@
     },
     {
       "path": "design-technology",
-      "name": "DTQ",
+      "name": "Design and Technology",
       "subject": "Design and Technology",
       "origin": "https://dtq.pages.dev",
       "color": "#D9734A",
@@ -137,7 +137,7 @@
     },
     {
       "path": "french",
-      "name": "FrenchQ",
+      "name": "French",
       "subject": "French",
       "origin": "https://frenchq.pages.dev",
       "color": "#4A9BD6",
