@@ -17,10 +17,10 @@
   var EXAMPLES = ['ethanol', 'ethanoic acid', 'ethyl ethanoate', 'but-2-ene', '2-methylpropane', 'C4H10', 'CH3COCH3', 'glucose', 'benzene', 'water'];
 
   var box = el('<div class="mo">' +
-    '<h1 class="big"><span class="t" data-f="Molecules">Molecules</span></h1>' +
+    '<div class="mo-head"><h1 class="big"><span class="t" data-f="Molecules">Molecules</span></h1>' +
     '<form class="mo-q" autocomplete="off"><label class="sr" for="mo-in">Name or formula</label>' +
       '<input id="mo-in" type="text" spellcheck="false" autocapitalize="off" placeholder="A name or formula: ethanol, C2H6O, CH3CH2OH">' +
-      '<button type="submit" class="mo-go">Show</button></form>' +
+      '<button type="submit" class="mo-go">Show</button></form></div>' +
     '<p class="mo-ex">Try ' + EXAMPLES.map(function (x) { return '<button type="button" class="mo-w" data-q="' + esc(x) + '">' + (/^[A-Z]/.test(x) ? sub(x) : esc(x)) + '</button>'; }).join(', ') + '</p>' +
     '<div class="mo-msg" role="status" aria-live="polite"></div>' +
     '<div class="mo-lay">' +
@@ -79,7 +79,7 @@
   // ------------------------------------------------------------------ typing a name or formula
   var picks = [];
   $('.mo-q', box).addEventListener('submit', function (e) { e.preventDefault(); show(input.value); });
-  function say(h, bad) { msg.innerHTML = h || ''; msg.classList.toggle('bad', !!bad); }
+  function say(h, bad) { msg.innerHTML = h || ''; msg.classList.toggle('bad', !!bad); fitPage(); }
   function show(q) {
     q = String(q || '').trim(); if (!q) return;
     history.replaceState(null, '', '#' + encodeURIComponent(q));
@@ -268,7 +268,16 @@
     else s = ln(A, B, -gapPx * 1.6) + ln(A, B, 0) + ln(A, B, gapPx * 1.6);
     return s;
   }
-  window.addEventListener('resize', function () { var w0 = W; size(); if (Math.abs(W - w0) > 2) { M = fit(M); draw(); } });
+  // on a computer the page fills the window and doesn't scroll: the board, model and formulas share what's left
+  var lay = $('.mo-lay', box);
+  function fitPage() {
+    if (window.innerWidth < 960) { lay.style.removeProperty('--lay-h'); return; }
+    var top = lay.getBoundingClientRect().top + window.scrollY, cur = lay.getBoundingClientRect().height;
+    var below = document.documentElement.scrollHeight - (top + cur);
+    var h = Math.max(260, Math.floor(window.innerHeight - top - below - 2));
+    lay.style.setProperty('--lay-h', h + 'px');
+  }
+  window.addEventListener('resize', function () { var w0 = W, h0 = Hh; fitPage(); size(); if (Math.abs(W - w0) > 2 || Math.abs(Hh - h0) > 2) { M = fit(M); draw(); } });
 
   // ------------------------------------------------------------------ the formulas
   var timer = 0;
@@ -429,6 +438,7 @@
   })();
 
   // ------------------------------------------------------------------ start: whatever the address names, or ethanol
+  fitPage();
   var first = decodeURIComponent(location.hash.replace(/^#/, '')) || 'ethanol';
   input.value = first;
   requestAnimationFrame(function () { show(first); });

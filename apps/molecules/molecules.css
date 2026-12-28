@@ -1,6 +1,6 @@
 /* Molecules (/apps/molecules/), in the Plain index look: black on white, chosen = black, could be chosen = grey. */
 .mo { max-width: 1500px; }
-.mo .big { padding-bottom: 18px; }
+.mo .big { padding-bottom: 10px; }
 .soft { color: var(--mid); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -9,19 +9,35 @@
 .mo-q input { flex: 1; min-width: 0; font-size: var(--L) !important; letter-spacing: -.03em; }
 .mo-go { font-size: var(--L); letter-spacing: -.04em; min-height: 52px; color: var(--fg); white-space: nowrap; }
 .mo-go::after { content: ' →'; }
-.mo-ex { color: var(--mid); font-size: var(--s); padding: 12px 0 0; max-width: 100ch !important; }
+.mo-ex { color: var(--mid); font-size: var(--s); padding: 6px 0 0; max-width: 100ch !important; }
 .mo-w { color: var(--mid); font-size: inherit; min-height: 32px; padding: 0 1px; transition: color .55s ease-in-out .06s; }
 .mo-w.on { color: var(--fg); }
 :where(html:not(.still)) .mo-w:hover { color: var(--fg); transition: color .2s ease-out; }
-.mo-msg { font-size: var(--T); letter-spacing: -.018em; padding-top: 10px; min-height: 8px; max-width: 80ch; }
+.mo-msg { font-size: var(--T); letter-spacing: -.018em; padding-top: 6px; max-width: 80ch; }
 .mo-msg:empty { padding: 0; }
 .mo-msg.bad { color: var(--red); }
 
-/* the board, the model under it, and the formulas at the side (stacked on narrow screens) */
-.mo-lay { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); grid-template-areas: "draw out" "model out"; gap: 26px clamp(28px, 3.5vw, 64px); padding-top: 22px; align-items: start; }
+/* the board, the model and the formulas side by side, filling the window without scrolling (desktop);
+   stacked on narrow screens. --lay-h is set by molecules.js to the height left under the question. */
+.mo-lay { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "draw" "model" "out"; gap: 26px clamp(24px, 2.6vw, 48px); padding-top: 18px; }
 .mo-draw { grid-area: draw; } .mo-3d { grid-area: model; } .mo-out { grid-area: out; }
-@media (min-width: 960px) { .mo-out { position: sticky; top: calc(var(--top) + 12px); max-height: calc(100vh - var(--top) - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 30px 0 !important; } }
-@media (max-width: 959px) { .mo-lay { grid-template-columns: minmax(0, 1fr); grid-template-areas: "draw" "model" "out"; } }
+@media (min-width: 960px) {
+  #page { padding-bottom: 12px !important; }
+  .mo-head { display: flex; align-items: flex-end; gap: 0 clamp(24px, 3vw, 56px); }
+  .mo-head .big { padding-bottom: 6px; flex: none; }
+  .mo-head .mo-q { flex: 1; }
+  .mo-bar { min-height: 34px; padding-bottom: 4px; gap: 0 20px; }
+  .mo-seg button { min-height: 32px; }
+  .mo-lay { grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); grid-template-areas: "draw model" "draw out"; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); height: var(--lay-h, 640px); gap: 16px clamp(24px, 2.6vw, 48px); }
+  .mo-draw, .mo-3d { display: flex; flex-direction: column; min-height: 0; }
+  .mo-lay .mo-board, .mo-lay .mo-stage { flex: 1; height: auto; min-height: 0; }
+  .mo-out { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 0 0 !important; scrollbar-width: thin; }
+  .mo-key { padding-top: 6px; }
+  .mo-pic { max-height: 34vh; width: auto; }
+}
+@media (min-width: 1240px) {
+  .mo-lay { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(300px, .9fr); grid-template-areas: "draw model out"; grid-template-rows: minmax(0, 1fr); }
+}
 .mo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; min-height: 44px; padding-bottom: 6px; }
 .mo-seg { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .mo-seg button { min-height: 40px; min-width: 22px; color: var(--mid); font-size: var(--T); letter-spacing: -.018em; transition: color .55s ease-in-out .06s; }
@@ -45,7 +61,7 @@
 .mo-key i { width: 11px; height: 11px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 25%, transparent); }
 
 /* the answers */
-.mo-out { padding: 10px 0 60px; }
+.mo-out { padding: 0 0 40px; }
 .mo-name { font-size: calc(var(--L) * 1.5); line-height: 1.02; letter-spacing: -.05em; margin-left: -.04em; font-weight: 500; }
 .mo-fam { font-size: var(--T); letter-spacing: -.018em; padding-top: 8px; }
 .mo-fam.bad { color: var(--red); }
