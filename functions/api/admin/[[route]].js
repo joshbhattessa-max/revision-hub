@@ -10,9 +10,6 @@
 //   DELETE /api/admin/bans/ip/:ip             let that internet address make new accounts again
 //   POST   /api/admin/notes                  {ids, title, logo, html} one message to many accounts    POST /api/admin/notes/clear {ids}
 //   GET    /api/admin/replies                replies to "ask for a reply" messages, newest first    DELETE /api/admin/replies/:key
-//   GET    /api/admin/updates                the update list, what each account has read, the notes sent, deploys since the last
-//   PUT    /api/admin/updates/subs {ids}      who is on the update list    POST /api/admin/updates {bullets} sends a note to them
-//   PUT    /api/admin/updates/auto {on}       whether the notes are written and sent by themselves after each update
 //   GET    /api/admin/hub    PUT /api/admin/hub {content}    DELETE /api/admin/hub (back to hub.json)
 //   POST   /api/admin/media                  raw image body -> {url}
 //   GET    /api/admin/maintenance    PUT /api/admin/maintenance {on, message}
@@ -39,7 +36,6 @@ import { SOURCES, load as loadDeploys, sync as syncDeploys, upsert as upsertDepl
 import { KEEP_DAYS, LIMITS, SITES, db as activityDb, schema as activitySchema } from '../../_lib/activity.js';
 import { cleanHtml } from '../../_lib/richtext.js';
 import { applyFix, fixKey, setFixFlag, wipeProgress } from '../../_lib/mockfix.js';
-import { MAX_BULLETS, MAX_LEN, getAuto, getLog, getSubs, listUpd, saveSubs, sendUpdate, setAuto, sinceLast, writeBullets } from '../../_lib/updates.js';
 import { listReplies } from '../../_lib/replies.js';
 import { forgetAccount } from '../../_lib/forget.js';
 import { ban, getBans, liftIp, unban } from '../../_lib/bans.js';
@@ -77,19 +73,10 @@ export async function onRequest(ctx) {
   if (route === 'notes' && method === 'POST') return json(...await batchNotes(env, body));
   if (route === 'notes/clear' && method === 'POST') return json(...await batchNotes(env, body, true));
 
-  // update notes: a line or two about each update, for the accounts on the list (functions/_lib/updates.js)
-  if (route === 'updates' && method === 'GET') {
-    const [accounts, subs, upd, log, since, auto] = await Promise.all([getAccounts(env), getSubs(env), listUpd(env), getLog(env), sinceLast(env), getAuto(env)]);
-    return json({ subs, log: log.slice(-30).reverse(), since, draft: writeBullets(since.deploys), auto, maxBullets: MAX_BULLETS, maxLen: MAX_LEN,
-      accounts: accounts.map(a => ({ id: a.id, username: a.username, role: a.role, banned: a.banned || null, upd: upd[a.id] || null })) });
-  }
-  if (route === 'updates/subs' && method === 'PUT') return json({ ok: true, subs: await saveSubs(env, body.ids) });
   // replies the accounts typed into a message that asked for one (also emailed to the owner: _lib/replies.js)
   if (route === 'replies' && method === 'GET') return json(await listReplies(env));
   const repRoute = route.match(/^replies\/([\w:-]+)$/);
   if (repRoute && method === 'DELETE') { await env.HUB_KV.delete('reply:' + repRoute[1]); return json({ ok: true }); }
-  if (route === 'updates' && method === 'POST') return json(...await sendUpdate(env, body, me.username));
-  if (route === 'updates/auto' && method === 'PUT') return json(await setAuto(env, !!body.on));
 
   if (route === 'activity' && method === 'GET') return json(await activityList(env));
   if (route === 'stats' && method === 'GET') return json(await stats(env, Number(new URL(request.url).searchParams.get('days')) || 0));

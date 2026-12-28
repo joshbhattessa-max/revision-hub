@@ -5,7 +5,6 @@
   var PL = window.JBR_PLAIN, esc = PL.esc, app = document.getElementById('app'), data = null, me = null, first = true;
 
   function sites() { return (data.sites || []).filter(function (s) { return !s.hidden; }); }
-  function links() { return (data.sections || []).filter(function (s) { return s.cards && s.cards.length; }); }
   function body(html) { return PL.el('<div class="body">' + html + '</div>'); }
 
   // Progress and Settings, and the admin console for an admin. Logging out is in Settings
@@ -14,21 +13,12 @@
     return (me.role === 'admin' ? '<a class="step" href="/admin">Admin</a>' : '') + '<a class="step" href="/apps/">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
   }
   function foot() {
-    return links().map(function (s, i) { return '<a href="#/links/' + (i + 1) + '">' + esc(s.title) + '</a>'; }).join('') +
-      '<a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-cookie-settings>Cookie settings</a><span>contact@jbrevision.co.uk</span>' +
+    return '<a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-cookie-settings>Cookie settings</a><span>contact@jbrevision.co.uk</span>' +
       '<span>Past papers and mark schemes are © their exam boards. For personal revision.</span>';
   }
   function notice() {
     return (me && me.takedown ? '<div class="maint-bar">The site is taken down: only admins can see it. <a href="/admin#maintenance">Bring it back</a></div>' : '') +
-      (me && me.maintenance ? '<div class="maint-bar">Maintenance mode is on: only admins can use the site right now. <a href="/admin#maintenance">Turn it off</a></div>' : '') + emailNudge();
-  }
-  // a reminder for accounts made before email addresses were asked for; "Not now" hides it for 30 days
-  var LATER = 'jbr-email-later';
-  function emailNudge() {
-    if (!me || !me.email || me.email.verified) return '';
-    try { if (Date.now() - Number(localStorage.getItem(LATER) || 0) < 30 * 864e5) return ''; } catch (e) { /* storage blocked */ }
-    return '<div class="nudge" role="note"><span>Add your email address so you can reset your password if you ever forget it.</span>' +
-      '<a class="u" href="/verify?next=/">Add email</a><button type="button" class="u nudge-later">Not now</button></div>';
+      (me && me.maintenance ? '<div class="maint-bar">Maintenance mode is on: only admins can use the site right now. <a href="/admin#maintenance">Turn it off</a></div>' : '');
   }
 
   // each subject's own colour, shown on the home names and nowhere else
@@ -49,7 +39,7 @@
 
   function render() {
     var h = location.hash.replace(/^#\/?/, '').split('/'), o = { app: app, all: '#/', site: siteLinks(), foots: foot(), notice: notice() };
-    var s = sites().filter(function (x) { return x.path === h[0] && x.origin; })[0], sec = h[0] === 'links' && links()[(+h[1] || 1) - 1];
+    var s = sites().filter(function (x) { return x.path === h[0] && x.origin; })[0];
     if (s) {
       document.title = s.subject + ' · ' + data.title;
       o.name = o.key = s.subject; o.mainCls = 'X list';
@@ -57,12 +47,6 @@
       o.up = { t: 'All subjects', href: '#/' };
       o.main = [body(PL.rows(PL.sections('/' + s.path + '/')))];
       warm(s.path);
-    } else if (sec) {
-      document.title = sec.title + ' · ' + data.title;
-      o.name = o.key = sec.title; o.mainCls = 'M list';
-      o.main = [body(sec.cards.map(function (c) {
-        return PL.row(c.url ? { t: c.title, href: c.url, x: 'target="_blank" rel="noopener"' } : { t: c.title });
-      }).join(''))];
     } else {
       document.title = data.title || 'JB Revision';
       o.home = true; o.key = 'home'; o.mainCls = 'names list';
@@ -75,11 +59,6 @@
       }).join(' '))];
     }
     PL.frame(o);
-    var b = app.querySelector('.nudge-later');
-    if (b) b.addEventListener('click', function () {
-      try { localStorage.setItem(LATER, String(Date.now())); } catch (e) { /* storage blocked */ }
-      b.parentNode.remove(); PL.fitNames();
-    });
     if (!first) window.scrollTo(0, 0);
     first = false;
   }

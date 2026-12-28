@@ -18,7 +18,7 @@ Before you start, the fourteen subject sites should already be on Cloudflare (ch
 
 ## Sign-in
 
-Everything (the home page, every subject and the admin console) needs a sign-in. A sign-in lasts 6 hours.
+Everything (the home page, every subject and the admin console) needs a sign-in. A sign-in lasts 30 days.
 
 
 - **Accounts to start with:** `JoshB` / `admin` (admin), `JoshB` / `normal` and `test` / `test` (standard). Change these weak passwords in the admin console once the site is up.

@@ -2,7 +2,7 @@
 // site and the subject sites while you're signed in. "view" is a page opened (a row in the timeline and the page
 // you're on now); "beat" says the page is still open and on screen (last activity, and a minute of time on the site).
 // {k: "mock" | "mockdone" | "q", ...}: the hidden timers for the admin Stats page (see timer() below).
-// GET /api/activity: your own time on the site, { setup, since, total, sites: { site: minutes } } (for Download stats).
+// GET /api/activity: your own time on the site, { setup, since, total, sites: { site: minutes } } (for Download your data).
 // See functions/_lib/activity.js.
 import { json } from '../_lib/auth.js';
 import { db, paperOf, schema, siteOf } from '../_lib/activity.js';

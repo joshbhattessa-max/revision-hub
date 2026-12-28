@@ -57,7 +57,7 @@
 
     if (!key) {
       sec('data', 'Your data',
-        row('Download your data', 'Your account details, settings, every question you marked and every mock you handed in, as one file.', '<button type="button" class="set-btn" data-act="download">Download</button>') +
+        row('Download your data', 'Your account details, settings, every question you marked, every mock you handed in and your time on the site, as one file.', '<button type="button" class="set-btn" data-act="download">Download</button>') +
         row('Clear your progress', 'Removes every question you marked and every mock, on all subjects. Your account stays.', '<button type="button" class="set-btn warn" data-act="clear">Clear progress</button>'));
       sec('signin', 'Signing in',
         row('Other devices', 'Signs you out everywhere except here.', '<button type="button" class="set-btn" data-act="others">Sign out other devices</button>') +
@@ -169,9 +169,9 @@
     },
     logout: function () { api('POST', '/api/logout').then(function () { location.replace('/login'); }, function () { location.replace('/login'); }); },
     download: function () {
-      Promise.all([api('GET', '/api/account'), api('GET', '/api/prefs')]).then(function (r) {
+      Promise.all([api('GET', '/api/account'), api('GET', '/api/prefs'), api('GET', '/api/activity').catch(function () { return null; })]).then(function (r) {
         var S = window.JBR_PROGRESS;
-        var out = { from: 'jbrevision.co.uk', saved: new Date().toISOString(), account: r[0], settings: r[1], progress: S ? S.get() : null };
+        var out = { from: 'jbrevision.co.uk', saved: new Date().toISOString(), account: r[0], settings: r[1], minutesOnSite: r[2], progress: S ? S.get() : null };
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
         a.download = 'jb-revision-' + String(r[0].username || 'data').replace(/[^\w.-]+/g, '-') + '.json';
