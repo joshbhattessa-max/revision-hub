@@ -52,7 +52,7 @@
 @media (max-height: 360px) and (orientation: landscape) { .login .login-card { grid-template-columns: 1fr 1fr; } .login .login-card label { margin-bottom: 0; line-height: 1.2; } .login .login-card input { min-height: 32px; padding: 0; } .login-card:has(.f-email:not([hidden])) .login-about { display: none; } }
 @media (max-height: 480px) and (orientation: landscape) {
   :root { --X: 7.6vh; --W: 7.6vh; --L: 19px; } #app #top { padding-top: 0; padding-bottom: 0; min-height: 44px; }
-  #app .cols { padding-top: 0; } #app .pl-foot { font-size: 12.5px; padding-top: 0; padding-bottom: env(safe-area-inset-bottom) !important; gap: 0 16px; } #app .pl-foot :is(a, span) { min-height: 28px; }
+  #app .cols { padding-top: 0; } .scrolls #app .cols { padding-top: 14px; } #app .pl-foot { font-size: 12.5px; padding-top: 0; padding-bottom: env(safe-area-inset-bottom) !important; gap: 0 16px; } #app .pl-foot :is(a, span) { min-height: 28px; }
   #app .main.M .body { columns: 4; column-gap: 16px; } #app .main.M .row { font-size: 15px; padding: 0; min-height: min(44px, 11vh); display: flex; align-items: center; }
   .login { padding-top: 10px; padding-bottom: 6px; } .login-logo { width: 36px; height: 36px; margin-bottom: 4px; } .login-card p, .login-card .login-sub { font-size: 13px; margin-bottom: 3px; line-height: 1.35; } .login-card label { font-size: 13px; margin-bottom: 4px; }
   .login-card button[type=submit] { min-height: 44px; margin: 0; } .lg-b { padding-top: 0; } .lg-c, .lg-d { padding-top: 2px; } .login-card input { min-height: 36px; } #app .main .row { margin: 0; } #app .X .row { padding: 2px 0; } #app .now { padding-bottom: 4px; } .login-card .lg-d p { font-size: 12px; }
@@ -69,4 +69,4 @@
 .main.names.picked .row.tint .t { color: inherit !important; transition: none !important; }
 /* progress: the subjects stand in the column at the left; on a phone they are a line of choices */
 .pg-subj { display: none; } .pg-name { padding-bottom: 6px; }
-@media (max-width: 759px) { .pg-subj { display: flex; flex-wrap: wrap; gap: 0 18px; flex-basis: 100%; } }
+@media (max-width: 959px) { .pg-subj { display: flex; flex-wrap: wrap; gap: 0 18px; flex-basis: 100%; } }
