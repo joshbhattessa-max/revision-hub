@@ -325,7 +325,7 @@
               var v = lines[j];
               room((v.length - 1) * 13);
               text(r[0], X, y, { size: 10.5, w: 230 });
-              v.forEach(function (line, i) { text(line, W - M, y - i * 13, { size: 10.5, right: true }); });
+              v.forEach(function (line, i) { text(line, W - M, y - i * 13, { size: 10.5, color: MID, right: true }); });
               y -= 16 + (v.length - 1) * 13;
             });
           });
@@ -371,7 +371,7 @@
               (val('Best score', i + 1) || '–').replace(/ \(.*\)$/, ''), val('Total time spent', i + 1)];
             text(subj(k).subject, M, y, { size: 14, w: right[0] - M - 34 });
             var widths = [34, 56, 44, 88, 92];
-            vals.forEach(function (v, c) { text(v, right[c], y, { size: 11, right: true, w: widths[c] }); });
+            vals.forEach(function (v, c) { text(v, right[c], y, { size: 11, color: MID, right: true, w: widths[c] }); });
             y -= 26;
           });
         }
