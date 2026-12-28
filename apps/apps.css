@@ -82,7 +82,11 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .pt.pick .pt-e:not(.on) .pt-z, .pt.pick .pt-e:not(.on) .pt-m { color: inherit; }
 .pt-e[aria-pressed=true] { background: var(--fg) !important; color: var(--bg) !important; } .pt-e[aria-pressed=true] span { color: inherit !important; }
 :where(html:not(.still)) .pt-e:hover { background: color-mix(in srgb, var(--fg) 30%, var(--bg)); }
-.pt-lay { display: grid; grid-template-columns: minmax(0, 1fr) clamp(230px, 20vw, 300px); gap: 0 44px; align-items: start; }
+.tl:has(.pt-lay) { max-width: none; }
+.pt-lay { display: grid; grid-template-columns: minmax(0, 1fr) clamp(470px, 36vw, 660px); gap: 0 44px; align-items: start; }
+/* the element's details, with its Bohr model beside them */
+.pt-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 46%); gap: 0 28px; align-items: start; } .pt-two .pt-fig { margin-top: 6px; }
+@media (max-width: 599px) { .pt-two { grid-template-columns: minmax(0, 1fr); } .pt-two .pt-fig { margin-top: 22px; max-width: 300px; } }
 .pt-info { position: sticky; top: calc(var(--top) + 16px); padding-top: 22px; }
 .pt-info > .soft { padding-bottom: 12px; max-width: 34ch; }
 .pt-sym { font-size: min(6vw, 96px); line-height: 1; letter-spacing: -.05em; margin-left: -.05em; } .pt-name { font-size: var(--L); letter-spacing: -.04em; padding: 6px 0 20px; }
