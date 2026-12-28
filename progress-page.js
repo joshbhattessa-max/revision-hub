@@ -18,6 +18,32 @@
     if (!META.subjects[m.s]) return null;
     return m.paper ? '/' + m.s + '/#/mock/past/' + encodeURIComponent(m.id) : m.kind === 'pp' ? '/' + m.s + '/#/papers' : null;
   }
+  // With every subject together, a chart can light up one subject: the names under its title pick it, the rest stay faint
+  // grey behind it. What's picked is kept while you change the time range. key: which chart; names: [[key, name]];
+  // make(picked) gives the chart's svg. Picking redraws only that chart.
+  var lit = { q: '', m: '', k: '' };
+  function picker(key, title, names, make, file) {
+    var box = el('<div class="pc-slot"></div>');
+    function draw(anim) {
+      var fig = C.card(make(lit[key]), file);
+      if (!anim) fig.classList.remove('pc-anim');
+      var head = el('<div><h3 class="pc-h">' + esc(title) + '</h3><div class="pc-ranges pc-chips" role="group" aria-label="Subject"></div></div>'), chips = head.lastChild;
+      names.forEach(function (n) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = n[1];
+        if (n[0] === lit[key]) b.className = 'on';
+        b.setAttribute('aria-pressed', n[0] === lit[key] ? 'true' : 'false');
+        b.addEventListener('click', function () { lit[key] = n[0]; draw(false); });
+        chips.appendChild(b);
+      });
+      fig.insertBefore(head, fig.firstChild);
+      box.innerHTML = ''; box.appendChild(fig);
+    }
+    draw(true);
+    return box;
+  }
+  // a chart card whose title is drawn by the page (like the ones with subjects to pick), so all titles match
+  function titled(fig, title) { fig.insertBefore(el('<div><h3 class="pc-h">' + esc(title) + '</h3></div>'), fig.firstChild); return fig; }
   function fmt(t) { return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
 
   function render() {
@@ -49,26 +75,51 @@
       });
       var label = only ? subj(only).subject : 'All subjects';
       if (per.length) {
-        grid.appendChild(C.card(C.barChart('Questions done', label + ' · question parts you marked, each ' + unit, bs,
-          per.map(function (p) { return { name: p.name, color: p.color, vals: p.n }; })), label + ' questions'));
-        // every subject together is one line; the card that follows the pointer has each one
-        var line = per, parts = null;
-        if (per.length > 1) { var tt = C.tally(all, bs), v = function (k) { return tt.map(function (x) { return x[k]; }); }; parts = per; line = [{ name: label, color: INK, vals: v('pct'), n: v('n'), g: v('g'), m: v('m') }]; }
-        grid.appendChild(C.card(C.lineChart('Marks you got', label + ' · your share of the marks, each ' + unit, bs,
-          line.map(function (p) { return { name: p.name, color: INK, vals: p.pct || p.vals, n: p.n, g: p.g, m: p.m }; }), null, parts && parts.map(function (p) { return { name: p.name, vals: p.pct, g: p.g, m: p.m }; })), label + ' marks'));
+        var tt = C.tally(all, bs), tv = function (k) { return tt.map(function (x) { return x[k]; }); };
+        if (per.length > 1) {
+          // every subject: one plain bar a week, or the subject picked in black over all of them in grey
+          var who = [['', 'All']].concat(shown.map(function (k) { return [k, subj(k).subject]; })), at = function (k) { return per[shown.indexOf(k)]; };
+          if (lit.q && shown.indexOf(lit.q) < 0) lit.q = '';
+          if (lit.m && shown.indexOf(lit.m) < 0) lit.m = '';
+          grid.appendChild(picker('q', 'Questions done', who, function (k) {
+            return k ? C.barChart('Questions done', '', bs, [{ name: at(k).name, color: INK, vals: at(k).n }], { bare: true, back: tv('n') }) :
+              C.barChart('Questions done', '', bs, [{ name: label, color: INK, vals: tv('n') }], { bare: true, parts: per.map(function (p) { return { name: p.name, vals: p.n }; }) });
+          }, label + ' questions'));
+          grid.appendChild(picker('m', 'Marks you got', who, function (k) {
+            var p = k ? at(k) : { name: label, pct: tv('pct'), n: tv('n'), g: tv('g'), m: tv('m') };
+            return C.lineChart('Marks you got', '', bs, [{ name: p.name, color: INK, vals: p.pct, n: p.n, g: p.g, m: p.m }], null,
+              k ? null : per.map(function (q) { return { name: q.name, vals: q.pct, g: q.g, m: q.m }; }),
+              { bare: true, ghosts: per.filter(function (q) { return q !== p; }).map(function (q) { return { vals: q.pct }; }) });
+          }, label + ' marks'));
+        } else {
+          grid.appendChild(titled(C.card(C.barChart('Questions done', '', bs, per.map(function (p) { return { name: p.name, color: p.color, vals: p.n }; }), { bare: true }), label + ' questions'), 'Questions done'));
+          grid.appendChild(titled(C.card(C.lineChart('Marks you got', '', bs, per.map(function (p) { return { name: p.name, color: INK, vals: p.pct, n: p.n, g: p.g, m: p.m }; }), null, null, { bare: true }), label + ' marks'), 'Marks you got'));
+        }
         // where the marks went: each subject (or, for one subject, each topic), the ones you dropped most first
         var names = {};
         if (only) (subj(only).topics || []).forEach(function (t) { names[t[0]] = t[1]; });
         var D = C.drops(all, w.from, function (x) { if (!only) return x.s; var t = x.tp.filter(function (t) { return names[t]; })[0]; return t || null; });
-        grid.appendChild(C.card(C.dropChart('Where you dropped marks', Object.keys(D).map(function (k) {
+        grid.appendChild(titled(C.card(C.dropChart('Where you dropped marks', Object.keys(D).map(function (k) {
           return only ? { name: String(names[k]).replace(/^\d[^\s]*\s+/, ''), got: D[k].got, max: D[k].max, n: D[k].n, color: INK, href: '/' + only + '/#/practise/' + encodeURIComponent(k) } :
             { name: subj(k).subject, got: D[k].got, max: D[k].max, n: D[k].n, color: INK, href: '/progress?s=' + k };
-        }), { go: only ? 'Practise this' : 'See this subject' }), label + ' dropped marks'));
+        }), { go: only ? 'Practise this' : 'See this subject', bare: true }), label + ' dropped marks'), 'Where you dropped marks'));
       }
       var inRange = mocks.filter(function (m) { return m.t >= w.from; });
-      grid.appendChild(inRange.length ? C.card(C.mockChart('Mock papers', label + ' · your score on each, with the grade logged when you handed it in', w, inRange,
-        function () { return INK; }, null, { href: mockHref, name: only ? null : function (m) { return subj(m.s).subject; } }), label + ' mocks') :
-        el('<div class="pc-card pc-empty"><b>Mock papers</b><p>None in this time. Each subject site has a Mock paper button: when you hand one in, its grade is worked out and logged here.</p></div>'));
+      var mockSubj = keys.filter(function (k) { return inRange.some(function (m) { return m.s === k; }); });
+      var mockOpts = function (k) { return { href: mockHref, name: only ? null : function (m) { return subj(m.s).subject; }, hl: k }; };
+      if (!inRange.length) {
+        grid.appendChild(el('<div class="pc-card pc-empty"><b>Mock papers</b><p>None in this time. Each subject site has a Mock paper button: when you hand one in, its grade is worked out and logged here.</p></div>'));
+      } else if (mockSubj.length > 1) {
+        // the subject of your latest mock is lit first
+        if (mockSubj.indexOf(lit.k) < 0) lit.k = inRange[inRange.length - 1].s;
+        grid.appendChild(picker('k', 'Mock papers', mockSubj.map(function (k) { return [k, subj(k).subject]; }), function (k) {
+          var o = mockOpts(k); o.bare = true;
+          return C.mockChart('Mock papers', '', w, inRange, function () { return INK; }, null, o);
+        }, label + ' mocks'));
+      } else {
+        var mo = mockOpts(mockSubj[0]); mo.bare = true;
+        grid.appendChild(titled(C.card(C.mockChart('Mock papers', '', w, inRange, function () { return INK; }, null, mo), label + ' mocks'), 'Mock papers'));
+      }
     }
     if (mocks.length) {
       root.appendChild(el('<section class="pg-log"><h2>Mock papers handed in</h2><table><thead><tr><th>Date</th><th>Subject</th><th>Marks</th><th>%</th><th>Grade</th><th></th></tr></thead><tbody>' +
