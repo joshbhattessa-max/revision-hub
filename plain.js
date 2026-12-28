@@ -130,9 +130,14 @@ window.JBR_PLAIN = (function () {
     g.appendChild(c);
     return g;
   }
+  // a page that has to draw itself again just after it opened (its saved work arrived) waits until the move is over,
+  // so the move isn't cut short halfway
+  var still = 0;
+  function settled(fn) { var w = still - performance.now(); if (w > 0) setTimeout(fn, w); else fn(); }
   function play(old, ghost, pg) {
     if (!pg.isConnected) return;
     if (old === carry) carry = null;
+    still = performance.now() + TIME + 250;
     var flown = {};
     $$('[data-f]', pg).map(function (e) { return { e: e, w: where(e), k: e.getAttribute('data-f') }; }).forEach(function (x) {
       var o = old[x.k], w = x.w, e = x.e;
@@ -356,5 +361,5 @@ window.JBR_PLAIN = (function () {
     if (to) { e.preventDefault(); to.focus(); }
   });
 
-  return { frame: frame, row: row, rows: rows, sections: sections, duo: duo, specWindow: specWindow, esc: esc, el: el, plural: plural, phone: phone, LOGO: LOGO, fitNames: fitNames };
+  return { frame: frame, row: row, rows: rows, sections: sections, duo: duo, specWindow: specWindow, esc: esc, el: el, plural: plural, phone: phone, LOGO: LOGO, fitNames: fitNames, settled: settled };
 })();
