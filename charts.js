@@ -89,7 +89,9 @@
     });
   }
   // just the title: the line of text that used to sit under it is gone
-  function frame(title) {
+  // bare: the page draws the title itself (with the subjects to pick under it), so the chart starts at the top
+  function frame(title, bare) {
+    if (bare) { T = 12; return '<title>' + esc(title) + '</title>'; }
     T = 38;
     return '<text x="0" y="18" font-size="16" font-weight="500" fill="currentColor">' + esc(title) + '</text>';
   }
@@ -119,7 +121,7 @@
     }).join('');
   }
   function svg(body) {
-    var t = /<text[^>]*>([^<]*)</.exec(body);   // the chart's title (already escaped) names it for screen readers
+    var t = /<(?:title|text)[^>]*>([^<]*)</.exec(body);   // the chart's title (already escaped) names it for screen readers
     return '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + (t && t[1] ? t[1] : 'Chart') + '" style="font-family:' + FONT + ';display:block">' + body + '</svg>';
   }
   function niceMax(v) { var steps = [4, 8, 12, 20, 40, 60, 80, 100, 160, 200, 300, 400, 600, 800, 1000]; for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i]; return Math.ceil(v / 500) * 500; }
@@ -141,18 +143,28 @@
 
   // parts: when one line stands for several subjects, each one's own figures for the card that follows the pointer
   // lines: series = [{ name, color, vals: [0..1 or null per bucket], n: [count per bucket], g, m: [marks got / out of, per bucket] }]
-  function lineChart(title, sub, bs, series, refs, parts) {
+  // opts.ghosts: [{ vals }] drawn first as thin grey lines (every other subject), opts.bare: no title in the chart
+  function lineChart(title, sub, bs, series, refs, parts, opts) {
     size();
+    opts = opts || {};
     var id = 'pcg' + (++uid);
     var X = function (i) { return L + (W - L - R) * (bs.length === 1 ? 0.5 : i / (bs.length - 1)); };
     var Y = function (v) { return T + (H - T - B) * (1 - v); };
-    var s = frame(title, sub) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
+    var s = frame(title, opts.bare) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
+    var ghosts = opts.ghosts || [];
     var half = (W - L - R) / Math.max(1, bs.length - 1) / 2;
     // a faint column behind each week, lit when you hover it
     bs.forEach(function (b, i) {
       s += '<rect class="pc-band" data-i="' + i + '" x="' + Math.max(L, X(i) - half).toFixed(1) + '" y="' + T + '" width="' + (Math.min(W - R, X(i) + half) - Math.max(L, X(i) - half)).toFixed(1) + '" height="' + (H - T - B) + '" fill="currentColor" fill-opacity="0"/>';
     });
-    if (series.length === 1) s += '<defs><linearGradient id="' + id + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + series[0].color + '" stop-opacity=".22"/><stop offset="1" stop-color="' + series[0].color + '" stop-opacity="0"/></linearGradient></defs>';
+    // the other subjects: thin grey lines behind, so the one picked reads against them without crossing labels
+    ghosts.forEach(function (g) {
+      var seg = [], segs = [];
+      g.vals.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push(X(i).toFixed(1) + ',' + Y(v).toFixed(1)); });
+      if (seg.length) segs.push(seg);
+      segs.forEach(function (sg) { if (sg.length > 1) s += '<polyline class="pc-ghost" points="' + sg.join(' ') + '" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="1.25" stroke-linejoin="round"/>'; });
+    });
+    if (series.length === 1 && !ghosts.length) s += '<defs><linearGradient id="' + id + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + series[0].color + '" stop-opacity=".22"/><stop offset="1" stop-color="' + series[0].color + '" stop-opacity="0"/></linearGradient></defs>';
     series.forEach(function (sr, k) {
       var seg = [], segs = [];
       sr.vals.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([X(i), Y(v)]); });
@@ -161,7 +173,7 @@
         if (sg.length < 2) return;
         var pts = sg.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
         // one subject: the space under its line is shaded, fading down
-        if (series.length === 1) s += '<polygon class="pc-area" points="' + sg[0][0].toFixed(1) + ',' + (H - B) + ' ' + pts + ' ' + sg[sg.length - 1][0].toFixed(1) + ',' + (H - B) + '" fill="url(#' + id + ')"/>';
+        if (series.length === 1 && !ghosts.length) s += '<polygon class="pc-area" points="' + sg[0][0].toFixed(1) + ',' + (H - B) + ' ' + pts + ' ' + sg[sg.length - 1][0].toFixed(1) + ',' + (H - B) + '" fill="url(#' + id + ')"/>';
         s += '<polyline class="pc-draw" pathLength="1" style="--d:' + k + '" points="' + pts + '" fill="none" stroke="' + sr.color + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
       });
       sr.vals.forEach(function (v, i) {
@@ -186,17 +198,21 @@
     return svg(s + xLabels(bs, X));
   }
   // stacked bars: series = [{ name, color, vals: [count per bucket] }]
-  function barChart(title, sub, bs, series) {
+  // opts.back: [count per bucket] drawn faint behind (all subjects, when one is picked); opts.parts: [{ name, vals }] for the
+  // card that follows the pointer; opts.bare: no title in the chart
+  function barChart(title, sub, bs, series, opts) {
     size();
+    opts = opts || {};
     var tot = bs.map(function (b, i) { return series.reduce(function (a, sr) { return a + sr.vals[i]; }, 0); });
-    var max = niceMax(Math.max.apply(null, tot.concat([4])));
+    var max = niceMax(Math.max.apply(null, tot.concat(opts.back || []).concat([4])));
     var slot = (W - L - R) / bs.length, bw = Math.min(38, slot * 0.7);
     var X = function (i) { return L + slot * (i + 0.5); };
     var Y = function (v) { return T + (H - T - B) * (1 - v / max); };
-    var s = frame(title, sub) + yGrid([0, max / 4, max / 2, 3 * max / 4, max], Y, function (v) { return Math.round(v); });
+    var s = frame(title, opts.bare) + yGrid([0, max / 4, max / 2, 3 * max / 4, max], Y, function (v) { return Math.round(v); });
     bs.forEach(function (b, i) {
       var y0 = 0, rows = [];
       s += '<rect class="pc-band" data-i="' + i + '" x="' + (L + slot * i).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" fill="currentColor" fill-opacity="0"/>';
+      if (opts.back && opts.back[i]) s += '<rect class="pc-bar pc-back" data-i="' + i + '" style="--d:' + i + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(opts.back[i]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(0) - Y(opts.back[i])).toFixed(1) + '" fill="currentColor" fill-opacity=".14"/>';
       series.forEach(function (sr) {
         var v = sr.vals[i];
         if (!v) return;
@@ -206,42 +222,48 @@
       });
       if (tot[i] && series.length > 1) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(tot[i]) - 4).toFixed(1) + '" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor" fill-opacity=".9">' + tot[i] + '</text>';
       if (series.length > 1 && rows.length > 1) rows.push({ html: 'Total: <b>' + tot[i] + '</b>' });
+      (opts.parts || []).forEach(function (p) { if (p.vals[i]) rows.push({ html: esc(p.name) + ': <b>' + p.vals[i] + '</b> ' + (p.vals[i] === 1 ? 'part' : 'parts') }); });
+      if (opts.back && opts.back[i]) rows.push({ html: '<em>All subjects: ' + opts.back[i] + '</em>' });
       if (!rows.length) rows.push({ html: '<em>Nothing marked this ' + b.unit + '</em>' });
-      s += '<rect class="pc-hit"' + hitAttrs(i, tipHtml(bucketName(b), rows, tot[i] ? 'Question parts you marked' : ''), X(i), Y(tot[i]) - (series.length > 1 && tot[i] ? 16 : 0)) +
+      s += '<rect class="pc-hit"' + hitAttrs(i, tipHtml(bucketName(b), rows, tot[i] ? 'Question parts you marked' : ''), X(i), Y(Math.max(tot[i], opts.back ? opts.back[i] || 0 : 0)) - (series.length > 1 && tot[i] ? 16 : 0)) +
         ' x="' + (L + slot * i).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" fill="transparent"/>';
     });
     return svg(s + xLabels(bs, X));
   }
-  // mock papers, placed by date: the % you got, with the grade logged when you saved it above each one.
-  // opts.href(m): where its dot takes you (the mock itself); opts.more(m): extra tooltip rows (html), e.g. what was dropped
+  // mock papers, placed by date: the % you got, with the grade logged when you saved it written inside each one's dot.
+  // opts.hl: the subject shown in full (black, grades, hover); every other subject is a thin grey line behind it, so no
+  // lines or grades sit on top of each other. opts.href(m): where its dot takes you (the mock itself); opts.more(m): extra
+  // tooltip rows (html), e.g. what was dropped; opts.bare: no title in the chart
   function mockChart(title, sub, w, mocks, colorOf, refs, opts) {
     size();
     opts = opts || {};
     var X = function (t) { return L + (W - L - R) * Math.max(0, Math.min(1, (t - w.from) / ((w.to - w.from) || 1))); };
     var Y = function (v) { return T + (H - T - B) * (1 - v); };
-    var s = frame(title, sub) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
-    var by = {}, placed = [], hits = '', n = 0;
+    var s = frame(title, opts.bare) + yGrid([0, 0.25, 0.5, 0.75, 1], Y, function (v) { return Math.round(v * 100) + '%'; }) + refLines(refs, Y);
+    var by = {}, hits = '', n = 0, keys;
     mocks.forEach(function (m) { (by[m.s] = by[m.s] || []).push(m); });
-    Object.keys(by).forEach(function (k, ki) {
-      var xs = by[k], c = colorOf(k);
-      if (xs.length > 1) s += '<polyline class="pc-draw" pathLength="1" style="--d:' + ki + '" points="' + xs.map(function (m) { return X(m.t).toFixed(1) + ',' + Y(m.pct).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2.5" stroke-opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>';
-      xs.forEach(function (m) {
-        var i = 'm' + (n++), x = X(m.t), y = Y(m.pct), href = opts.href ? opts.href(m) : null;
-        // hovering a mock drops a line to its date
-        s += '<line class="pc-guide" data-i="' + i + '" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (y + 8).toFixed(1) + '" y2="' + (H - B) + '" stroke="' + c + '" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0"/>';
-        s += '<circle class="pc-dot pc-mdot" data-i="' + i + '" style="--d:' + n + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="6" fill="' + c + '" style="stroke:var(--surface,var(--card,#fff))" stroke-width="2"/>';
-        var ga = x > W - 14 ? 'end' : 'middle', gy = y - 11;
-        // a grade that would sit on top of another one (mocks a few days apart) goes under its dot instead
-        if (placed.some(function (q) { return Math.abs(q[0] - x) < 20 && Math.abs(q[1] - gy) < 14; })) gy = y + 21;
-        placed.push([x, gy]);
-        if (m.grade) s += '<text class="pc-grade" data-i="' + i + '" x="' + (ga === 'end' ? W - 1 : x).toFixed(1) + '" y="' + gy.toFixed(1) + '" font-size="12.5" font-weight="500" text-anchor="' + ga + '" fill="currentColor">' + esc(m.grade) + '</text>';
-        var rows = [{ color: c, html: (opts.name ? esc(opts.name(m)) + ': ' : '') + '<b>' + m.got + ' / ' + m.max + '</b> · ' + pc(m.pct) + (m.grade ? ' · grade <b>' + esc(m.grade) + '</b>' : '') }];
-        if (m.max > m.got) rows.push({ html: '<em><b>' + (m.max - m.got) + ' marks dropped</b></em>' });
-        (opts.more ? opts.more(m) || [] : []).forEach(function (h) { rows.push({ html: h }); });
-        var head = (m.kind === 'pp' && m.name ? m.name + ', ' : 'Mock paper, ') + fmt(m.t, 'y');
-        hits += '<circle class="pc-hit"' + hitAttrs(i, tipHtml(head, rows, href ? (m.kind === 'pp' ? 'Open the papers' : 'Open this mock') : ''), x, y - 8, href, head + ': ' + m.got + ' out of ' + m.max) +
-          ' cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="14" fill="transparent"/>';
-      });
+    keys = Object.keys(by);
+    var hl = opts.hl && by[opts.hl] ? opts.hl : keys[keys.length - 1];
+    // the others first, faint, so the one picked is drawn over them
+    keys.filter(function (k) { return k !== hl; }).forEach(function (k) {
+      var xs = by[k];
+      if (xs.length > 1) s += '<polyline class="pc-ghost" points="' + xs.map(function (m) { return X(m.t).toFixed(1) + ',' + Y(m.pct).toFixed(1); }).join(' ') + '" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="1.25" stroke-linejoin="round"/>';
+      xs.forEach(function (m) { s += '<circle class="pc-ghost" cx="' + X(m.t).toFixed(1) + '" cy="' + Y(m.pct).toFixed(1) + '" r="2.5" fill="currentColor" fill-opacity=".3"/>'; });
+    });
+    var xs = by[hl] || [], c = colorOf(hl);
+    if (xs.length > 1) s += '<polyline class="pc-draw" pathLength="1" points="' + xs.map(function (m) { return X(m.t).toFixed(1) + ',' + Y(m.pct).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    xs.forEach(function (m) {
+      var i = 'm' + (n++), x = X(m.t), y = Y(m.pct), href = opts.href ? opts.href(m) : null, r = m.grade ? 11 : 6;
+      // hovering a mock drops a line to its date
+      s += '<line class="pc-guide" data-i="' + i + '" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (y + r + 2).toFixed(1) + '" y2="' + (H - B) + '" stroke="' + c + '" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0"/>';
+      s += '<g class="pc-dot pc-mdot" data-i="' + i + '" style="--d:' + n + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" fill="' + c + '"/>' +
+        (m.grade ? '<text x="' + x.toFixed(1) + '" y="' + (y + 4.4).toFixed(1) + '" font-size="12.5" font-weight="500" text-anchor="middle" style="fill:var(--bg,#fff)">' + esc(String(m.grade).slice(0, 3)) + '</text>' : '') + '</g>';
+      var rows = [{ color: c, html: (opts.name ? esc(opts.name(m)) + ': ' : '') + '<b>' + m.got + ' / ' + m.max + '</b> · ' + pc(m.pct) + (m.grade ? ' · grade <b>' + esc(m.grade) + '</b>' : '') }];
+      if (m.max > m.got) rows.push({ html: '<em><b>' + (m.max - m.got) + ' marks dropped</b></em>' });
+      (opts.more ? opts.more(m) || [] : []).forEach(function (h) { rows.push({ html: h }); });
+      var head = (m.kind === 'pp' && m.name ? m.name + ', ' : 'Mock paper, ') + fmt(m.t, 'y');
+      hits += '<circle class="pc-hit"' + hitAttrs(i, tipHtml(head, rows, href ? (m.kind === 'pp' ? 'Open the papers' : 'Open this mock') : ''), x, y - r, href, head + ': ' + m.got + ' out of ' + m.max) +
+        ' cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="15" fill="transparent"/>';
     });
     var ticks = buckets(w), step = Math.max(1, Math.ceil(ticks.length / (W < 500 ? 4 : 7)));
     ticks.forEach(function (b, i) {
@@ -251,37 +273,36 @@
     });
     return svg(s + hits);
   }
-  // where you dropped marks: one bar per topic (or subject), the marks you got filled in and the ones you dropped
-  // hatched, the topics you dropped most first. rows = [{ name, got, max, color, href, n }]
+  // where you dropped marks: one row per topic (or subject): its name, a thin bar filled for the share of its marks you
+  // dropped, and the marks dropped, the topics you dropped most first. rows = [{ name, got, max, color, href, n }]
   function dropChart(title, rows, opts) {
     size();
     opts = opts || {};
-    var id = 'pch' + (++uid), max = opts.max || 7;
+    var max = opts.max || 7;
     var list = rows.filter(function (r) { return r.max > r.got; }).sort(function (a, b) { return (b.max - b.got) - (a.max - a.got) || b.max - a.max; }).slice(0, max);
-    var RH = 44, top = 38, x0 = 0, x1 = W, cw = W < 500 ? 6.6 : 7;
-    H = top + Math.max(1, list.length) * RH + 4;
-    var s = frame(title), defs = {};
+    var RH = 34, top = opts.bare ? 4 : 38, cw = 7, small = W < 500;
+    H = top + Math.max(1, list.length) * RH;
+    var s = frame(title, opts.bare);
     if (!list.length) {
       s += '<text x="0" y="' + (top + 22) + '" font-size="14" fill="currentColor" fill-opacity=".75">Nothing dropped in this time. Full marks on everything you marked.</text>';
       return svg(s);
     }
-    list.forEach(function (r) {
-      if (defs[r.color]) return;
-      defs[r.color] = id + '-' + Object.keys(defs).length;
-      s += '<defs><pattern id="' + defs[r.color] + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="' + r.color + '" fill-opacity=".14"/><rect width="2.2" height="6" fill="' + r.color + '" fill-opacity=".55"/></pattern></defs>';
-    });
+    // the name column fits the longest name (within reason); the figures sit at the right
+    var nameW = Math.min(small ? 132 : 200, 12 + Math.max.apply(null, list.map(function (r) { return r.name.length; })) * cw);
+    var numW = 12 + Math.max.apply(null, list.map(function (r) { return ((r.max - r.got) + ' of ' + r.max).length; })) * cw;
+    var x0 = nameW, x1 = W - numW, room = Math.floor((nameW - 10) / cw);
     var hits = '';
     list.forEach(function (r, k) {
-      var y = top + k * RH, lost = r.max - r.got, by = y + 24, bw = x1 - x0, gw = bw * r.got / r.max;
-      var right = lost + ' of ' + r.max + ' dropped', room = Math.floor((W - right.length * cw - 16) / cw), name = r.name.length > room ? r.name.slice(0, room - 1) + '…' : r.name;
+      var y = top + k * RH, mid = y + RH / 2, lost = r.max - r.got, bw = x1 - x0, lw = bw * lost / r.max;
+      var name = r.name.length > room ? r.name.slice(0, room - 1) + '…' : r.name;
       s += '<g class="pc-row" data-i="r' + k + '">' +
-        '<text x="0" y="' + (y + 14) + '" font-size="13.5" font-weight="500" fill="currentColor">' + esc(name) + '</text>' +
-        '<text x="' + W + '" y="' + (y + 14) + '" font-size="12.5" text-anchor="end" fill="currentColor" fill-opacity=".8"><tspan font-weight="500" fill-opacity="1">' + lost + '</tspan> of ' + r.max + ' dropped</text>' +
-        '<rect x="' + x0 + '" y="' + by + '" width="' + bw.toFixed(1) + '" height="12" fill="url(#' + defs[r.color] + ')"/>' +
-        (gw > 0 ? '<rect class="pc-fill" style="--d:' + k + '" x="' + x0 + '" y="' + by + '" width="' + Math.max(6, gw).toFixed(1) + '" height="12" fill="' + r.color + '"/>' : '') + '</g>';
+        '<text x="0" y="' + (mid + 4.5) + '" font-size="13" fill="currentColor">' + esc(name) + '</text>' +
+        '<rect x="' + x0 + '" y="' + (mid - 3) + '" width="' + bw.toFixed(1) + '" height="6" fill="currentColor" fill-opacity=".12"/>' +
+        '<rect class="pc-fill" style="--d:' + k + '" x="' + x0 + '" y="' + (mid - 3) + '" width="' + Math.max(2, lw).toFixed(1) + '" height="6" fill="' + r.color + '"/>' +
+        '<text x="' + W + '" y="' + (mid + 4.5) + '" font-size="13" text-anchor="end" fill="currentColor" fill-opacity=".6"><tspan fill-opacity="1" style="fill-opacity:1">' + lost + '</tspan> of ' + r.max + '</text></g>';
       var tip = tipHtml(r.name, [{ color: r.color, html: 'Got <b>' + r.got + ' of ' + r.max + '</b> marks · ' + pc(r.got / r.max) },
         { html: '<em><b>' + pl(lost, 'mark') + ' dropped</b>' + (r.n ? ' on ' + pl(r.n, 'question part') : '') + '</em>' }], r.href ? opts.go || 'Practise this' : '');
-      hits += '<rect class="pc-hit"' + hitAttrs('r' + k, tip, x0 + Math.max(gw, Math.min(bw, gw + 40)), y + 4, r.href, r.name + ': ' + lost + ' of ' + r.max + ' marks dropped') +
+      hits += '<rect class="pc-hit"' + hitAttrs('r' + k, tip, x0 + Math.min(bw, lw + 30), mid - 4, r.href, r.name + ': ' + lost + ' of ' + r.max + ' marks dropped') +
         ' x="0" y="' + y + '" width="' + W + '" height="' + RH + '" fill="transparent"/>';
     });
     return svg(s + hits);
@@ -309,7 +330,7 @@
       '.pc-tf::after{content:" \\2192"}',
       '.pc-band{transition:fill-opacity .18s}.pc-band.on{fill-opacity:.06}',
       '.pc-dot{transform-box:fill-box;transform-origin:center;transition:transform .22s cubic-bezier(.3,1.7,.5,1),opacity .18s,stroke-width .18s}',
-      '.pc-dot.on{transform:scale(1.6);stroke-width:2}.pc-mdot.on{transform:scale(1.5)}',
+      '.pc-dot.on{transform:scale(1.6);stroke-width:2}.pc-mdot.on{transform:scale(1.2)}',
       'svg.pc-hot .pc-dot:not(.on),svg.pc-hot .pc-bar:not(.on),svg.pc-hot .pc-row:not(.on),svg.pc-hot .pc-grade:not(.on){opacity:.4}',
       '.pc-bar,.pc-row,.pc-grade{transition:opacity .18s}',
       '.pc-guide{transition:stroke-opacity .18s}.pc-guide.on{stroke-opacity:.6}',
