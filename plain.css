@@ -65,7 +65,7 @@ button { background: none; border: 0; padding: 0; text-align: left; cursor: poin
 .X .row, .M .row { width: fit-content; }
 .X .row { font-size: var(--X); line-height: 1.08; letter-spacing: -.055em; padding: .015em 0; margin-left: -.055em; }
 .X .body > .row:first-child { margin-top: -.2em; }
-.M .row { font-size: var(--M); line-height: 1.12; letter-spacing: -.036em; padding: .075em 0; margin-left: -.04em; }
+.M .row { font-size: var(--M); line-height: 1.12; letter-spacing: -.036em; padding: .16em 0; margin-left: -.04em; }
 .main .g { padding: 34px 0 6px; } .main .g:first-child { padding-top: 0; }
 .main .row.flat { color: var(--mid); } .main .row.txt { font-size: var(--T); line-height: 1.22; letter-spacing: -.022em; padding: .32em 0; margin-left: 0; max-width: 36em; }
 /* pointing at a name never underlines it: it stays bright and the others around it dim */
@@ -147,7 +147,7 @@ input[type=checkbox]:checked, input[type=radio]:checked { background: var(--fg);
 
 /* ---- the calculator stands at the bottom right */
 #win ~ #cc-fab, body:has(#win) #cc-fab#cc-fab, body:has(.fsheet) #cc-fab#cc-fab { display: none !important; }
-#cc-fab#cc-fab { border: 0; background: none; box-shadow: none; color: var(--fg); font: 500 var(--s) var(--f); right: calc(var(--m) - 4px); bottom: 14px; height: 48px; padding: 0 4px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; } #cc-fab#cc-fab svg { display: none; } :where(html:not(.still)) #cc-fab#cc-fab:hover { background: none; }
+#cc-fab#cc-fab { border: 0; background: none; box-shadow: none; color: var(--fg); font: 500 var(--s) var(--f); right: calc(var(--m) - 4px); bottom: 20px; height: 48px; padding: 0 4px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; } #cc-fab#cc-fab svg { display: none; } :where(html:not(.still)) #cc-fab#cc-fab:hover { background: none; }
 #cc-win#cc-win { border: 2px solid var(--fg); box-shadow: none; background: var(--bg); } #cc-win #cc-bar { background: var(--fg); color: var(--bg); height: 44px; font: 500 var(--s) var(--f); border: 0; } #cc-win #cc-type { min-height: 0; height: 32px; width: auto; border: 0 !important; background: var(--fg); color: var(--bg); padding: 0; } #cc-win #cc-type option { background: var(--bg); color: var(--fg); } #cc-win #cc-x { width: 44px; height: 44px; } :where(html:not(.still)) #cc-win #cc-x:hover { background: var(--bg); color: var(--fg); }
 
 /* ---- pages made of sections: mocks, papers, the specification, what comes up */
@@ -273,6 +273,16 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
 @media (hover: none) { :is(input, select, textarea):not(.mk-marks):not(.sm-num) { font-size: 16px !important; } input::placeholder { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { #top, .pl-foot, #foot, .sm { display: none !important; } }
+
+/* ---- spacing at every size (2026-12-28): room between the lines of every list, controls that never overlap the
+   text under them, touch-sized rows on tablets, readable line lengths and a margin that grows on very wide windows */
+.an-chips, .pc-ranges { height: auto !important; overflow: visible !important; }
+.an-row > .an-sum, .an-row summary { padding: 4px 0; row-gap: 2px; } .an-key { margin-top: 4px; }
+.pen-bar .pen-btn { margin-left: -3px; }
+:where(.main) p { max-width: 75ch; }
+@media (max-width: 759px) { .v { white-space: nowrap; display: inline-block; width: auto; max-width: 100%; } .M .row { line-height: 1.16; } .an-row > .an-sum, .an-row summary { padding: 7px 0; } .an-name { line-height: 1.12; } .sp-topic > summary { display: block; } .sp-topic > summary .v { margin-left: .4em; } }
+@media (pointer: coarse) and (min-width: 760px) { :root { --r: 40px; } .M .row { padding: .26em 0; } }
+@media (min-width: 2200px) { :root { --m: clamp(36px, 2.1vw - 4px, 68px); --s: clamp(13px, .5vw + 1px, 15px); --top: 76px; } #logo svg { width: 52px; height: 52px; } }
 
 /* ---- nothing is underlined (Josh 2026-12-28: underlines are clutter). One rule instead, everywhere: what is chosen is
    black, what could be chosen is grey. Actions stay black; lines under boxes you type in are borders, not underlines */
