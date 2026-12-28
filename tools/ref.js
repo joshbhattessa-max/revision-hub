@@ -163,38 +163,46 @@
         ['Efficiency of energy transfer', R`\text{efficiency} = \dfrac{\text{energy in the next level}}{\text{energy in this level}} \times 100`]]]
     ]
   };
-  // the names of a sheet; the one tapped opens to show its equation
-  function sheetHtml(list, open) {
-    return list.map(function (sec, si) {
+  // wide windows: what you tap opens in a panel at the side; phones: under its name
+  var SIDE = window.matchMedia('(min-width: 960px)');
+  function lay(names, body, empty) {
+    return SIDE.matches ? '<div class="fx-lay"><div class="fx-list">' + names + '</div><aside class="fx-side" aria-live="polite">' + (body || '<p class="soft">' + empty + '</p>') + '</aside></div>' : names;
+  }
+  function sheetBody(r) {
+    return '<div class="fx-b"><p class="fx-t">' + esc(r[0]) + '</p><div class="fx-e">' + tex(r[1], true) + (r[3] || []).map(function (x) { return tex(x, true); }).join('') + '</div>' + (r[2] ? '<p class="fx-w soft">' + words(r[2]) + '</p>' : '') + '</div>';
+  }
+  // the names of a sheet; the one tapped shows its equation (every one when printing)
+  function sheetHtml(list, open, all) {
+    var body = '';
+    var names = list.map(function (sec, si) {
       return '<h2 class="g">' + esc(sec[0]) + '</h2><div class="fx">' + sec[1].map(function (r, ri) {
-        var id = si + ':' + ri, on = open[id];
-        return '<div class="fx-r' + (on ? ' on' : '') + '"><button type="button" class="fx-n" data-o="' + id + '" aria-expanded="' + !!on + '">' + esc(r[0]) + '</button>' +
-          (on ? '<div class="fx-b"><div class="fx-e">' + tex(r[1], true) + (r[3] || []).map(function (x) { return tex(x, true); }).join('') + '</div>' + (r[2] ? '<p class="fx-w soft">' + words(r[2]) + '</p>' : '') + '</div>' : '') + '</div>';
+        var id = si + ':' + ri, on = open === id;
+        if (on) body = sheetBody(r);
+        return '<div class="fx-r' + (on ? ' on' : '') + '"><button type="button" class="fx-n" data-o="' + id + '" aria-expanded="' + on + '">' + esc(r[0]) + '</button>' +
+          (all || (on && !SIDE.matches) ? sheetBody(r) : '') + '</div>';
       }).join('') + '</div>';
     }).join('');
+    return all ? names : lay(names, body, 'Tap a name to see its equation here.');
   }
   T.def('formulas', { open: function (box) {
-    var st = T.load('sheet', 'Maths'), open = {}; if (!SHEETS[st]) st = 'Maths';
+    var st = T.load('sheet', 'Maths'), open = null; if (!SHEETS[st]) st = 'Maths';
     box.innerHTML = '<p class="soft">Loading…</p>';
     katex().then(function () {
-      box.innerHTML = '<div class="tl-row">' + T.seg('s', Object.keys(SHEETS).map(function (k) { return [k, k]; }), st) + '<button type="button" class="tl-btn" data-a="all">Show them all</button><button type="button" class="tl-btn" data-a="print">Print</button></div><div class="fx-out"></div>';
-      function draw() {
-        $('.fx-out', box).innerHTML = sheetHtml(SHEETS[st], open);
-        var all = SHEETS[st].every(function (sec, si) { return sec[1].every(function (r, ri) { return open[si + ':' + ri]; }); });
-        $('[data-a=all]', box).textContent = all ? 'Hide them all' : 'Show them all';
-      }
-      T.onSeg(box, function (k, v) { st = v; open = {}; T.save('sheet', v); draw(); });
+      box.innerHTML = '<div class="tl-row">' + T.seg('s', Object.keys(SHEETS).map(function (k) { return [k, k]; }), st) + '<button type="button" class="tl-btn" data-a="print">Print them all</button></div><div class="fx-out"></div>';
+      function draw(all) { $('.fx-out', box).innerHTML = sheetHtml(SHEETS[st], open, all); }
+      T.onSeg(box, function (k, v) { st = v; open = null; T.save('sheet', v); draw(); });
       box.addEventListener('click', function (e) {
         var n = e.target.closest('.fx-n'), a = e.target.closest('[data-a]');
-        if (n) { open[n.dataset.o] = !open[n.dataset.o]; draw(); }
-        if (a && a.dataset.a === 'print') { SHEETS[st].forEach(function (sec, si) { sec[1].forEach(function (r, ri) { open[si + ':' + ri] = true; }); }); draw(); setTimeout(function () { window.print(); }, 50); }
-        if (a && a.dataset.a === 'all') {
-          var show = a.textContent === 'Show them all';
-          open = {}; if (show) SHEETS[st].forEach(function (sec, si) { sec[1].forEach(function (r, ri) { open[si + ':' + ri] = true; }); }); draw();
-        }
+        if (n) { open = open === n.dataset.o ? null : n.dataset.o; draw(); }
+        if (a && a.dataset.a === 'print') { draw(true); setTimeout(function () { window.print(); draw(); }, 50); }
       });
+      var re = function () { draw(); };
+      SIDE.addEventListener ? SIDE.addEventListener('change', re) : SIDE.addListener(re);
       draw();
+      stopSheet = function () { SIDE.removeEventListener ? SIDE.removeEventListener('change', re) : SIDE.removeListener(re); };
     }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
+    var stopSheet = null;
+    return function () { if (stopSheet) stopSheet(); };
   } });
 
   // ------------------------------------------------------------------ physics equations, with a solver
@@ -272,23 +280,28 @@
     box.innerHTML = '<p class="soft">Loading…</p>';
     katex().then(function () {
       box.innerHTML = '<input class="tl-search" type="search" placeholder="Find an equation, e.g. power" aria-label="Find an equation" autocomplete="off"><div class="phy"></div>' +
-        '<p class="soft tl-note">Tap an equation to see it. Fill in the ones you know and it works out the other. On Earth, ' + tex('g = 9.8\\ \\mathrm{N/kg}') + ' (some boards use 10).</p>';
+        '<p class="soft tl-note">Tap an equation to see it. Fill in the values you know and it works out the other. On Earth, ' + tex('g = 9.8\\ \\mathrm{N/kg}') + ' (some boards use 10).</p>';
       var out = $('.phy', box);
+      function phyBody(r, id) {
+        return '<div class="fx-b"><p class="fx-t">' + esc(r[0]) + '</p><div class="fx-e">' + tex(r[1], true) + '</div>' +
+          '<form class="phy-s" data-o="' + id + '">' + r[2].map(function (v) {
+            return '<label><span class="phy-k">' + tex(v[1]) + '</span><span class="phy-what soft">' + esc(v[2]) + (v[3] ? ', in ' + unit(v[3]) : '') + '</span><input inputmode="decimal" name="' + esc(v[0]) + '" autocomplete="off" placeholder="?" aria-label="' + esc(v[2]) + '"></label>';
+          }).join('') + '<div class="phy-a" aria-live="polite"></div></form></div>';
+      }
       function draw() {
-        out.innerHTML = PHY.map(function (sec, si) {
+        var body = '';
+        var names = PHY.map(function (sec, si) {
           var rows = sec[1].map(function (r, ri) { return [r, si + ':' + ri]; }).filter(function (x) {
             return !q || (x[0][0] + ' ' + x[0][2].map(function (v) { return v[2]; }).join(' ')).toLowerCase().indexOf(q) >= 0;
           });
           if (!rows.length) return '';
           return '<h2 class="g">' + esc(sec[0]) + '</h2><div class="fx">' + rows.map(function (x) {
             var r = x[0], on = open === x[1];
-            return '<div class="fx-r' + (on ? ' on' : '') + '"><button type="button" class="fx-n" data-o="' + x[1] + '" aria-expanded="' + on + '">' + esc(r[0]) + '</button>' +
-              (on ? '<div class="fx-b"><div class="fx-e">' + tex(r[1], true) + '</div>' +
-                '<form class="phy-s" data-o="' + x[1] + '">' + r[2].map(function (v) {
-                  return '<label><span class="phy-k">' + tex(v[1]) + '</span><span class="phy-what soft">' + esc(v[2]) + (v[3] ? ', in ' + unit(v[3]) : '') + '</span><input inputmode="decimal" name="' + esc(v[0]) + '" autocomplete="off" placeholder="?" aria-label="' + esc(v[2]) + '"></label>';
-                }).join('') + '<div class="phy-a" aria-live="polite"></div></form></div>' : '') + '</div>';
+            if (on) body = phyBody(r, x[1]);
+            return '<div class="fx-r' + (on ? ' on' : '') + '"><button type="button" class="fx-n" data-o="' + x[1] + '" aria-expanded="' + on + '">' + esc(r[0]) + '</button>' + (on && !SIDE.matches ? phyBody(r, x[1]) : '') + '</div>';
           }).join('') + '</div>';
         }).join('') || '<p class="soft">No equation matches that.</p>';
+        out.innerHTML = lay(names, body, 'Tap a name to see its equation here and work it out.');
       }
       function work(form) {
         var p = form.dataset.o.split(':'), r = PHY[+p[0]][1][+p[1]], vals = {}, empty = [];
@@ -307,7 +320,11 @@
       out.addEventListener('click', function (e) { var b = e.target.closest('.fx-n'); if (!b) return; open = open === b.dataset.o ? null : b.dataset.o; draw(); var f = $('.phy-s input', out); if (f && !matchMedia('(hover: none)').matches) f.focus({ preventScroll: true }); });
       out.addEventListener('input', function (e) { var f = e.target.closest('.phy-s'); if (f) work(f); });
       out.addEventListener('submit', function (e) { e.preventDefault(); });
+      re = function () { draw(); };
+      SIDE.addEventListener ? SIDE.addEventListener('change', re) : SIDE.addListener(re);
       draw();
     }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
+    var re = null;
+    return function () { if (re) { SIDE.removeEventListener ? SIDE.removeEventListener('change', re) : SIDE.removeListener(re); } };
   } });
 })(window.JBR_TOOLS);
