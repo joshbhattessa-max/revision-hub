@@ -23,7 +23,8 @@
       '<button type="submit" class="mo-go">Show</button></form></div>' +
     '<p class="mo-ex">Try ' + EXAMPLES.map(function (x) { return '<button type="button" class="mo-w" data-q="' + esc(x) + '">' + (/^[A-Z]/.test(x) ? sub(x) : esc(x)) + '</button>'; }).join(', ') + '</p>' +
     '<div class="mo-msg" role="status" aria-live="polite"></div>' +
-    '<div class="mo-lay">' +
+    '<div class="mo-seg mo-tabs" data-g="tab" role="radiogroup" aria-label="Show"><button type="button" role="radio" data-v="draw" aria-checked="true">Draw</button><button type="button" role="radio" data-v="model" aria-checked="false">3D model</button><button type="button" role="radio" data-v="out" aria-checked="false">Formulas</button></div>' +
+    '<div class="mo-lay" data-tab="draw">' +
       '<section class="mo-draw" aria-label="Drawing board">' +
         '<div class="mo-bar">' +
           '<div class="mo-seg" data-g="el" role="radiogroup" aria-label="Atom">' + ELS.map(function (e) { return '<button type="button" role="radio" data-v="' + e + '" aria-checked="' + (e === 'C') + '" title="' + esc(cap(CH.NAMES[e] || e)) + '">' + e + '</button>'; }).join('') + '</div>' +
@@ -61,6 +62,7 @@
       else if (k === 'mode') tool.mode = v;
       else if (k === 'look') view.look(v);
       else if (k === 'spin') view.spin(v === '1');
+      else if (k === 'tab') { lay.setAttribute('data-tab', v); window.dispatchEvent(new Event('resize')); }
       return;
     }
     var w = e.target.closest('.mo-w');
@@ -271,10 +273,9 @@
   // on a computer the page fills the window and doesn't scroll: the board, model and formulas share what's left
   var lay = $('.mo-lay', box);
   function fitPage() {
-    if (window.innerWidth < 960) { lay.style.removeProperty('--lay-h'); return; }
-    var top = lay.getBoundingClientRect().top + window.scrollY, cur = lay.getBoundingClientRect().height;
-    var below = document.documentElement.scrollHeight - (top + cur);
-    var h = Math.max(260, Math.floor(window.innerHeight - top - below - 2));
+    var top = lay.getBoundingClientRect().top + window.scrollY, foot = document.querySelector('.pl-foot'), page = document.getElementById('page');
+    var below = (foot ? foot.offsetHeight : 0) + (page ? parseFloat(getComputedStyle(page).paddingBottom) || 0 : 0);
+    var h = Math.max(220, Math.floor(window.innerHeight - top - below - 2));
     lay.style.setProperty('--lay-h', h + 'px');
   }
   window.addEventListener('resize', function () { var w0 = W, h0 = Hh; fitPage(); size(); if (Math.abs(W - w0) > 2 || Math.abs(Hh - h0) > 2) { M = fit(M); draw(); } });

@@ -19,9 +19,28 @@
 
 /* the board, the model and the formulas side by side, filling the window without scrolling (desktop);
    stacked on narrow screens. --lay-h is set by molecules.js to the height left under the question. */
-.mo-lay { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "draw" "model" "out"; gap: 26px clamp(24px, 2.6vw, 48px); padding-top: 18px; }
-.mo-draw { grid-area: draw; } .mo-3d { grid-area: model; } .mo-out { grid-area: out; }
+.mo-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px clamp(24px, 2.6vw, 48px); padding-top: 18px; }
+.mo-tabs { display: none; }
+/* phones and narrow windows: one part at a time (Draw, 3D model, Formulas), filling what's left of the screen */
+@media (max-width: 959px) {
+  #page { padding-bottom: 8px !important; }
+  .mo .big { display: none; }
+  .mo-ex { display: none; }
+  .mo-q input, .mo-go { font-size: var(--M) !important; min-height: 44px; }
+  .mo-tabs { display: flex; gap: 0 22px; padding-top: 4px; }
+  .mo-tabs button { min-height: 40px; font-size: var(--M); letter-spacing: -.03em; }
+  .mo-lay { height: var(--lay-h, 480px); padding-top: 6px; grid-template-rows: minmax(0, 1fr); }
+  .mo-lay[data-tab=draw] > :not(.mo-draw), .mo-lay[data-tab=model] > :not(.mo-3d), .mo-lay[data-tab=out] > :not(.mo-out) { display: none; }
+  .mo-draw, .mo-3d { display: flex; flex-direction: column; min-height: 0; }
+  .mo-lay .mo-board, .mo-lay .mo-stage { flex: 1; height: auto; min-height: 0; }
+  .mo-out { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 !important; }
+  .mo-bar { min-height: 0; padding-bottom: 4px; gap: 0 16px; }
+  .mo-seg { gap: 0 10px; } .mo-seg button, .mo-acts .mo-w { min-height: 36px; font-size: var(--T); }
+  .mo-hint { font-size: var(--s); }
+  .mo-pic { max-width: 100%; height: auto; }
+}
 @media (min-width: 960px) {
+  .mo-draw { grid-area: draw; } .mo-3d { grid-area: model; } .mo-out { grid-area: out; }
   #page { padding-bottom: 12px !important; }
   .mo-head { display: flex; align-items: flex-end; gap: 0 clamp(24px, 3vw, 56px); }
   .mo-head .big { padding-bottom: 6px; flex: none; }
