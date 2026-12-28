@@ -117,8 +117,8 @@
     },
     {
       "path": "pe",
-      "name": "Sports Science (PE)",
-      "subject": "Sports Science (PE)",
+      "name": "Sports Science",
+      "subject": "Sports Science",
       "origin": "https://peq.pages.dev",
       "color": "#1F6B6E",
       "questions": 662,
