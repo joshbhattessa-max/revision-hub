@@ -389,6 +389,108 @@
     return neg;
   }
 
+  // ---- the PDF: each equation drawn by MathJax as an SVG, made into a sharp picture, laid out in two columns on A4
+  function load(src, ready) {
+    if (ready()) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  function mathjax() {
+    if (window.MathJax && window.MathJax.tex2svg) return Promise.resolve();
+    window.MathJax = { startup: { typeset: false }, svg: { fontCache: 'none' } };
+    return load('/vendor/mathjax-3.2.2/tex-svg.js', function () { return false; }).then(function () { return window.MathJax.startup.promise; });
+  }
+  var EX = 5.2;   // points to one ex of the drawn maths (about 12pt type)
+  function pic(src, ex) {
+    var svg = window.MathJax.tex2svg(src, { display: true }).querySelector('svg');
+    var w = parseFloat(svg.getAttribute('width')) * ex, h = parseFloat(svg.getAttribute('height')) * ex, sc = 5;
+    svg.setAttribute('width', w * sc); svg.setAttribute('height', h * sc); svg.setAttribute('color', '#000'); svg.removeAttribute('style');
+    var url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    return new Promise(function (ok, no) {
+      var im = new Image();
+      im.onload = function () {
+        var c = document.createElement('canvas'); c.width = Math.ceil(w * sc); c.height = Math.ceil(h * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { b ? b.arrayBuffer().then(function (buf) { ok({ buf: buf, w: w, h: h }); }) : no(); }, 'image/png');
+      };
+      im.onerror = no; im.src = url;
+    });
+  }
+  function noteTex(s) {
+    return String(s).split(/(\$[^$]+\$)/).map(function (x) {
+      return /^\$.+\$$/.test(x) ? x.slice(1, -1) : x ? '\\text{' + x.replace(/[\\{}%#&_^~$]/g, function (c) { return c === '\\' ? '' : '\\' + c; }) + '}' : '';
+    }).join('');
+  }
+  function pdfOf(sets) {
+    return Promise.all([
+      mathjax(),
+      load('/vendor/pdf-lib-1.17.1.min.js', function () { return !!window.PDFLib; }),
+      load('/vendor/fontkit-1.1.1.min.js', function () { return !!window.fontkit; }),
+      fetch('/fonts/inter-tight-500.ttf').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    ]).then(function (got) {
+      var L = window.PDFLib, ttf = got[3];
+      return L.PDFDocument.create().then(function (doc) {
+        doc.registerFontkit(window.fontkit); doc.setTitle(sets.join(', ') + ' equations');
+        return doc.embedFont(ttf, { subset: true }).then(function (font) {
+          var W = 595.28, H = 841.89, M = 44, GAP = 26, CW = (W - 2 * M - GAP) / 2, ink = L.rgb(0, 0, 0), grey = L.rgb(.42, .42, .42);
+          var page, col, y, top;
+          function newPage() { page = doc.addPage([W, H]); col = 0; y = H - M; top = H - M; }
+          function room(h) { if (y - h >= M) return; if (col === 0) { col = 1; y = top; } else { newPage(); } }
+          function lines(t, size, width) {
+            var out = [], line = '';
+            String(t).split(/\s+/).forEach(function (w) { var tr = line ? line + ' ' + w : w; if (font.widthOfTextAtSize(tr, size) > width && line) { out.push(line); line = w; } else line = tr; });
+            if (line) out.push(line); return out;
+          }
+          // every picture first (in order), then the pages
+          var jobs = [];
+          sets.forEach(function (sub) {
+            ALL.filter(function (e) { return e.sub === sub; }).forEach(function (e) {
+              var src = e.more.tex || texEq(e, e.L, e.R);
+              if (/\\qquad/.test(src)) src = '\\begin{array}{l}' + src.split(/\\qquad/).map(function (x) { return '\\displaystyle ' + x; }).join(' \\\\[6pt] ') + '\\end{array}';
+              jobs.push(pic(src, EX).then(function (p) { e._p = p; }));
+              if (e.note && /\$/.test(e.note)) jobs.push(pic(noteTex(e.note), EX * .78).then(function (p) { e._np = p; }));
+            });
+          });
+          var seq = Promise.resolve();
+          jobs.forEach(function (j) { seq = seq.then(function () { return j; }); });
+          return seq.then(function () {
+            var imgs = [];
+            sets.forEach(function (sub) {
+              ALL.filter(function (e) { return e.sub === sub; }).forEach(function (e) {
+                imgs.push(doc.embedPng(e._p.buf).then(function (im) { e._pi = im; }));
+                if (e._np) imgs.push(doc.embedPng(e._np.buf).then(function (im) { e._npi = im; }));
+              });
+            });
+            return Promise.all(imgs);
+          }).then(function () {
+            sets.forEach(function (sub) {
+              newPage(); col = 0;
+              page.drawText(sub + ' equations', { x: M, y: y - 26, size: 26, font: font, color: ink });
+              y -= 52; top = y;
+              var last = '';
+              ALL.filter(function (e) { return e.sub === sub; }).forEach(function (e) {
+                var sc = Math.min(1, CW / e._p.w), eh = e._p.h * sc, nl = [], nh = 0, nsc = 1;
+                if (e._npi) { nsc = Math.min(1, CW / e._np.w); nh = e._np.h * nsc + 2; }
+                else if (e.note) { nl = lines(e.note, 8.5, CW); nh = nl.length * 11 + 2; }
+                var h = 13 + eh + nh + 14, head = e.sec !== last;
+                room(h + (head ? 30 : 0));
+                if (head) { last = e.sec; if (y !== top) y -= 8; page.drawText(e.sec, { x: M + col * (CW + GAP), y: y - 13, size: 13, font: font, color: ink }); y -= 26; }
+                var x = M + col * (CW + GAP);
+                page.drawText(e.name, { x: x, y: y - 9, size: 9, font: font, color: grey }); y -= 14;
+                page.drawImage(e._pi, { x: x, y: y - eh, width: e._p.w * sc, height: eh }); y -= eh + 2;
+                if (e._npi) { page.drawImage(e._npi, { x: x, y: y - e._np.h * nsc, width: e._np.w * nsc, height: e._np.h * nsc }); y -= nh; }
+                nl.forEach(function (l) { page.drawText(l, { x: x, y: y - 9, size: 8.5, font: font, color: grey }); y -= 11; });
+                y -= 14;
+              });
+            });
+            var n = doc.getPageCount();
+            doc.getPages().forEach(function (p, i) { p.drawText((i + 1) + ' / ' + n, { x: W - M - 30, y: 24, size: 8, font: font, color: grey }); p.drawText('JB Revision', { x: M, y: 24, size: 8, font: font, color: grey }); });
+            return doc.save();
+          }).then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
+        });
+      });
+    });
+  }
+
   var SIDE = window.matchMedia('(min-width: 960px)');
   T.def('equations', { open: function (box) {
     var st = T.load('eq', { sub: 'Physics' }), open = null, q = '', vals = {}, lastKey = '';
@@ -396,7 +498,7 @@
     box.innerHTML = '<p class="soft">Loading…</p>';
     var unfit = null, re = null;
     katex().then(function () {
-      box.innerHTML = '<div class="tl-row">' + T.seg('sub', Object.keys(SUBJECTS).map(function (k) { return [k, k]; }), st.sub) + '<button type="button" class="tl-btn" data-a="print">Print them all</button></div>' +
+      box.innerHTML = '<div class="tl-row">' + T.seg('sub', Object.keys(SUBJECTS).map(function (k) { return [k, k]; }), st.sub) + '<button type="button" class="tl-btn" data-a="print">Print</button></div>' +
         '<input class="tl-search" type="search" placeholder="Find an equation, e.g. power" aria-label="Find an equation" autocomplete="off"><div class="eq-out"></div>';
       var out = $('.eq-out', box);
       function body(e) {
@@ -427,17 +529,87 @@
       }
       // the main equation itself changes: rearranged for the one left empty, then the numbers go in, then its value at the side
       var timer = 0, CALM = matchMedia('(prefers-reduced-motion: reduce)');
+      // one step to the next: nothing pops in or out. Every symbol slides from where it was to where it now is (and
+      // grows or shrinks to its new size); a symbol that turns into another (a letter into its number) slides across
+      // while one fades into the other; one that is new comes out of its neighbour, one that has gone slides into its
+      // neighbour. Fraction bars and root signs stretch and move the same way.
+      function parts(f) {
+        var out = [];
+        $$('.katex-html span, .katex-html svg', f).forEach(function (n) {
+          var k = null;
+          if (n.tagName === 'svg' || n.tagName === 'SVG') k = 'svg';
+          else if (n.classList.contains('frac-line')) k = 'line';
+          else if (!n.firstElementChild && n.textContent.replace(/\u200b/g, '').trim()) k = 't' + n.textContent;
+          if (!k || n.closest('.eq-res')) return;
+          if (k.charAt(0) === 't') n.style.display = 'inline-block';
+          var r = n.getBoundingClientRect();
+          out.push({ n: n, k: k, r: r, fs: k.charAt(0) === 't' ? parseFloat(getComputedStyle(n).fontSize) : 0 });
+        });
+        return out;
+      }
+      function moveTo(p, r, fs) {   // the transform that puts p where r is, at r's size
+        var sx = 1, sy = 1;
+        if (p.k.charAt(0) === 't') sx = sy = p.fs ? fs / p.fs : 1;
+        else { sx = p.r.width ? r.width / p.r.width : 1; sy = p.k === 'line' ? 1 : (p.r.height ? r.height / p.r.height : 1); }
+        return 'translate(' + (r.left - p.r.left) + 'px,' + (r.top - p.r.top) + 'px) scale(' + sx + ',' + sy + ')';
+      }
+      function morph(el, html, slow) {
+        var old = el.firstElementChild, now = document.createElement('div');
+        now.className = 'eq-f'; now.innerHTML = html;
+        if (!old || CALM.matches) { el.innerHTML = ''; el.appendChild(now); fit(el.parentNode); return; }
+        $$('.eq-f.eq-gone', el).forEach(function (g) { g.remove(); });
+        var box = el.getBoundingClientRect(), was = parts(old);
+        old.classList.add('eq-gone'); old.style.width = box.width + 'px';
+        el.appendChild(now); fit(el.parentNode);
+        var is = parts(now), seen = {}, i;
+        // 1. the same symbol, the k-th of its kind in each
+        is.forEach(function (p) {
+          var c = (seen[p.k] = (seen[p.k] || 0) + 1), q = 0;
+          for (i = 0; i < was.length; i++) if (was[i].k === p.k && ++q === c) { p.m = was[i]; was[i].to = p; break; }
+        });
+        // 2. a symbol that became another: the ones left over on both sides, in order
+        var lo = was.filter(function (w) { return !w.to && w.k.charAt(0) === 't'; }), ln = is.filter(function (p) { return !p.m && p.k.charAt(0) === 't'; });
+        ln.forEach(function (p, j) { if (lo[j]) { p.m = lo[j]; p.x = true; lo[j].to = p; lo[j].x = true; } });
+        // 3. still new: out of the nearest neighbour; gone: into the nearest neighbour
+        function near(list, at, ok) { for (var d = 1; d < list.length; d++) { if (list[at - d] && ok(list[at - d])) return list[at - d]; if (list[at + d] && ok(list[at + d])) return list[at + d]; } return null; }
+        is.forEach(function (p, j) { if (!p.m) { var nb = near(is, j, function (o) { return o.m && !o.x; }); p.from = nb ? nb.m : null; } });
+        was.forEach(function (w, j) { if (!w.to) { var nb = near(was, j, function (o) { return o.to && !o.x; }); w.into = nb ? nb.to : null; } });
+        var dur = (slow ? .85 : .6) + 's', ease = ' cubic-bezier(.55, 0, .2, 1)';
+        is.forEach(function (p) {
+          p.n.style.transformOrigin = '0 0';
+          if (p.m) { p.n.style.transform = moveTo(p, p.m.r, p.m.fs || p.fs); if (p.x) p.n.style.opacity = 0; }
+          else if (p.from) { p.n.style.transform = 'translate(' + (p.from.r.left - p.r.left) + 'px,' + (p.from.r.top - p.r.top) + 'px) scale(' + (p.k === 'line' ? '0,1' : '.4') + ')'; p.n.style.opacity = 0; }
+          else { p.n.style.transform = p.k === 'line' ? 'scale(0,1)' : 'scale(.4)'; p.n.style.opacity = 0; }
+        });
+        was.forEach(function (w) {
+          w.n.style.transformOrigin = '0 0';
+          if (w.to && !w.x) w.n.style.visibility = 'hidden';
+        });
+        now.getBoundingClientRect();
+        requestAnimationFrame(function () {
+          is.forEach(function (p) { p.n.style.transition = 'transform ' + dur + ease + ', opacity ' + dur + ' ease'; p.n.style.transform = ''; p.n.style.opacity = ''; });
+          was.forEach(function (w) {
+            if (w.to && !w.x) return;
+            var t = w.to || w.into;
+            w.n.style.transition = 'transform ' + dur + ease + ', opacity ' + dur + ' ease';
+            w.n.style.transform = t ? moveTo(w, t.r, t.fs || w.fs) : 'scale(.4)';
+            w.n.style.opacity = 0;
+          });
+          setTimeout(function () { if (old.parentNode) old.remove(); }, slow ? 900 : 650);
+        });
+      }
       function stage(el, frames, play) {
         clearTimeout(timer);
         var i = play && !CALM.matches ? 0 : frames.length - 1;
         (function next() {
-          var last = i === frames.length - 1;
-          el.innerHTML = '<div class="eq-f' + (i < frames.length - 1 || play ? ' play' : '') + (last ? ' last' : '') + '">' + frames[i].map(function (l) { return tex(l, true); }).join('') + '</div>';
-          fit(el.parentNode);
-          if (!last) { i++; timer = setTimeout(next, 1000); }
+          var last = i === frames.length - 1, html = frames[i].map(function (l) { return tex(l, true); }).join('');
+          if (play) morph(el, html, true);
+          else { el.innerHTML = '<div class="eq-f">' + html + '</div>'; fit(el.parentNode); }
+          if (last && play) el.lastElementChild.classList.add('last');
+          if (!last) { i++; timer = setTimeout(next, 1250); }
         })();
       }
-      function plain(e) { var el = $('.eq-b .fx-e', out); clearTimeout(timer); if (el && el.dataset.st) { el.innerHTML = tex(e.more.tex || texEq(e, e.L, e.R), true); el.dataset.st = ''; fit(el.parentNode); } }
+      function plain(e) { var el = $('.eq-b .fx-e', out); clearTimeout(timer); if (el && el.dataset.st) { morph(el, tex(e.more.tex || texEq(e, e.L, e.R), true)); el.dataset.st = ''; } }
       function work(e, quiet) {
         var b = $('.eq-b', out), a = b && $('.eq-a', b); if (!a || !e.L) return;
         var known = {}, empty = [], bad = false;
@@ -485,20 +657,32 @@
         var e = ALL.filter(function (x) { return x.id === open; })[0]; if (e) work(e);
       });
       out.addEventListener('submit', function (ev) { ev.preventDefault(); });
-      // every equation of the subject on paper: a sheet of its own, the only thing printed
+      // Print: pick the sets, then a PDF of their equations opens (made here, kept for an hour by /api/print like a mock paper)
       box.addEventListener('click', function (ev) {
         if (!ev.target.closest('[data-a=print]')) return;
-        var old = document.getElementById('eq-print'); if (old) old.remove();
-        var sheet = document.createElement('div'); sheet.id = 'eq-print';
-        var lastSec = '';
-        sheet.innerHTML = '<h1>' + esc(st.sub) + ' equations</h1>' + ALL.filter(function (e) { return e.sub === st.sub; }).map(function (e) {
-          var g = e.sec !== lastSec ? '<h2>' + esc(e.sec) + '</h2>' : ''; lastSec = e.sec;
-          return g + '<div class="ep"><p class="ep-n">' + esc(e.name) + '</p>' + tex(e.more.tex || texEq(e, e.L, e.R), true) + (e.note ? '<p class="ep-w">' + words(e.note) + '</p>' : '') + '</div>';
-        }).join('');
-        document.body.appendChild(sheet); document.documentElement.classList.add('eq-printing');
-        var done = function () { document.documentElement.classList.remove('eq-printing'); sheet.remove(); window.removeEventListener('afterprint', done); };
-        window.addEventListener('afterprint', done);
-        setTimeout(function () { window.print(); setTimeout(function () { if (document.getElementById('eq-print')) done(); }, 1500); }, 60);
+        var d = document.createElement('dialog'); d.className = 'eq-dlg';
+        d.innerHTML = '<form method="dialog"><h2>Print equations</h2><p class="soft">Which sets?</p>' + Object.keys(SUBJECTS).map(function (k) {
+          return '<label class="eq-pick"><input type="checkbox" name="s" value="' + esc(k) + '"' + (k === st.sub ? ' checked' : '') + '> ' + esc(k) + '</label>';
+        }).join('') + '<p class="eq-dlg-b"><button type="submit" class="tl-btn" value="go">Open the PDF</button><button type="submit" class="tl-btn soft" value="">Cancel</button></p><p class="soft eq-dlg-m" aria-live="polite"></p></form>';
+        document.body.appendChild(d); d.showModal();
+        d.addEventListener('close', function () { d.remove(); });
+        d.querySelector('form').addEventListener('submit', function (sev) {
+          if (!sev.submitter || sev.submitter.value !== 'go') return;
+          sev.preventDefault();
+          var sets = $$('input[name=s]:checked', d).map(function (i) { return i.value; }), msg = $('.eq-dlg-m', d);
+          if (!sets.length) { msg.textContent = 'Tick at least one.'; return; }
+          var phone = matchMedia('(hover: none)').matches, tab = null;
+          if (!phone) try { tab = window.open('', '_blank'); if (tab) { tab.document.write('<!doctype html><meta charset="utf-8"><title>Making the PDF…</title><body style="margin:0;height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;color:#333"><p>Making the PDF…</p></body>'); tab.document.close(); } } catch (err) { tab = null; }
+          msg.textContent = 'Making the PDF…'; sev.submitter.disabled = true;
+          pdfOf(sets).then(function (blob) {
+            return fetch('/api/print', { method: 'POST', credentials: 'same-origin', body: blob, headers: { 'content-type': 'application/pdf', 'x-name': sets.join('-').toLowerCase() + '-equations.pdf' } })
+              .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+                var url = j && j.url ? j.url : URL.createObjectURL(blob);
+                if (tab) tab.location.href = url; else location.href = url;
+                d.close();
+              });
+          }).catch(function () { if (tab) tab.close(); msg.textContent = 'The PDF couldn’t be made. Try again.'; sev.submitter.disabled = false; });
+        });
       });
       re = function () { draw(); };
       SIDE.addEventListener ? SIDE.addEventListener('change', re) : SIDE.addListener(re);
