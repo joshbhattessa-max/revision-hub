@@ -376,7 +376,7 @@
   // the unknown, from where L - R = 0, by the secant method from a few starting places (for one that can't be rearranged)
   function numeric(e, vals, k) {
     function g(x) { var o = {}; for (var j in vals) o[j] = vals[j]; o[k] = x; return value(e.L, o, e.more.deg) - value(e.R, o, e.more.deg); }
-    var starts = [1, 10, 0.1, 100, 1e-3, 1e4, -1, 1e6];
+    var starts = [1, 10, 0.1, 100, 1e-3, 1e4, -1, 1e6], neg = NaN; // a positive answer is the one wanted, when there is one
     for (var s = 0; s < starts.length; s++) {
       var a = starts[s], b = a * 1.1 + .01, fa = g(a), fb = g(b);
       for (var i = 0; i < 200 && isFinite(fb); i++) {
@@ -384,9 +384,9 @@
         var c = b - fb * (b - a) / (fb - fa); if (!isFinite(c)) break;
         a = b; fa = fb; b = c; fb = g(b);
       }
-      if (isFinite(b) && Math.abs(g(b)) < 1e-9 * (1 + Math.abs(b))) { if (b < 0 && Math.abs(g(-b)) < 1e-9 * (1 + Math.abs(b))) b = -b; return b; }
+      if (isFinite(b) && Math.abs(g(b)) < 1e-9 * (1 + Math.abs(b))) { if (b < 0 && Math.abs(g(-b)) < 1e-9 * (1 + Math.abs(b))) b = -b; if (b >= 0) return b; if (isNaN(neg)) neg = b; }
     }
-    return NaN;
+    return neg;
   }
 
   var SIDE = window.matchMedia('(min-width: 960px)');
@@ -425,7 +425,19 @@
         if (sel) work(sel, true);
         fit(out);
       }
-      // the one left empty, rearranged for it step by step, then the numbers put in
+      // the main equation itself changes: rearranged for the one left empty, then the numbers go in, then its value at the side
+      var timer = 0, CALM = matchMedia('(prefers-reduced-motion: reduce)');
+      function stage(el, frames, play) {
+        clearTimeout(timer);
+        var i = play && !CALM.matches ? 0 : frames.length - 1;
+        (function next() {
+          var last = i === frames.length - 1;
+          el.innerHTML = '<div class="eq-f' + (i < frames.length - 1 || play ? ' play' : '') + (last ? ' last' : '') + '">' + frames[i].map(function (l) { return tex(l, true); }).join('') + '</div>';
+          fit(el.parentNode);
+          if (!last) { i++; timer = setTimeout(next, 1000); }
+        })();
+      }
+      function plain(e) { var el = $('.eq-b .fx-e', out); clearTimeout(timer); if (el && el.dataset.st) { el.innerHTML = tex(e.more.tex || texEq(e, e.L, e.R), true); el.dataset.st = ''; fit(el.parentNode); } }
       function work(e, quiet) {
         var b = $('.eq-b', out), a = b && $('.eq-a', b); if (!a || !e.L) return;
         var known = {}, empty = [], bad = false;
@@ -435,17 +447,12 @@
           if (!raw) { empty.push(id); return; }
           var x = read(raw); if (isNaN(x)) bad = true; known[id] = x;
         });
-        if (bad) { a.innerHTML = '<p class="soft">One of those isn’t a number.</p>'; lastKey = ''; return; }
-        if (empty.length !== 1) { a.innerHTML = '<p class="soft">' + (empty.length ? 'Fill in all but one: the empty one is worked out.' : 'Leave one empty to work it out.') + '</p>'; lastKey = ''; return; }
+        if (bad) { plain(e); a.innerHTML = '<p class="soft">One of those isn’t a number.</p>'; lastKey = ''; return; }
+        if (empty.length !== 1) { plain(e); a.innerHTML = '<p class="soft">' + (empty.length ? 'Fill in all but one: the empty one is worked out.' : 'Leave one empty to work it out.') + '</p>'; lastKey = ''; return; }
         CUR = Tex(e.V);
         var k = empty[0], v = e.V[k], steps = isolate(e.L, e.R, k);
         var key = e.id + ':' + k, again = key !== lastKey; lastKey = key;
-        var html = '';
-        if (steps) {
-          html += '<ol class="eq-steps">' + steps.map(function (s, i) {
-            return '<li style="--i:' + i + '"><p class="eq-say soft">' + words(s.say) + '</p>' + tex(CUR(s.L) + ' = ' + CUR(s.R), true) + '</li>';
-          }).join('') + '</ol>';
-        } else if (!e.more.only) html += '<p class="soft eq-say">' + esc(v.what.charAt(0).toUpperCase() + v.what.slice(1)) + ' is in this equation more than once, so it can’t be got on its own in a few steps. It was worked out by trying values until the two sides matched.</p>';
+        var frames = steps ? steps.map(function (s) { return [CUR(s.L) + ' = ' + CUR(s.R)]; }) : [];
         // the answer, with the numbers put in
         var ans = [], lines = [];
         [[e.L, e.R], e.L2 ? [e.L2, e.R2] : null].forEach(function (pair) {
@@ -454,15 +461,16 @@
           if (st2 && st2.length) { var last = st2[st2.length - 1]; expr = strip(last.R); x = value(expr, known, e.more.deg); }
           else if (count(pair[0], k) === 1 && un(pair[0]).o === 'v') { expr = pair[1]; x = value(expr, known, e.more.deg); }
           else x = numeric(e, known, k);
-          if (expr && un(expr).o !== 'v') lines.push(CUR({ o: 'v', n: k }) + ' = ' + Tex(e.V)(put(expr, known)) + ' = ' + (isFinite(x) ? texNum(x) + unit(v.unit) : '\\text{no answer}'));
-          else lines.push(CUR({ o: 'v', n: k }) + ' = ' + (isFinite(x) ? texNum(x) + unit(v.unit) : '\\text{no answer}'));
+          var is = '\\htmlClass{eq-res}{' + (isFinite(x) ? texNum(x) + unit(v.unit) : '\\text{no answer}') + '}';
+          if (expr && un(expr).o !== 'v') lines.push(CUR({ o: 'v', n: k }) + ' = ' + Tex(e.V)(put(expr, known)) + ' \\htmlClass{eq-res}{=} ' + is);
+          else lines.push(CUR({ o: 'v', n: k }) + ' = ' + is);
           ans.push(x);
         });
         if (e.L2 && ans.length === 2 && ans.every(function (x) { return !isFinite(x); })) lines = ['\\text{No answers: } b^2 - 4ac \\text{ is less than } 0'];
-        html += '<div class="eq-ans" style="--i:' + (steps ? steps.length : 0) + '">' + lines.map(function (l) { return tex(l, true); }).join('') + '</div>';
-        a.innerHTML = html;
-        a.classList.toggle('play', again && !quiet);
-        fit(a);
+        frames.push(lines);
+        a.innerHTML = '';
+        var el = $('.fx-e', b); el.dataset.st = '1';
+        stage(el, frames, again && !quiet);
       }
       box.querySelector('.tl-search').addEventListener('input', function (ev) { q = ev.target.value.trim().toLowerCase(); draw(); });
       T.onSeg(box, function (k, v) { st.sub = v; T.save('eq', st); open = null; draw(); });

@@ -154,18 +154,13 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 
 /* equations: the empty one worked out. Each step of the rearranging comes in after the last, the moved term
    starting grey where it was and settling black on its new side; then the numbers go in */
-.eq-a { padding-top: 26px; min-height: 3.2em; } .eq-a .katex-display { margin: 4px 0 0; text-align: left; } .eq-a .katex-display > .katex { text-align: left; }
-.eq-steps { list-style: none; margin: 0; padding: 0; } .eq-steps li { padding: 0 0 14px; }
-.eq-steps .katex { font-size: 1.35em; } .eq-say { font-size: var(--s); padding-bottom: 2px; } .eq-say .katex { font-size: 1em; }
-.eq-ans { padding-top: 10px; } .eq-ans .katex { font-size: 1.7em; }
-.eq-a .mv { color: var(--fg); }
-.eq-a.play .eq-steps li, .eq-a.play .eq-ans { opacity: 0; animation: eq-in .5s cubic-bezier(.3, 0, .1, 1) forwards; animation-delay: calc(var(--i) * .85s); }
-.eq-a.play .mv { display: inline-block; animation: eq-mv .8s cubic-bezier(.45, 0, .1, 1) both; animation-delay: inherit; }
-.eq-a.play li .mv { animation-delay: calc(var(--i) * .85s + .12s); }
-@keyframes eq-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes eq-mv { from { color: var(--mid); transform: translateX(-1.6em); opacity: .2; } 60% { opacity: 1; } to { color: var(--fg); transform: none; } }
-.eq-steps li:not(:last-child) .katex-display { color: color-mix(in srgb, var(--fg) 62%, var(--bg)); }
-@media (prefers-reduced-motion: reduce) { .eq-a.play .eq-steps li, .eq-a.play .eq-ans, .eq-a.play .mv { animation: none; opacity: 1; } }
+.eq-a { padding-top: 14px; } .eq-a:empty { display: none; } .eq-a .katex-display { margin: 4px 0 0; text-align: left; } .eq-a .katex-display > .katex { text-align: left; }
+.eq-f.play { animation: eq-in .45s cubic-bezier(.3, 0, .1, 1) both; }
+.eq-f .mv { display: inline-block; } .eq-f.play .mv { animation: eq-mv .8s cubic-bezier(.45, 0, .1, 1) .1s both; }
+.eq-f.last.play .eq-res { display: inline-block; animation: eq-in .5s cubic-bezier(.3, 0, .1, 1) .55s both; }
+@keyframes eq-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes eq-mv { from { color: var(--mid); transform: translateX(-.8em); opacity: .2; } 60% { opacity: 1; } to { color: var(--fg); transform: none; } }
+@media (prefers-reduced-motion: reduce) { .eq-f.play, .eq-f .mv, .eq-f .eq-res { animation: none !important; } }
 
 /* Print them all: only the sheet of equations is printed */
 #eq-print { display: none; }
