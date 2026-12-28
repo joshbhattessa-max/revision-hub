@@ -26,11 +26,10 @@
     var root = el('<div class="pg"><h1 class="sr">Your progress</h1><div class="pg-tot"></div><div class="pc-tools"></div><div class="pc-grid"></div></div>'), INK = 'currentColor';
     var tools = root.querySelector('.pc-tools'), grid = root.querySelector('.pc-grid');
     tools.appendChild(C.rangeButtons(range, function (r) { range = r; render(); }));
-    var sel = el('<select class="pc-pick" aria-label="Which subjects"><option value="">All subjects</option>' + keys.map(function (k) {
-      return '<option value="' + esc(k) + '"' + (k === only ? ' selected' : '') + '>' + esc(subj(k).subject) + '</option>';
-    }).join('') + '</select>');
-    sel.addEventListener('change', function () { only = sel.value; render(); });
-    tools.appendChild(sel);
+    // on a phone, where the column of subjects has no room, they are a line of choices instead
+    if (!only) tools.appendChild(el('<div class="pg-subj">' + [['', 'All subjects']].concat(keys.map(function (k) { return [k, subj(k).subject]; })).map(function (x) {
+      return '<a class="o" href="/progress' + (x[0] ? '?s=' + x[0] : '') + '"' + (x[0] === only ? ' aria-current="page"' : '') + '>' + esc(x[1]) + '</a>';
+    }).join('') + '</div>'));
 
     // the totals for the time and subject picked: this page is the one place figures are large
     var since = C.window(range, Date.now()).from, wide = range === 'all', on = all.filter(function (x) { return wide || x.t >= since; }), mk = mocks.filter(function (m) { return wide || m.t >= since; });
@@ -83,7 +82,21 @@
     dl.querySelector('button').addEventListener('click', function () { downloadStats(this, dl.querySelector('.pg-dl-msg')); });
     root.appendChild(dl);
     root.appendChild(el('<p class="pg-note">Only the questions you\'ve done and the mock papers you\'ve handed in are saved, to your account. Each question keeps its last 8 attempts.</p>'));
-    window.JBR_PLAIN.frame({ app: app, key: 'progress', ownTitle: true, main: [root], site: '<a class="step" href="/progress" aria-current="page">Progress</a><a class="step" href="/settings">Settings</a>' });
+    // the subjects in a small column at the left: all of them together, or one
+    var pick = [{ t: 'All subjects', href: '/progress', on: !only }].concat(keys.map(function (k) { return { t: subj(k).subject, href: '/progress?s=' + k, on: k === only }; }));
+    if (only) root.insertBefore(el('<h2 class="big pg-name">' + esc(subj(only).subject) + '</h2>'), root.firstChild);
+    var pg = window.JBR_PLAIN.frame({ app: app, key: 'progress:' + only, ownTitle: true, main: [root], up: only ? { t: 'Progress', href: '/progress' } : null,
+      cols: [{ name: 'Subjects', rows: pick, crumb: only ? { t: 'Progress', href: '/progress' } : null }],
+      site: '<a class="step" href="/progress" aria-current="page">Progress</a><a class="step" href="/settings">Settings</a>' });
+    Array.prototype.forEach.call(pg.querySelectorAll('.sm .row, .pg-subj a'), function (a) {
+      a.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        only = (/[?&]s=([\w-]+)/.exec(a.getAttribute('href')) || [])[1] || '';
+        history.pushState(null, '', a.getAttribute('href'));
+        render(); window.scrollTo(0, 0);
+      });
+    });
     window.scrollTo(0, y);
   }
 
@@ -396,7 +409,7 @@
       return r.json();
     }),
     new Promise(function (ok) { S.pull(ok); })
-  ]).then(function (r) { META = r[0]; if (only && !META.subjects[only]) only = ''; render(); C.onResize(render); }).catch(function (e) {
+  ]).then(function (r) { META = r[0]; if (only && !META.subjects[only]) only = ''; render(); C.onResize(render); window.addEventListener('popstate', function () { only = (/[?&]s=([\w-]+)/.exec(location.search) || [])[1] || ''; if (!META.subjects[only]) only = ''; render(); }); }).catch(function (e) {
     if (e.message !== 'signed out') app.innerHTML = '<p class="ld">Could not load your progress.</p>';
   });
 })();
