@@ -38,9 +38,10 @@ jobs:
         run: |
           for i in $(seq 1 20); do
             if [ "$(gh pr view "$PR_URL" --json state -q .state)" = MERGED ]; then
+              merged=1
               gh workflow run deploy-cloudflare.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" && exit 0
-              echo "::warning::Couldn't start deploy-cloudflare.yml"; exit 0
             fi
             sleep 6
           done
+          if [ -n "${merged:-}" ]; then echo "::error::Merged, but couldn't start deploy-cloudflare.yml. Start it from the Actions tab."; exit 1; fi
           echo "Not merged yet (waiting on checks); nothing deployed from here."
