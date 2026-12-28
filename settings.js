@@ -169,7 +169,7 @@
     },
     logout: function () { api('POST', '/api/logout').then(function () { location.replace('/login'); }, function () { location.replace('/login'); }); },
     download: function () {
-      Promise.all([api('GET', '/api/account'), api('GET', '/api/prefs'), api('GET', '/api/activity')]).then(function (r) {
+      Promise.all([api('GET', '/api/account'), api('GET', '/api/prefs'), api('GET', '/api/activity').catch(function () { return null; })]).then(function (r) {
         var S = window.JBR_PROGRESS;
         var out = { from: 'jbrevision.co.uk', saved: new Date().toISOString(), account: r[0], settings: r[1], minutesOnSite: r[2], progress: S ? S.get() : null };
         var a = document.createElement('a');
