@@ -41,8 +41,8 @@
         '<div class="mo-stage"><canvas class="mo-cv" aria-label="3D model: drag to turn it, pinch or scroll to zoom"></canvas></div>' +
         '<p class="mo-key"></p>' +
       '</section>' +
+      '<div class="mo-out" aria-live="polite"></div>' +
     '</div>' +
-    '<div class="mo-out"></div>' +
   '</div>');
   document.title = 'Molecules · Apps';
   PL.frame({ app: app, key: 'apps:molecules', ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, mainCls: 'W' });
