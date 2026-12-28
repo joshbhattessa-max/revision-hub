@@ -11,7 +11,7 @@
   // Progress and Settings, and the admin console for an admin. Logging out is in Settings
   function siteLinks() {
     if (!me) return '<a class="step" href="/login">Sign in</a>';
-    return (me.role === 'admin' ? '<a class="step" href="/admin">Admin</a>' : '') + '<a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
+    return (me.role === 'admin' ? '<a class="step" href="/admin">Admin</a>' : '') + '<a class="step" href="/apps/">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
   }
   function foot() {
     return links().map(function (s, i) { return '<a href="#/links/' + (i + 1) + '">' + esc(s.title) + '</a>'; }).join('') +

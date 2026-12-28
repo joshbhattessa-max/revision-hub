@@ -1,4 +1,4 @@
-/* Tools (/tools): in the Plain index look (plain.css). Chosen = black, could be chosen = grey, nothing underlined. */
+/* Apps (/apps): in the Plain index look (plain.css). Chosen = black, could be chosen = grey, nothing underlined. */
 .tl { max-width: 1100px; }
 .tl .big { padding-bottom: 22px; }
 .tl-in { font-size: var(--T); letter-spacing: -.018em; }
@@ -52,19 +52,8 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .tl-toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px); background: var(--fg); color: var(--bg); padding: 10px 18px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 80; font-size: var(--s); }
 .tl-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
-/* calculator */
-.calc { max-width: 560px; }
-.calc-in { font-size: var(--L) !important; letter-spacing: -.03em; margin-top: 10px; }
-.calc-out { min-height: 2.2em; font-size: var(--L); letter-spacing: -.03em; text-align: right; padding: 8px 0 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.calc-out.bad { color: var(--red); font-size: var(--T); }
-.calc-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
-.calc-keys button { min-height: 52px; text-align: center; font-size: var(--T); background: color-mix(in srgb, var(--fg) 5%, var(--bg)); transition: background .2s; }
-:where(html:not(.still)) .calc-keys button:hover { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); }
-.calc-keys button:active { background: var(--fg); color: var(--bg); }
-.calc-keys .eq { grid-column: span 4; background: var(--fg); color: var(--bg); }
-:where(html:not(.still)) .calc-keys .eq:hover { background: var(--fg); }
-.calc-h { display: flex; justify-content: space-between; gap: 20px; width: 100%; padding: 7px 0; color: var(--mid); } .calc-h b { color: var(--fg); font-variant-numeric: tabular-nums; }
-:where(html:not(.still)) .calc-h:hover { color: var(--fg); }
+/* scientific calculator (Desmos) */
+.dz { max-width: 980px; border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); } .dz-f { display: block; width: 100%; height: min(640px, calc(100dvh - 220px)); min-height: 440px; border: 0; background: #fff; }
 
 /* graph */
 .gr-fs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 34px; padding-bottom: 14px; }
@@ -127,20 +116,6 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .gc-out { font-size: var(--L); letter-spacing: -.04em; padding: 22px 0 2px; min-height: 1.5em; } .gc-next { padding-bottom: 10px; }
 .gc-t { max-width: 360px; } .gc-src a { color: var(--fg); }
 
-/* timetable */
-.tt-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 0 40px; }
-.tt-s { display: flex; align-items: center; gap: 0 22px; flex-wrap: wrap; } .tt-n { min-width: 150px; } .tt-s .tl-seg { gap: 0 14px; } .tt-s .tl-seg button { font-size: var(--s); }
-.tt-extra { display: flex; flex-direction: column; color: var(--mid); font-size: var(--s); max-width: 460px; padding-top: 10px; } .tt-extra input { color: var(--fg); font-size: var(--T); }
-.tt-per { display: flex; flex-wrap: wrap; gap: 10px 22px; } .tt-per label { display: flex; flex-direction: column; color: var(--mid); font-size: var(--s); width: 58px; } .tt-per input { color: var(--fg); font-size: var(--T); text-align: left; }
-.tt-w { max-width: 900px; } .tt-d { width: 8.5em; white-space: nowrap; } .tt-p { display: inline-block; margin-right: 26px; white-space: nowrap; } .tt-p i { font-style: normal; font-variant-numeric: tabular-nums; }
-.tt-sum { font-size: var(--s); }
-
-/* whiteboard */
-.wb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 34px; padding-bottom: 8px; } .wb-bar .tl-seg { gap: 0 14px; } .wb-bar .tl-seg button { font-size: var(--s); }
-.wb-acts { display: flex; gap: 0 22px; flex-wrap: wrap; }
-.wb-wrap { border: 2px solid var(--fg); }
-.wb-c { display: block; width: 100%; touch-action: none; cursor: crosshair; background: var(--bg); }
-
 /* word counter */
 .wc { max-width: 900px; } .wc-t { min-height: 260px; }
 .wc-goal { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 0 14px; }
@@ -164,25 +139,36 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .vb-r { min-height: 1.5em; padding-top: 12px; } .vb-r b { color: var(--fg); }
 .vb-keys { padding-top: 12px; }
 
-/* quote bank */
-.qb { padding-top: 10px; max-width: 900px; }
-.qb-q { margin: 0; padding: 12px 0; } .qb-t { font-size: var(--M); letter-spacing: -.03em; line-height: 1.25; text-wrap: pretty; } .qb-q .soft { font-size: var(--s); padding-top: 4px; }
-.qb-q .soft .tl-btn { font-size: inherit; }
-.qb-gap { color: var(--mid); letter-spacing: .05em; } .qb-t b { color: var(--fg); }
-.qb-add .qb-wide { flex: 1 1 100%; max-width: 760px; }
+/* periodic table: the Bohr model of the chosen element */
+.pt-fig { margin: 22px 0 0; max-width: 300px; } .pt-bohr { width: 100%; height: auto; display: block; overflow: visible; }
+.pt-bohr .ring { fill: none; stroke: var(--mid); stroke-width: 1; opacity: .55; } .pt-bohr .spin circle { fill: var(--fg); }
+.pt-bohr .spin { transform-origin: 150px 150px; animation: pt-spin linear infinite; } .pt-bohr .nuc { fill: var(--fg); }
+.pt-bohr text { fill: var(--bg); text-anchor: middle; font-family: var(--f); } .pt-bohr .nuc-s { font-size: 17px; font-weight: 600; } .pt-bohr .nuc-pn { font-size: 8.5px; }
+.pt-fig figcaption { font-size: var(--s); padding-top: 8px; }
+@keyframes pt-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pt-bohr .spin { animation: none; } }
 
-@media (max-width: 759px) {
-  .tl-lab { min-width: 0; flex: 1 0 100%; }
-  .gr-fs { grid-template-columns: minmax(0, 1fr); }
-  .calc-keys button { min-height: 48px; }
-  .phy-s { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; } .fx-e .katex { font-size: 1.3em; }
-  .un-in { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .tt-subs { grid-template-columns: minmax(0, 1fr); } .tt-n { min-width: 0; flex: 1 0 100%; } .tt-s { padding: 4px 0; }
-  .tt-d { width: auto; } .tt-w td { display: block; padding: 2px 0; } .tt-w tr { display: block; padding: 6px 0; }
-  .tl-clock { font-size: 25vw; }
-  .wc-s td:first-child { width: auto; }
-}
+/* equations: the empty one worked out. Each step of the rearranging comes in after the last, the moved term
+   starting grey where it was and settling black on its new side; then the numbers go in */
+.eq-a { padding-top: 26px; min-height: 3.2em; } .eq-a .katex-display { margin: 4px 0 0; text-align: left; } .eq-a .katex-display > .katex { text-align: left; }
+.eq-steps { list-style: none; margin: 0; padding: 0; } .eq-steps li { padding: 0 0 14px; }
+.eq-steps .katex { font-size: 1.35em; } .eq-say { font-size: var(--s); padding-bottom: 2px; } .eq-say .katex { font-size: 1em; }
+.eq-ans { padding-top: 10px; } .eq-ans .katex { font-size: 1.7em; }
+.eq-a .mv { color: var(--fg); }
+.eq-a.play .eq-steps li, .eq-a.play .eq-ans { opacity: 0; animation: eq-in .5s cubic-bezier(.3, 0, .1, 1) forwards; animation-delay: calc(var(--i) * .85s); }
+.eq-a.play .mv { display: inline-block; animation: eq-mv .8s cubic-bezier(.45, 0, .1, 1) both; animation-delay: inherit; }
+.eq-a.play li .mv { animation-delay: calc(var(--i) * .85s + .12s); }
+@keyframes eq-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes eq-mv { from { color: var(--mid); transform: translateX(-1.6em); opacity: .2; } 60% { opacity: 1; } to { color: var(--fg); transform: none; } }
+.eq-steps li:not(:last-child) .katex-display { color: color-mix(in srgb, var(--fg) 62%, var(--bg)); }
+@media (prefers-reduced-motion: reduce) { .eq-a.play .eq-steps li, .eq-a.play .eq-ans, .eq-a.play .mv { animation: none; opacity: 1; } }
+
+/* Print them all: only the sheet of equations is printed */
+#eq-print { display: none; }
 @media print {
-  .tl-row, .tl-acts, .tl-form, .tt-subs, .tt-extra, .tt-per, .tl-in > .tt > .g, .tt > p.soft { display: none !important; }
-  .tl .big { font-size: 28px; } .tt-w { break-inside: avoid; }
+  html.eq-printing #app, html.eq-printing body > :not(#eq-print) { display: none !important; }
+  html.eq-printing #eq-print { display: block; color: #000; font-family: var(--f); }
+  #eq-print h1 { font-size: 22pt; letter-spacing: -.03em; margin: 0 0 6pt; } #eq-print h2 { font-size: 13pt; margin: 14pt 0 4pt; break-after: avoid; }
+  #eq-print .ep { break-inside: avoid; padding: 4pt 0 6pt; } #eq-print .ep-n { font-size: 10pt; margin: 0; color: #444; }
+  #eq-print .katex-display { margin: 2pt 0; text-align: left; } #eq-print .katex-display > .katex { text-align: left; font-size: 1.25em; } #eq-print .ep-w { font-size: 9pt; color: #444; margin: 0; }
 }
