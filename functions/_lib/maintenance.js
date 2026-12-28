@@ -46,25 +46,37 @@ export function maintenancePage(state) {
 ${ICON_LINKS}
 <link rel="stylesheet" href="/fonts.css?v=4">
 <style>
-:root { --bg: #fff; --ink: #000; --muted: #6b6b6b; color-scheme: light; }
-:root[data-theme="dark"] { --bg: #000; --ink: #fff; --muted: #969696; color-scheme: dark; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #000; --ink: #fff; --muted: #969696; color-scheme: dark; } }
+:root { --bg: #fff; --fg: #000; --mid: #6b6b6b; --m: 36px; --top: 80px; color-scheme: light; }
+:root[data-theme="dark"] { --bg: #000; --fg: #fff; --mid: #969696; color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #000; --fg: #fff; --mid: #969696; color-scheme: dark; } }
+@media (max-width: 759px) { :root { --m: 16px; --top: 52px; } }
 * { box-sizing: border-box; border-radius: 0; }
-body { margin: 0; min-height: 100vh; padding: 26px clamp(16px, 2.6vw, 36px) 40px; background: var(--bg); color: var(--ink); font: 500 16px/1.45 'Inter Tight', 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
-.logo { display: block; width: 44px; height: 44px; margin: 0 0 16vh -3px; } .jbr-ink { fill: var(--ink); } .jbr-ring { stroke: var(--ink); }
-h1 { font-size: clamp(40px, 6.8vw, 120px); font-weight: 500; line-height: 1.05; letter-spacing: -.055em; margin: 0 0 24px -.05em; max-width: 12em; text-wrap: balance; }
-p { color: var(--muted); margin: 0 0 14px; max-width: 60ch; } .ink { color: var(--ink); }
-a, button { display: inline-flex; align-items: center; min-height: 44px; font: inherit; color: var(--ink); background: none; border: 0; padding: 0; margin: 0 24px 0 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+html { background: var(--bg); }
+body { margin: 0; padding: 0 var(--m) 40px; background: var(--bg); color: var(--fg); font: 500 16px/1.45 'Inter Tight', 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+header { min-height: var(--top); display: flex; align-items: center; }
+header > a, header > span { display: flex; align-items: center; min-height: 44px; margin-left: -3px; } .logo { display: block; width: 44px; height: 44px; }
+.jbr-ink { fill: var(--fg); } .jbr-ring { stroke: var(--fg); }
+.big { font-size: clamp(44px, min(9vw, 17vh), 170px); line-height: 1.07; letter-spacing: -.055em; margin: 4vh 0 0 -.055em; }
+h1 { font: inherit; margin: 0; color: var(--mid); text-wrap: balance; }
+.big a, .big button { display: inline; font: inherit; letter-spacing: inherit; line-height: inherit; color: var(--fg); background: none; border: 0; padding: 0; text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; }
+@media (hover: hover) { .big:has(a:hover, button:hover) :is(a, button):not(:hover) { color: var(--mid); } }
+b { font-weight: 500; font-variant-numeric: tabular-nums; }
+p { color: var(--mid); margin: 28px 0 0; max-width: 40em; font-size: clamp(16px, 1.45vw, 22px); line-height: 1.3; }
+.ink { color: var(--fg); overflow-wrap: anywhere; }
+p a { display: inline-block; padding: 10px 0; color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
 </style></head>
 <body>
-<svg class="logo" viewBox="0 0 248 248" aria-hidden="true">${LOGO_PATHS}</svg>
+<header><span><svg class="logo" viewBox="0 0 248 248" aria-hidden="true">${LOGO_PATHS}</svg></span></header>
 <main>
-<h1>Down for maintenance</h1>
-<p>JB Revision is being updated with new questions and fixes. It'll be back in a few minutes, and this page will reload by itself when it is.</p>
+<div class="big">
+<h1>Down for maintenance.</h1>
+<button type="button" onclick="location.reload()">Try again</button>
+</div>
 ${state.message ? `<p class="ink">${esc(state.message)}</p>` : ''}
 ${state.until ? `<p class="clock-text ink" role="timer" aria-live="off">Back in about <b>--:--</b></p>` : ''}
-<button type="button" onclick="location.reload()">Try again</button><a href="/login?admin=1">Admin sign-in</a>
+<p>JB Revision is being updated with new questions and fixes. It'll be back in a few minutes, and this page will reload by itself when it is.</p>
+<p><a href="/login?admin=1">Admin sign-in</a></p>
 </main>
 <script>
 var until = ${state.until ? `Date.now() + ${Math.max(0, Number(state.until) - Date.now())}` : 'null'};  // server time, so a wrong device clock doesn't matter
