@@ -116,6 +116,24 @@ jobs:
           api -X PATCH "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" --data "$body" \
             | jq '{success, production_deployments_enabled: .result.source.config.production_deployments_enabled, preview: .result.source.config.preview_deployment_setting}'
 
+      - name: Cancel this project's queued Git builds
+        # Anything still waiting is this commit or an older one, and would replace the upload if it finished later.
+        if: steps.up.outcome == 'success'
+        continue-on-error: true
+        env:
+          ACCOUNT: ${{ steps.proj.outputs.account }}
+          PROJECT: ${{ steps.proj.outputs.name }}
+        run: |
+          set -euo pipefail
+          api() { curl -fsS -H "Authorization: Bearer $CF_TOKEN" "$@"; }
+          base="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT/deployments"
+          api "$base?per_page=25" | jq -r '.result[]
+              | select((.deployment_trigger.type // "") | startswith("github"))
+              | select(.latest_stage.name == "queued" or .latest_stage.status == "active") | .id' \
+            | while read -r id; do
+                if api -X POST "$base/$id/cancel" >/dev/null; then echo "Cancelled $id"; else echo "::warning::Couldn't cancel build $id"; fi
+              done
+
       - name: Record the deployment on the commit
         # The hub's deployment log (functions/_lib/deploylog.js) reads a check run called "Cloudflare Pages" with the
         # deployment's own address in its summary, the way Cloudflare's Git builds report.
