@@ -190,22 +190,51 @@
       'Total time spent is the time on the site plus the full length of every mock paper you printed or did before that.']);
     return rows;
   }
-  // the stats as a PDF (made here in the browser with pdf-lib, the copy the site already has for dark papers):
-  // everything for all subjects together, a table comparing subjects, then a section for each subject
-  function loadPdfLib() {
-    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  // the stats as a PDF (made here in the browser with pdf-lib), in the site's Plain look: black on white, one
+  // typeface at one weight, huge names, and figures in quiet columns. Subjects together first, then side by side,
+  // then a page for each.
+  function loadScript(src, name) {
+    if (window[name]) return Promise.resolve(window[name]);
     return new Promise(function (ok, no) {
       var sc = document.createElement('script');
-      sc.src = '/vendor/pdf-lib-1.17.1.min.js';
-      sc.onload = function () { window.PDFLib ? ok(window.PDFLib) : no(new Error('pdf-lib missing')); };
-      sc.onerror = function () { no(new Error('pdf-lib failed to load')); };
+      sc.src = src;
+      sc.onload = function () { window[name] ? ok(window[name]) : no(new Error(name + ' missing')); };
+      sc.onerror = function () { no(new Error(name + ' failed to load')); };
       document.head.appendChild(sc);
+    });
+  }
+  function loadPdfKit() {
+    return Promise.all([
+      loadScript('/vendor/pdf-lib-1.17.1.min.js', 'PDFLib'),
+      loadScript('/vendor/fontkit-1.1.1.min.js', 'fontkit'),
+      fetch('/fonts/inter-tight-500.ttf').then(function (r) { if (!r.ok) throw new Error('font'); return r.arrayBuffer(); }),
+      logoPng()
+    ]).then(function (r) { return { L: r[0], fontkit: r[1], font: r[2], logo: r[3] }; });
+  }
+  // the header's logo as a black picture (it is drawn with a mask, which PDF drawing has no equal for)
+  function logoPng() {
+    var svg = document.querySelector('#logo svg');
+    if (!svg) return Promise.resolve(null);
+    var copy = svg.cloneNode(true);
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); copy.setAttribute('width', '384'); copy.setAttribute('height', '384');
+    var ink = copy.querySelector('.jbr-ink'), ring = copy.querySelector('.jbr-ring');
+    if (ink) ink.setAttribute('fill', '#000');
+    if (ring) ring.setAttribute('stroke', '#000');
+    return new Promise(function (ok) {
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement('canvas'); c.width = c.height = 384;
+        c.getContext('2d').drawImage(img, 0, 0, 384, 384);
+        ok(c.toDataURL('image/png'));
+      };
+      img.onerror = function () { ok(null); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
     });
   }
   function downloadStats(btn, msg) {
     btn.disabled = true; msg.textContent = ' Making your PDF…';
     var time = fetch('/api/activity', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-    Promise.all([time, loadPdfLib()]).then(function (r) {
+    Promise.all([time, loadPdfKit()]).then(function (r) {
       return statsPdf(stats(S.get(), r[0]), r[1]);
     }).then(function (bytes) {
       var a = document.createElement('a');
@@ -218,9 +247,9 @@
       msg.textContent = ' Couldn\'t make the PDF. Check your connection and try again.';
     }).then(function () { btn.disabled = false; });
   }
-  function statsPdf(rows, L) {
+  function statsPdf(rows, kit) {
     // rows (from stats()): a header row, then a one-cell row naming each section, stat rows, and a note at the end
-    var cols = rows[0].slice(1), keys = [null].concat(cols.slice(1).map(function (name) {
+    var L = kit.L, cols = rows[0].slice(1), keys = [null].concat(cols.slice(1).map(function (name) {
       return Object.keys(META.subjects).filter(function (k) { return subj(k).subject === name; })[0];
     }));
     var secs = [], note = '';
@@ -233,110 +262,133 @@
       for (var i = 0; i < secs.length; i++) for (var j = 0; j < secs[i].rows.length; j++) if (secs[i].rows[j][0] === label) return secs[i].rows[j][c + 1];
       return '';
     }
-    function rgb(hex) { var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); var n = m ? parseInt(m[1], 16) : 0x555555; return L.rgb((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); }
-    // the standard PDF fonts only have Western European letters: anything else becomes a plain stand-in
-    function clean(t) { return String(t == null ? '' : t).replace(/[→]/g, '->').replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…]/g, '?'); }
 
     return L.PDFDocument.create().then(function (doc) {
-      return Promise.all([doc.embedFont(L.StandardFonts.Helvetica), doc.embedFont(L.StandardFonts.HelveticaBold)]).then(function (f) {
-        var R = f[0], Bd = f[1], W = 595.28, H = 841.89, M = 50, INK = L.rgb(0.07, 0.07, 0.08), MUTED = L.rgb(0.45, 0.45, 0.48), LINE = L.rgb(0.88, 0.88, 0.9);
-        var page = null, y = 0, n = 0;
-        function fit(t, font, size, w) {
+      doc.registerFontkit(kit.fontkit);
+      return Promise.all([doc.embedFont(kit.font, { features: { calt: false, liga: false, kern: false } }), kit.logo ? doc.embedPng(kit.logo) : null]).then(function (got) {
+        var F = got[0], logo = got[1], W = 595.28, H = 841.89, M = 40, COL = 130, X = M + COL;
+        var INK = L.rgb(0, 0, 0), MID = L.rgb(0.42, 0.42, 0.42);
+        var has = {}; F.getCharacterSet().forEach(function (c) { has[c] = 1; });
+        var page = null, y = 0, n = 0, where = '';
+        // the font only has Latin letters: anything else becomes a plain stand-in
+        function clean(t) { return Array.from(String(t == null ? '' : t).replace(/→/g, '->')).map(function (c) { return has[c.codePointAt(0)] ? c : '?'; }).join(''); }
+        // big type is set tight, as on the site
+        function track(size) { return size >= 60 ? -0.055 * size : size >= 24 ? -0.045 * size : size >= 14 ? -0.025 * size : -0.006 * size; }
+        function width(t, size) { return F.widthOfTextAtSize(t, size) + track(size) * t.length; }
+        function fit(t, size, w) {
           t = clean(t);
-          if (font.widthOfTextAtSize(t, size) <= w) return t;
-          while (t.length > 1 && font.widthOfTextAtSize(t + '…', size) > w) t = t.slice(0, -1);
+          if (width(t, size) <= w) return t;
+          while (t.length > 1 && width(t + '…', size) > w) t = t.slice(0, -1);
           return t + '…';
+        }
+        function wrap(t, size, w) {
+          var out = [], line = '';
+          clean(t).split(' ').forEach(function (word) {
+            if (line && width(line + ' ' + word, size) > w) { out.push(line); line = word; }
+            else line = line ? line + ' ' + word : word;
+          });
+          if (line) out.push(line);
+          return out;
         }
         function text(t, x, yy, o) {
           o = o || {};
-          var font = o.bold ? Bd : R, size = o.size || 10, s = o.w ? fit(t, font, size, o.w) : clean(t);
-          if (o.right) x -= font.widthOfTextAtSize(s, size);
-          page.drawText(s, { x: x, y: yy, size: size, font: font, color: o.color || INK });
+          var size = o.size || 11, s = o.w ? fit(t, size, o.w) : clean(t);
+          if (o.right) x -= width(s, size);
+          page.pushOperators(L.setCharacterSpacing(track(size)));
+          page.drawText(s, { x: x, y: yy, size: size, font: F, color: o.color || INK });
+          page.pushOperators(L.setCharacterSpacing(0));
         }
+        // the site's header: the logo, then where you are in grey
         function newPage() {
-          page = doc.addPage([W, H]); n++; y = H - M;
-          text('JB Revision · Your stats', M, 28, { size: 8, color: MUTED });
-          text('Page ' + n, W - M, 28, { size: 8, color: MUTED, right: true });
+          page = doc.addPage([W, H]); n++;
+          if (logo) page.drawImage(logo, { x: M - 3, y: H - 62, width: 34, height: 34 });
+          text('Your stats', X, H - 49, { size: 11, color: n > 1 ? MID : INK });
+          if (where) text(where, X + width('Your stats', 11) + 20, H - 49, { size: 11, w: 200 });
+          text(fmt(Date.now()), W - M, H - 49, { size: 11, color: MID, right: true });
+          text(String(n), W - M, 30, { size: 9, color: MID, right: true });
+          y = H - 92;
         }
-        function room(h) { if (y - h < M - 6) newPage(); }
-        function rule(yy, c) { page.drawLine({ start: { x: M, y: yy }, end: { x: W - M, y: yy }, thickness: 0.6, color: c || LINE }); }
-        function heading(t, color) {
-          room(60); y -= 10;
-          if (color) page.drawRectangle({ x: M, y: y - 1, width: 10, height: 10, color: color });
-          text(t, M + (color ? 16 : 0), y, { bold: true, size: 15 });
-          y -= 12;
-        }
+        function room(h) { if (y - h < 40) { newPage(); return true; } return false; }
+        // each section: its name in the small column at the left, its figures beside it
         function list(c) {
           secs.forEach(function (sec) {
             var rs = sec.rows.filter(function (r) { return r[c + 1] !== '' && r[c + 1] != null; });
             if (!rs.length) return;
-            room(46); y -= 14;
-            text(sec.name.toUpperCase(), M, y, { bold: true, size: 8, color: MUTED }); y -= 6; rule(y, INK); y -= 14;
-            rs.forEach(function (r) {
-              room(18);
-              var lw = Math.min(260, R.widthOfTextAtSize(clean(r[0]), 10));
-              text(r[0], M, y, { size: 10, w: 260 });
-              text(r[c + 1], W - M, y, { size: 10, bold: true, right: true, w: W - 2 * M - lw - 16 });
-              y -= 5; rule(y); y -= 11;
+            // a section stays on one page, its name wrapped in the small column
+            var named = wrap(sec.name, 10.5, COL - 16), lines = rs.map(function (r) {
+              var lw = Math.min(230, width(clean(r[0]), 10.5));
+              return wrap(r[c + 1], 10.5, W - M - X - lw - 20);
+            });
+            y -= 18; room(lines.reduce(function (a, v) { return a + 16 + (v.length - 1) * 13; }, 0) - 16);
+            named.forEach(function (t, i) { text(t, M, y - i * 13, { size: 10.5, color: MID }); });
+            rs.forEach(function (r, j) {
+              var v = lines[j];
+              room((v.length - 1) * 13);
+              text(r[0], X, y, { size: 10.5, w: 230 });
+              v.forEach(function (line, i) { text(line, W - M, y - i * 13, { size: 10.5, right: true }); });
+              y -= 16 + (v.length - 1) * 13;
             });
           });
         }
+        // a huge heading, as large as fits on one line
+        function title(t, max) {
+          var size = max;
+          while (size > 30 && width(clean(t), size) > W - 2 * M) size -= 2;
+          y -= size * 0.74;
+          text(t, M - size * 0.05, y, { size: size, w: W - 2 * M + size * 0.05 });
+          y -= size * 0.34;
+        }
 
-        // page 1: the title and all subjects together
+        // page 1: your subjects as the home page writes them, then everything together
         newPage();
-        text('Your stats', M, y - 22, { bold: true, size: 28 }); y -= 44;
-        text('Everything your saved progress can tell you, all time. Made ' + fmt(Date.now()) + '.', M, y, { size: 10.5, color: MUTED }); y -= 18;
-        heading('All subjects');
+        title('All time', 88);
+        var names = keys.slice(1).map(function (k) { return subj(k).subject; });
+        if (names.length) {
+          var size = names.length > 8 ? 26 : 34;
+          y -= 4;
+          wrap(names.join(', '), size, W - 2 * M).forEach(function (line) { y -= size * 0.82; text(line, M - size * 0.04, y, { size: size }); y -= size * 0.26; });
+          y -= 8;
+        }
         list(0);
 
-        // a table comparing your subjects
-        if (cols.length > 2) {
-          var T = [['Subject', 'Parts marked', 'Marks got', 'Papers', 'Best paper', 'Time spent']];
-          keys.slice(1).forEach(function (k, i) {
-            T.push([subj(k).subject, val('Question parts marked', i + 1), val('Share of marks got (all attempts)', i + 1) || '–',
-              val('Mock papers handed in', i + 1) + (+val('Past paper marks recorded', i + 1) ? ' + ' + val('Past paper marks recorded', i + 1) : ''),
-              (val('Best score', i + 1) || '–').replace(/ \(.*\)$/, ''), val('Total time spent', i + 1)]);
-          });
-          var cw = [150, 66, 62, 52, 85, W - 2 * M - 415], cx = [M];
-          cw.forEach(function (w, i) { cx.push(cx[i] + w); });
-          room(80); heading('By subject');
-          y -= 14;
-          T.forEach(function (r, ri) {
-            room(18);
-            if (ri) page.drawRectangle({ x: M, y: y - 1, width: 7, height: 7, color: rgb(subj(keys[ri]).color) });
-            r.forEach(function (v, ci) {
-              var head = !ri, x = cx[ci] + (ci === 0 && ri ? 12 : 0);
-              if (ci) text(v, cx[ci + 1] - 4, y, { size: head ? 8 : 9.5, bold: head, color: head ? MUTED : INK, right: true, w: cw[ci] - 6 });
-              else text(v, x, y, { size: head ? 8 : 9.5, bold: true, color: head ? MUTED : INK, w: cw[0] - 14 });
-            });
-            y -= 6; rule(y, ri ? LINE : INK); y -= 12;
-          });
+        // how it's worked out, under everything together
+        if (note) {
+          var lines = wrap(note, 9, W - M - X);
+          y -= 22; room(lines.length * 12);
+          lines.forEach(function (line) { text(line, X, y, { size: 9, color: MID }); y -= 12; });
         }
 
-        // how it's worked out
-        if (note) {
-          room(70); y -= 16;
-          var words = clean(note).split(' '), line = '';
-          words.forEach(function (w) {
-            if (R.widthOfTextAtSize(line + ' ' + w, 8.5) > W - 2 * M) { room(14); text(line, M, y, { size: 8.5, color: MUTED }); y -= 12; line = w; }
-            else line = line ? line + ' ' + w : w;
+        // your subjects side by side
+        if (cols.length > 2) {
+          var head = ['Parts', 'Marks got', 'Papers', 'Best paper', 'Time'], right = [X + 82, X + 148, X + 196, X + 290, W - M];
+          var heads = function () { head.forEach(function (h, i) { text(h, right[i], y, { size: 9, color: MID, right: true }); }); y -= 22; };
+          where = 'By subject'; newPage(); where = '';
+          title('By subject', 64); y -= 14; heads();
+          keys.slice(1).forEach(function (k, i) {
+            if (room(22)) heads();
+            var vals = [val('Question parts marked', i + 1), val('Share of marks got (all attempts)', i + 1) || '–',
+              val('Mock papers handed in', i + 1) + (+val('Past paper marks recorded', i + 1) ? ' + ' + val('Past paper marks recorded', i + 1) : ''),
+              (val('Best score', i + 1) || '–').replace(/ \(.*\)$/, ''), val('Total time spent', i + 1)];
+            text(subj(k).subject, M, y, { size: 14, w: right[0] - M - 34 });
+            var widths = [34, 56, 44, 88, 92];
+            vals.forEach(function (v, c) { text(v, right[c], y, { size: 11, right: true, w: widths[c] }); });
+            y -= 26;
           });
-          if (line) { room(14); text(line, M, y, { size: 8.5, color: MUTED }); }
         }
 
         // then each subject on its own (with only one subject, that's the same as all subjects)
         if (keys.length > 2) keys.slice(1).forEach(function (k, i) {
-          newPage();
-          heading(subj(k).subject, rgb(subj(k).color));
+          where = subj(k).subject; newPage();
+          title(subj(k).subject, 64);
           list(i + 1);
         });
+        where = '';
 
         doc.setTitle('JB Revision: your stats');
         return doc.save();
       });
     });
   }
-
 
   Promise.all([
     fetch('/study-meta.json', { credentials: 'same-origin' }).then(function (r) {
