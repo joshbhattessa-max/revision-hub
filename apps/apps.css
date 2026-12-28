@@ -198,3 +198,10 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
   .tl:has(.pt-lay) .tl-seg { gap: 0 12px; }
   .pt-t td.soft { font-size: 11px; } .pt-sym { font-size: 36px; }
 }
+
+/* Equations: Solver shows the boxes for values; tapping a letter rearranges for it */
+.eq-solver { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--s); cursor: pointer; } .eq-solver input { width: 18px; height: 18px; margin: 0; accent-color: var(--fg); }
+.eq-out:not(.solve) .eq-s, .eq-out:not(.solve) .eq-a { display: none; }
+.fx-e:has([data-v]) { cursor: pointer; } .fx-e [data-v] { border-radius: 3px; transition: background-color .3s ease; }
+:where(html:not(.still)) .fx-e [data-v]:hover { background-color: color-mix(in srgb, var(--fg) 9%, transparent); }
+.fx-e.eq-no { animation: eq-no .35s ease; } @keyframes eq-no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }

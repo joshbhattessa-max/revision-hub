@@ -127,6 +127,7 @@
     if (t.o === 'n') return t.v < 0 ? 4 : 9;
     return { v: 9, f: 9, '/': 9, '^': 8, '*': 5, neg: 4, '+': 3, '-': 3 }[t.o];
   }
+  var TAP = false;   // letters drawn so they can be tapped (the main equation only)
   function Tex(V) {
     function sym(n) { return n === 'pi' ? '\\pi' : V[n] ? V[n].tex : n; }
     function wordy(t) { t = un(t); return t.o === 'v' && /^\\text/.test(sym(t.n)) || t.o === 'n' && t.shown; }
@@ -136,7 +137,7 @@
       switch (t.o) {
         case 'hl': return '\\htmlClass{mv}{' + X(t.a) + '}';
         case 'n': return texNum(t.v);
-        case 'v': return sym(t.n);
+        case 'v': return TAP && V[t.n] ? '\\htmlData{v=' + t.n + '}{' + sym(t.n) + '}' : sym(t.n);
         case '+': return X(t.a) + (un(t.b).o === 'neg' ? ' - ' + P(un(t.b).a, 5) : ' + ' + X(t.b));
         case '-': return X(t.a) + ' - ' + P(t.b, 4);
         case '*':
@@ -354,7 +355,7 @@
     return kx;
   }
   function tex(src, big) {
-    try { return window.katex.renderToString(src, { displayMode: !!big, throwOnError: false, output: 'html', trust: function (c) { return c.command === '\\htmlClass'; }, strict: false }); } catch (err) { return esc(src); }
+    try { return window.katex.renderToString(src, { displayMode: !!big, throwOnError: false, output: 'html', trust: function (c) { return c.command === '\\htmlClass' || c.command === '\\htmlData'; }, strict: false }); } catch (err) { return esc(src); }
   }
   function words(s) { return String(s).split(/(\$[^$]+\$)/).map(function (x) { return /^\$.+\$$/.test(x) ? tex(x.slice(1, -1)) : esc(x); }).join(''); }
   function unit(u) { return u ? '\\ \\mathrm{' + u.replace(/%/g, '\\%').replace(/°/g, '^\\circ') + '}' : ''; }
@@ -498,11 +499,17 @@
     box.innerHTML = '<p class="soft">Loading…</p>';
     var unfit = null, re = null;
     katex().then(function () {
-      box.innerHTML = '<div class="tl-row">' + T.seg('sub', Object.keys(SUBJECTS).map(function (k) { return [k, k]; }), st.sub) + '<button type="button" class="tl-btn" data-a="print">Print</button></div>' +
+      box.innerHTML = '<div class="tl-row">' + T.seg('sub', Object.keys(SUBJECTS).map(function (k) { return [k, k]; }), st.sub) + '<label class="eq-solver"><input type="checkbox" data-a="solver"' + (st.solver ? ' checked' : '') + '> Solver</label><button type="button" class="tl-btn" data-a="print">Print</button></div>' +
         '<input class="tl-search" type="search" placeholder="Find an equation, e.g. power" aria-label="Find an equation" autocomplete="off"><div class="eq-out"></div>';
-      var out = $('.eq-out', box);
+      var out = $('.eq-out', box), target = null;
+      out.classList.toggle('solve', !!st.solver);
+      box.querySelector('[data-a=solver]').addEventListener('change', function (ev) {
+        st.solver = ev.target.checked; T.save('eq', st); out.classList.toggle('solve', st.solver);
+        var e = ALL.filter(function (x) { return x.id === open; })[0]; if (e) { lastKey = ''; work(e, true); }
+      });
+      function main(e) { if (e.more.tex) return tex(e.more.tex, true); TAP = true; var s = texEq(e, e.L, e.R); TAP = false; return tex(s, true); }
       function body(e) {
-        var h = '<div class="fx-b eq-b" data-id="' + esc(e.id) + '"><p class="fx-t">' + esc(e.name) + '</p><div class="fx-e eq-fit">' + tex(e.more.tex || texEq(e, e.L, e.R), true) + '</div>';
+        var h = '<div class="fx-b eq-b" data-id="' + esc(e.id) + '"><p class="fx-t">' + esc(e.name) + '</p><div class="fx-e eq-fit">' + main(e) + '</div>';
         if (e.note) h += '<p class="fx-w soft">' + words(e.note) + '</p>';
         if (!e.L) return h + '</div>';
         CUR = Tex(e.V);
@@ -522,7 +529,7 @@
           lastSec = head;
           return g + '<div class="fx-r' + (on ? ' on' : '') + '"><button type="button" class="fx-n" data-o="' + esc(e.id) + '" aria-expanded="' + on + '">' + esc(e.name) + '</button>' + (on && !SIDE.matches ? body(e) : '') + '</div>';
         }).join('') + (shown.length ? '</div>' : '<p class="soft">No equation matches that.</p>');
-        out.innerHTML = SIDE.matches ? '<div class="fx-lay"><div class="fx-list">' + names + '</div><aside class="fx-side">' + (sel ? body(sel) : '<p class="soft">Tap an equation. Fill in the values you know and leave one empty: it is worked out, and you see the equation rearranged for it.</p>') + '</aside></div>' : names;
+        out.innerHTML = SIDE.matches ? '<div class="fx-lay"><div class="fx-list">' + names + '</div><aside class="fx-side">' + (sel ? body(sel) : '<p class="soft">Tap an equation, then tap a letter in it to rearrange it for that letter. Tick Solver to put in the values you know: the one left empty is worked out.</p>') + '</aside></div>' : names;
         lastKey = '';
         if (sel) work(sel, true);
         fit(out);
@@ -609,9 +616,24 @@
           if (!last) { i++; timer = setTimeout(next, 1250); }
         })();
       }
-      function plain(e) { var el = $('.eq-b .fx-e', out); clearTimeout(timer); if (el && el.dataset.st) { morph(el, tex(e.more.tex || texEq(e, e.L, e.R), true)); el.dataset.st = ''; } }
+      function plain(e) { var el = $('.eq-b .fx-e', out); clearTimeout(timer); lastKey = ''; if (el && el.dataset.st) { morph(el, main(e)); el.dataset.st = ''; } }
+      // a letter tapped: the equation slides round to be about it, with no numbers
+      function about(e, k, quiet) {
+        var b = $('.eq-b', out), el = b && $('.fx-e', b); if (!el) return;
+        var key = 'r:' + e.id + ':' + k; if (key === lastKey) return;
+        lastKey = key; CUR = Tex(e.V);
+        var steps = un(e.L).o === 'v' && un(e.L).n === k ? [] : isolate(e.L, e.R, k);
+        if (!steps) { el.classList.remove('eq-no'); el.offsetWidth; el.classList.add('eq-no'); lastKey = ''; return; }
+        TAP = true;
+        var frames = steps.map(function (s) { return [CUR(s.L) + ' = ' + CUR(s.R)]; });
+        if (!frames.length) frames = [[CUR(e.L) + ' = ' + CUR(e.R)]];
+        TAP = false;
+        el.dataset.st = '1';
+        stage(el, frames, !quiet);
+      }
       function work(e, quiet) {
         var b = $('.eq-b', out), a = b && $('.eq-a', b); if (!a || !e.L) return;
+        if (!st.solver) { a.innerHTML = ''; if (target) about(e, target, quiet); else plain(e); return; }
         var known = {}, empty = [], bad = false;
         e.V._order.forEach(function (id) {
           if (e.more.only === id) { empty.push(id); return; }
@@ -620,11 +642,13 @@
           var x = read(raw); if (isNaN(x)) bad = true; known[id] = x;
         });
         if (bad) { plain(e); a.innerHTML = '<p class="soft">One of those isn’t a number.</p>'; lastKey = ''; return; }
+        if (empty.length !== 1 && target && empty.indexOf(target) >= 0) { a.innerHTML = ''; about(e, target, quiet); return; }
         if (empty.length !== 1) { plain(e); a.innerHTML = '<p class="soft">' + (empty.length ? 'Fill in all but one: the empty one is worked out.' : 'Leave one empty to work it out.') + '</p>'; lastKey = ''; return; }
         CUR = Tex(e.V);
         var k = empty[0], v = e.V[k], steps = isolate(e.L, e.R, k);
-        var key = e.id + ':' + k, again = key !== lastKey; lastKey = key;
-        var frames = steps ? steps.map(function (s) { return [CUR(s.L) + ' = ' + CUR(s.R)]; }) : [];
+        var key = e.id + ':' + k, again = key !== lastKey, shown = lastKey === 'r:' + e.id + ':' + k; lastKey = key;
+        // already rearranged for it (tapped): only the numbers go in
+        var frames = steps && !shown ? steps.map(function (s) { return [CUR(s.L) + ' = ' + CUR(s.R)]; }) : [];
         // the answer, with the numbers put in
         var ans = [], lines = [];
         [[e.L, e.R], e.L2 ? [e.L2, e.R2] : null].forEach(function (pair) {
@@ -647,8 +671,30 @@
       box.querySelector('.tl-search').addEventListener('input', function (ev) { q = ev.target.value.trim().toLowerCase(); draw(); });
       T.onSeg(box, function (k, v) { st.sub = v; T.save('eq', st); open = null; draw(); });
       out.addEventListener('click', function (ev) {
+        // a tapped letter: by where the tap is, as KaTeX's fraction parts lie over each other
+        var t = null, fe = ev.target.closest('.fx-e');
+        if (fe) {
+          var best = 1e9;
+          $$('.eq-f:not(.eq-gone) [data-v], :scope > .katex-display [data-v]', fe).forEach(function (v) {
+            $$('span', v).concat([v]).forEach(function (g) {
+              if (g.firstElementChild) return;
+              var r = g.getBoundingClientRect(), pad = 6;
+              if (ev.clientX >= r.left - pad && ev.clientX <= r.right + pad && ev.clientY >= r.top - pad && ev.clientY <= r.bottom + pad) {
+                var d = Math.abs(ev.clientX - (r.left + r.right) / 2) + Math.abs(ev.clientY - (r.top + r.bottom) / 2);
+                if (d < best) { best = d; t = v; }
+              }
+            });
+          });
+        }
+        if (t) {
+          var e = ALL.filter(function (x) { return x.id === open; })[0]; if (!e || !e.V[t.dataset.v]) return;
+          target = t.dataset.v;
+          if (st.solver) { vals[target] = ''; var i = $('.eq-s input[name="' + target + '"]', out); if (i) i.value = ''; }
+          work(e);
+          return;
+        }
         var n = ev.target.closest('.fx-n'); if (!n) return;
-        open = open === n.dataset.o ? null : n.dataset.o; vals = {}; draw();
+        open = open === n.dataset.o ? null : n.dataset.o; vals = {}; target = null; lastKey = ''; draw();
         var f = $('.eq-s input', out); if (f && !matchMedia('(hover: none)').matches) f.focus({ preventScroll: true });
       });
       out.addEventListener('input', function (ev) {
