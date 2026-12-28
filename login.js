@@ -78,7 +78,6 @@
         if (!/^\/(?!\/)/.test(next)) next = '/';
         // a new account checks its email address first
         if (d.verify) { location.replace('/verify?next=' + encodeURIComponent(next)); return; }
-        // the home page says hello once, just after signing in
         location.replace(next);
       })
       .catch(function (e2) {
