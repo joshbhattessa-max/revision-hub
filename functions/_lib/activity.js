@@ -16,7 +16,7 @@ export const KEEP_DAYS = 90;
 export const SITES = { chemistry: 'Chemistry', biology: 'Biology', physics: 'Physics', maths: 'Maths', geography: 'Geography',
   'computer-science': 'Computer Science', spanish: 'Spanish',
   'english-language': 'English Language', 'english-literature': 'English Literature',
-  history: 'History', 'religious-studies': 'Religion and Philosophy', pe: 'Sports Science (PE)', 'design-technology': 'Design and Technology', french: 'French' };
+  history: 'History', 'religious-studies': 'Religion and Philosophy', pe: 'Sports Science', 'design-technology': 'Design and Technology', french: 'French' };
 
 // longer than this and the timing doesn't count (the stats page says how many were discarded)
 export const LIMITS = { mock: 3 * 864e5, q: 60 * 60000 };
