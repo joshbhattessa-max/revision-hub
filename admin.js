@@ -106,41 +106,57 @@
   (function tick() { document.getElementById('sys-utc').textContent = iso(Date.now() + sysSkew); setTimeout(tick, 1000); })();
 
   // ------------------------------------------------------------------ sections, in the frame of the whole site (plain.js)
-  // /admin: the sections in large words; /admin#<section>: they stand small at the left of the section, as everywhere
-  // else on the site. The parts of the page are kept in #keep between frames, so what is wired to them stays.
+  // Every list of choices is a column, and each choice opens the next one to its right, as on the rest of the site:
+  // /admin lists the sections; #accounts lists the accounts; #accounts/<id> lists what can be done to one;
+  // #accounts/<id>/<action> does it. What was chosen on the way stands small at the left, or in the path at the top.
+  // The parts of the page are kept in #keep between frames, so what is wired to them stays.
   var PL = window.JBR_PLAIN, app = document.getElementById('app'), keep = document.getElementById('keep');
-  var TABS = ['accounts', 'replies', 'activity', 'sessions', 'content', 'updates', 'maintenance', 'usage'], current = null;
+  var TABS = ['accounts', 'replies', 'activity', 'sessions', 'content', 'updates', 'maintenance', 'usage'], current = null, route = [];
   var LABEL = { accounts: 'Accounts', replies: 'Replies', activity: 'Activity', sessions: 'Sessions', content: 'Home page', updates: 'Update notes', maintenance: 'Site status', usage: 'Visitors' };
   var KEEP = ['.notice', '.top-actions', '.help', '.reqlog'].map(function (s) { return keep.querySelector(s); }), replyN = 0;
+  // a section that goes deeper: VIEWS[section](the rest of the address) -> { name, cls, cols, fill(its element) }
+  var VIEWS = {};
+  function hash(parts) { return '#' + parts.map(encodeURIComponent).join('/'); }
+  function parse() {
+    return location.hash.slice(1).split('/').filter(Boolean).map(function (p) { try { return decodeURIComponent(p); } catch (e) { return p; } });
+  }
+  function loading(name, what) { return { name: name, fill: function (s) { s.innerHTML = '<p class="muted">GET /api/admin/' + esc(what) + ' …</p>'; } }; }
+  function list(rows) { return rows.length ? '<div class="body">' + PL.rows(rows) + '</div>' : ''; }
   // unsaved edits on hub.json or the update list: ask before leaving them
   function unsaved() { return current === 'content' ? dirty : current === 'updates' ? upDirty : false; }
-  function draw(name) {
+  function draw() {
+    var name = current;
     KEEP.concat(TABS.map(function (n) { var t = document.getElementById('tab-' + n); t.hidden = true; return t; })).forEach(function (e) { keep.appendChild(e); });
     var rows = TABS.map(function (n, i) { return { t: LABEL[n], v: n === 'replies' && replyN ? replyN : null, href: '#' + n, on: n === name, x: 'title="key ' + (i + 1) + '"' }; });
-    var help = KEEP[2], notice = KEEP[0], o = { app: app, site: ' ', foots: ' ', all: '/', key: 'admin:' + (name || '') };
-    if (!name) { o.name = 'Admin'; o.mainCls = 'X list'; o.main = [PL.el('<div class="body">' + PL.rows(rows) + '</div>'), notice, help]; }
+    var help = KEEP[2], notice = KEEP[0], v = null, sec = null;
+    var o = { app: app, site: ' ', foots: ' ', root: { t: 'Admin', href: '#' }, key: 'admin:' + route.join('/') };
+    if (!name) { o.name = 'Admin'; o.mainCls = 'X list'; o.main = [PL.el(list(rows)), notice, help]; }
     else {
-      var sec = document.getElementById('tab-' + name); sec.hidden = false;
-      o.ownTitle = true; o.main = [notice, sec]; o.up = { t: 'Admin', href: '#' };
-      o.cols = [{ name: 'Admin', rows: rows, crumb: { t: 'Admin', href: '#' } }];
+      sec = document.getElementById('tab-' + name); sec.hidden = false;
+      o.cols = [{ name: 'Admin', rows: rows, crumb: { t: LABEL[name], href: '#' + name } }];
+      v = VIEWS[name] ? VIEWS[name](route.slice(1)) : null;
+      if (v) { o.name = v.name; o.mainCls = v.cls || ''; o.cols = o.cols.concat(v.cols || []); } else o.ownTitle = true;
+      o.main = [notice, sec];
     }
     var pg = PL.frame(o);
     pg.querySelector('#site').appendChild(KEEP[1]);
     pg.querySelector('.pl-foot').replaceWith(KEEP[3]);
-    document.title = (name ? LABEL[name] + ' · ' : '') + 'Admin · JB Revision';
+    document.title = (v && v.name ? v.name + ' · ' : name ? LABEL[name] + ' · ' : '') + 'Admin · JB Revision';
+    if (v && v.fill) v.fill(sec);
   }
-  function show(name) {
-    if (name && TABS.indexOf(name) < 0) name = null;
+  function show() {
+    var r = parse(), name = TABS.indexOf(r[0]) >= 0 ? r[0] : null;
+    if (!name) r = [];
     if (name !== current && unsaved() && !confirm('You have changes on this tab that are not saved yet. Leave without saving?')) {
-      history.replaceState(null, '', current ? '#' + current : location.pathname); return;
+      history.replaceState(null, '', route.length ? hash(route) : location.pathname); return;
     }
-    if (name === 'content' && current !== 'content') loadContent();
-    var was = current;
-    current = name;
-    if ((location.hash.slice(1) || null) !== name) history.pushState(null, '', name ? '#' + name : location.pathname);
-    draw(name);
-    if (name !== was) window.scrollTo(0, 0);
-    say('');
+    var was = current, same = r.join('/') === route.join('/');
+    current = name; route = r;
+    if (name === 'content' && was !== 'content') loadContent();
+    if (name !== was) say('');
+    draw();
+    if (!same) window.scrollTo(0, 0);
+    if (name === was) return;
     if (name === 'sessions') loadSessions();
     if (name === 'activity') loadActivity(); else stopActivity();
     if (name === 'accounts') loadAccounts();
@@ -149,8 +165,9 @@
     if (name === 'maintenance') loadMaintenance();
     if (name === 'usage') loadUsage();
   }
-  window.addEventListener('hashchange', function () { show(location.hash.slice(1) || null); });
-  window.addEventListener('popstate', function () { if ((location.hash.slice(1) || null) !== current) show(location.hash.slice(1) || null); });
+  // go to a page from code (after something is done): the address changes and the page follows it
+  function open(parts) { var h = hash(parts); if (location.hash === h) show(); else location.hash = h; }
+  window.addEventListener('hashchange', show);
   // the count of new replies beside its section
   function replyCount(n) {
     replyN = n;
@@ -159,11 +176,25 @@
     v.textContent = n || ''; v.hidden = !n;
   }
 
+  // Site status: its three switches, one to a page
+  var MT = [['break', 'Short break', 'maint-box'], ['takedown', 'Take the site down', 'takedown-box'], ['papers', 'Past paper files', 'papers-box']];
+  VIEWS.maintenance = function (r) {
+    var part = MT.filter(function (m) { return m[0] === r[0]; })[0];
+    var rows = MT.map(function (m) { return { t: m[1], href: hash(['maintenance', m[0]]), on: part === m }; });
+    function only(s, box) {
+      var l = s.querySelector('.mt-list'); if (!l) { l = document.createElement('div'); l.className = 'mt-list'; s.appendChild(l); }
+      Array.prototype.forEach.call(s.children, function (e) { e.hidden = box ? e.id !== box : /-box$/.test(e.id) || e.tagName === 'H2'; });
+      l.innerHTML = box ? '' : list(rows);
+    }
+    if (!part) return { name: 'Site status', cls: 'M list', fill: function (s) { only(s, null); } };
+    return { name: part[1], cols: [{ name: 'Site status', rows: rows, crumb: { t: part[1], href: hash(['maintenance', part[0]]) } }], fill: function (s) { only(s, part[2]); } };
+  };
+
   // keys 1-8 switch tab, unless you're typing in a box
   document.addEventListener('keydown', function (e) {
     var t = e.target, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
     if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    var n = +e.key; if (n >= 1 && n <= TABS.length) show(TABS[n - 1]);
+    var n = +e.key; if (n >= 1 && n <= TABS.length) open([TABS[n - 1]]);
   });
 
   // on a phone each table row becomes a card, with the column name before each value
@@ -181,7 +212,7 @@
   // ------------------------------------------------------------------ activity
   // what each account opens and when (activity.js on every signed-in page -> /api/activity, kept in the ACTIVITY_DB
   // database); the list refreshes itself every 30 seconds while this tab is open
-  var actbox = document.getElementById('tab-activity'), adays = 7, aopen = null, atimer = null, asites = {};
+  var adays = 7, atimer = null, asites = {};
   function ago(t) {
     var s = Math.round((Date.now() - t) / 1000);
     if (s < 86400) return 't-' + s + 's';
@@ -200,77 +231,83 @@
     return name ? name + ' · ' + t : t;
   }
   function stopActivity() { clearInterval(atimer); atimer = null; }
+  var actData = null, actPeople = {};
   function loadActivity() {
-    if (!actbox.querySelector('.act-list')) actbox.innerHTML = '<div class="act-list"><p class="muted">GET /api/admin/activity …</p></div><div class="act-detail"></div>';
     drawActivity();
     stopActivity();
     atimer = setInterval(function () { if (!document.hidden) drawActivity(); }, 30000);
   }
+  // the list of people stays current; a page further in isn't redrawn under you
   function drawActivity() {
-    var list = actbox.querySelector('.act-list');
     api('GET', 'activity').then(function (a) {
-      if (!a.setup) {
-        stopActivity();
-        list.innerHTML = '<h2>E_NO_BINDING: ACTIVITY_DB</h2><p>It\'s kept in a free Cloudflare D1 database. Once:</p><ol>' +
-          '<li>In the Cloudflare dashboard go to <i>Storage &amp; Databases</i> → <i>D1 SQL database</i> → <i>Create</i>, and name it <code>hub-activity</code>.</li>' +
-          '<li>In the hub\'s Pages project go to <i>Settings</i> → <i>Bindings</i> → <i>Add</i> → <i>D1 database</i>. Name it <code>ACTIVITY_DB</code> and pick <code>hub-activity</code>.</li>' +
-          '<li>Go to <i>Deployments</i> and press <i>Retry deployment</i> on the latest one.</li></ol><p class="muted">The tables are made by themselves the first time someone opens a page.</p>';
-        return;
-      }
-      asites = a.sites || {};
-      var people = a.people, on = people.filter(function (p) { return p.t && Date.now() - p.t < 3 * 60000; }).length;
-      list.innerHTML = '<h2>activity_log [' + people.length + ']</h2><p class="muted">rows=' + people.length + ' active_3m=' + on + ' retention=' + a.keepDays + 'd poll=30s source=D1:ACTIVITY_DB</p>' +
-        '<p>LIVE = on the site in the last 3 minutes. Press <i>trace</i> for one person\'s papers, mocks and every page they opened. <button type="button" class="act-refresh">refresh</button></p>' +
-        '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>account_id</th><th>username</th><th>last_page</th><th>last_seen</th><th class="num">hits_24h</th><th>ua</th><th></th></tr></thead><tbody>' +
-        people.map(function (p) {
-          var live = p.t && Date.now() - p.t < 3 * 60000;
-          return '<tr' + (aopen === p.account ? ' class="act-sel"' : '') + '><td><code>' + esc(p.account) + '</code></td><td>' + esc(p.username) +
-            (p.role === 'admin' ? ' <span class="muted">[admin]</span>' : p.role === 'key' ? ' <span class="muted">[key]</span>' : p.role === 'gone' ? ' <span class="muted">[deleted]</span>' : '') + '</td>' +
-            '<td>' + (p.t ? '<a href="' + esc(p.page) + '" target="_blank" rel="noopener">' + esc(pageLabel(p)) + '</a>' +
-              (live && p.since ? '<br><span class="muted">dwell=' + Math.max(1, Math.round((Date.now() - p.since) / 1000)) + 's</span>' : '') : '<span class="muted">null</span>') + '</td>' +
-            '<td>' + (p.t ? (live ? '<span class="act-live">LIVE</span> ' : '') + esc(iso(p.t)) : '<span class="muted">null</span>') + '</td>' +
-            '<td class="num">' + (p.today || 0) + '</td><td>' + (p.device ? '<span title="' + esc(p.device) + '">' + esc(device(p.device)) + '</span>' : '') + '</td>' +
-            '<td>' + (p.t ? '<button type="button" class="act-open" data-id="' + esc(p.account) + '" data-name="' + esc(p.username) + '">trace</button>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
-      list.querySelector('.act-refresh').addEventListener('click', drawActivity);
-      Array.prototype.forEach.call(list.querySelectorAll('.act-open'), function (b) {
-        b.addEventListener('click', function () { openPerson(b.getAttribute('data-id'), b.getAttribute('data-name'), true); });
-      });
+      var first = !actData; actData = a; asites = a.sites || {};
+      if (!a.setup) stopActivity();
+      if (current === 'activity' && (first || route.length < 2)) draw();
     }).catch(function (e) { say(e.message, true); });
   }
-  function openPerson(id, name, scroll) {
-    aopen = id;
-    Array.prototype.forEach.call(actbox.querySelectorAll('.act-open'), function (b) { b.closest('tr').classList.toggle('act-sel', b.getAttribute('data-id') === id); });
-    var box = actbox.querySelector('.act-detail');
-    box.innerHTML = '<p class="muted">GET /api/admin/activity/' + esc(id) + ' …</p>';
-    api('GET', 'activity/' + encodeURIComponent(id) + '?days=' + adays).then(function (a) {
-      var head = '<div class="arow act-head"><h2 class="grow">trace: ' + esc(name) + ' <code class="muted">' + esc(id) + '</code></h2><label class="muted">window <select class="act-days">' +
-        [1, 7, 30, 90].map(function (n) { return '<option value="' + n + '"' + (n === adays ? ' selected' : '') + '>' + n + 'd</option>'; }).join('') +
-        '</select></label><button type="button" class="act-close">close trace</button></div>';
-      var papers = '<h3>papers [' + a.papers.length + ']</h3>' + (a.papers.length ? '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>paper</th><th>site</th><th class="num">q_opened</th><th>first_seen</th><th>last_seen</th></tr></thead><tbody>' +
-        a.papers.map(function (p) { return '<tr><td>' + esc(p.paper) + '</td><td>' + esc(p.site) + '</td><td class="num">' + p.questions + '</td><td>' + esc(when(p.first)) + '</td><td>' + esc(when(p.last)) + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' : '<p class="muted">0 rows</p>');
-      var mocks = '<h3>mocks_submitted [' + a.mocks.length + ']</h3>' + (a.mocks.length ? '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>ts</th><th>site</th><th>board</th><th class="num">score</th><th class="num">pct</th><th>grade</th><th class="num">t_used</th></tr></thead><tbody>' +
-        a.mocks.map(function (m) { return '<tr><td>' + esc(when(m.t)) + '</td><td>' + esc(m.s) + '</td><td>' + esc(m.board) + '</td><td class="num">' + esc(m.got) + '/' + esc(m.max) + '</td><td class="num">' + (m.pct != null ? esc(m.pct) : '-') + '</td><td>' + esc(m.grade || '-') + '</td><td class="num">' + (m.used != null ? esc(m.used) + (m.minutes ? '/' + esc(m.minutes) : '') + 'min' : '-') + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' : '<p class="muted">0 rows</p>');
+  var ACT_SETUP = '<p><b>E_NO_BINDING: ACTIVITY_DB</b></p><p>It\'s kept in a free Cloudflare D1 database. Once:</p><ol>' +
+    '<li>In the Cloudflare dashboard go to <i>Storage &amp; Databases</i> → <i>D1 SQL database</i> → <i>Create</i>, and name it <code>hub-activity</code>.</li>' +
+    '<li>In the hub\'s Pages project go to <i>Settings</i> → <i>Bindings</i> → <i>Add</i> → <i>D1 database</i>. Name it <code>ACTIVITY_DB</code> and pick <code>hub-activity</code>.</li>' +
+    '<li>Go to <i>Deployments</i> and press <i>Retry deployment</i> on the latest one.</li></ol><p class="muted">The tables are made by themselves the first time someone opens a page.</p>';
+  function live(p) { return p.t && Date.now() - p.t < 3 * 60000; }
+  // #activity: everyone; #activity/<account>: what there is about them; #activity/<account>/<part>: that part
+  VIEWS.activity = function (r) {
+    if (!actData) return loading('Activity', 'activity');
+    if (!actData.setup) return { name: 'Activity', fill: function (s) { s.innerHTML = ACT_SETUP; } };
+    var people = actData.people;
+    var rows = people.map(function (p) {
+      return { t: p.username + (p.role === 'admin' ? ' [admin]' : p.role === 'key' ? ' [key]' : p.role === 'gone' ? ' [deleted]' : ''),
+        v: p.t ? (live(p) ? 'LIVE · ' + pageLabel(p) : ago(p.t)) : 'null', href: hash(['activity', p.account]), on: r[0] === p.account };
+    });
+    if (!r[0]) return { name: 'Activity', cls: 'M list', fill: function (s) {
+      s.innerHTML = '<p class="muted">rows=' + people.length + ' active_3m=' + people.filter(live).length + ' retention=' + actData.keepDays + 'd poll=30s source=D1:ACTIVITY_DB</p>' + list(rows);
+    } };
+    var id = r[0], p = people.filter(function (x) { return x.account === id; })[0], nm = p ? p.username : id;
+    var cols = [{ name: 'People', rows: rows, crumb: { t: nm, href: hash(['activity', id]) } }];
+    var d = actPeople[id];
+    if (!d || d.days !== adays) {
+      api('GET', 'activity/' + encodeURIComponent(id) + '?days=' + adays).then(function (a) {
+        actPeople[id] = { days: adays, a: a };
+        if (current === 'activity' && route[1] === id) draw();
+      }).catch(function (e) { say(e.message, true); });
+      var l = loading(nm, 'activity/' + id); l.cols = cols; return l;
+    }
+    var a = d.a, subs = Object.keys(a.marked);
+    var PARTS = [['pages', 'Pages opened', a.events.length], ['papers', 'Papers', a.papers.length], ['mocks', 'Mocks handed in', a.mocks.length],
+      ['marked', 'Questions marked', subs.reduce(function (n, s) { return n + a.marked[s].n; }, 0)]];
+    var part = PARTS.filter(function (x) { return x[0] === r[1]; })[0];
+    var prow = PARTS.map(function (x) { return { t: x[1], v: x[2], href: hash(['activity', id, x[0]]), on: part === x }; });
+    if (!part) return { name: nm, cls: 'M list', cols: cols, fill: function (s) {
+      s.innerHTML = '<p class="muted">uid=' + esc(id) + (p && p.t ? ' last_seen=' + esc(iso(p.t)) : '') + (p && p.device ? ' ua=' + esc(device(p.device)) : '') + (p && p.today ? ' hits_24h=' + p.today : '') + '</p>' +
+        list(prow) + '<p><label class="muted">window <select class="act-days">' +
+        [1, 7, 30, 90].map(function (n) { return '<option value="' + n + '"' + (n === adays ? ' selected' : '') + '>' + n + 'd</option>'; }).join('') + '</select></label></p>';
+      s.querySelector('.act-days').addEventListener('change', function (e) { adays = +e.target.value; draw(); });
+    } };
+    cols.push({ name: nm, rows: prow, crumb: { t: part[1], href: hash(['activity', id, part[0]]) } });
+    return { name: part[1], cols: cols, fill: function (s) { s.innerHTML = '<p class="muted">' + esc(nm) + ', last ' + adays + 'd</p>' + activityPart(part[0], a); } };
+  };
+  function activityPart(k, a) {
+    if (k === 'papers') return a.papers.length ? '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>paper</th><th>site</th><th class="num">q_opened</th><th>first_seen</th><th>last_seen</th></tr></thead><tbody>' +
+      a.papers.map(function (p) { return '<tr><td>' + esc(p.paper) + '</td><td>' + esc(p.site) + '</td><td class="num">' + p.questions + '</td><td>' + esc(when(p.first)) + '</td><td>' + esc(when(p.last)) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '<p class="muted">0 rows</p>';
+    if (k === 'mocks') return a.mocks.length ? '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>ts</th><th>site</th><th>board</th><th class="num">score</th><th class="num">pct</th><th>grade</th><th class="num">t_used</th></tr></thead><tbody>' +
+      a.mocks.map(function (m) { return '<tr><td>' + esc(when(m.t)) + '</td><td>' + esc(m.s) + '</td><td>' + esc(m.board) + '</td><td class="num">' + esc(m.got) + '/' + esc(m.max) + '</td><td class="num">' + (m.pct != null ? esc(m.pct) : '-') + '</td><td>' + esc(m.grade || '-') + '</td><td class="num">' + (m.used != null ? esc(m.used) + (m.minutes ? '/' + esc(m.minutes) : '') + 'min' : '-') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '<p class="muted">0 rows</p>';
+    if (k === 'marked') {
       var subs = Object.keys(a.marked);
-      var marked = '<h3>marked_total</h3>' + (subs.length ? '<p class="mono">' + subs.map(function (s) { return esc(s) + '=' + a.marked[s].n + (a.marked[s].last ? ' (last ' + esc(iso(a.marked[s].last)) + ')' : ''); }).join('<br>') + '</p>' : '<p class="muted">0 rows</p>');
-      // the timeline, a day at a time, newest first
-      var byDay = [], cur = null;
-      a.events.forEach(function (e) {
-        var d = new Date(e.t).toDateString();
-        if (!cur || cur.d !== d) byDay.push(cur = { d: d, t: e.t, list: [] });
-        cur.list.push(e);
-      });
-      var timeline = '<h3>events [' + a.events.length + ']</h3>' + (byDay.length ? byDay.map(function (g) {
-        return '<h4>' + esc(new Date(g.t).toISOString().slice(0, 10)) + ' <span class="muted">n=' + g.list.length + '</span></h4>' +
-          '<ol class="act-tl">' + g.list.map(function (e) { return '<li><time>' + esc(hhmm(e.t)) + '</time><a href="' + esc(e.page) + '" target="_blank" rel="noopener">' + esc(e.page) + '</a> <span class="muted">' + esc(pageLabel(e)) + '</span></li>'; }).join('') + '</ol>';
-      }).join('') + (a.events.length >= 1000 ? '<p class="muted">truncated: limit=1000</p>' : '') : '<p class="muted">0 rows</p>');
-      box.innerHTML = head + papers + mocks + marked + timeline;
-      box.querySelector('.act-days').addEventListener('change', function (e) { adays = +e.target.value; openPerson(id, name); });
-      box.querySelector('.act-close').addEventListener('click', function () { aopen = null; box.innerHTML = ''; drawActivity(); });
-      if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }).catch(function (e) { box.innerHTML = ''; say(e.message, true); });
+      return subs.length ? '<p class="mono">' + subs.map(function (s) { return esc(s) + '=' + a.marked[s].n + (a.marked[s].last ? ' (last ' + esc(iso(a.marked[s].last)) + ')' : ''); }).join('<br>') + '</p>' : '<p class="muted">0 rows</p>';
+    }
+    // the pages, a day at a time, newest first
+    var byDay = [], cur = null;
+    a.events.forEach(function (e) {
+      var d = new Date(e.t).toDateString();
+      if (!cur || cur.d !== d) byDay.push(cur = { d: d, t: e.t, list: [] });
+      cur.list.push(e);
+    });
+    return byDay.length ? byDay.map(function (g) {
+      return '<h4>' + esc(new Date(g.t).toISOString().slice(0, 10)) + ' <span class="muted">n=' + g.list.length + '</span></h4>' +
+        '<ol class="act-tl">' + g.list.map(function (e) { return '<li><time>' + esc(hhmm(e.t)) + '</time><a href="' + esc(e.page) + '" target="_blank" rel="noopener">' + esc(e.page) + '</a> <span class="muted">' + esc(pageLabel(e)) + '</span></li>'; }).join('') + '</ol>';
+    }).join('') + (a.events.length >= 1000 ? '<p class="muted">truncated: limit=1000</p>' : '') : '<p class="muted">0 rows</p>';
   }
 
   // ------------------------------------------------------------------ usage statistics
@@ -441,37 +478,48 @@
   }
 
   // ------------------------------------------------------------------ sessions
-  var sbox = document.getElementById('tab-sessions'), timer = null, autoLeft = 20;
+  var timer = null, autoLeft = 20, sessList = null;
+  // a session is named in the address by the start of its id only (the whole id is a sign-in)
+  function sid(s) { return String(s.id).slice(0, 10); }
   function loadSessions(auto) {
     clearTimeout(timer);
     if (auto !== true) autoLeft = 20;
-    api('GET', 'sessions').then(function (list) {
-      sbox.innerHTML = '<h2>sessions [' + list.length + ']</h2>' +
-        '<p class="muted">active_sessions=' + list.length + ' max_ttl=21600s store=kv auto_refresh=60s (' + autoLeft + ' left)</p>' +
-        '<p>Each row is one signed-in browser. A sign-in lasts 6 hours. <i>revoke</i> signs that browser out (they can sign back in).</p>' +
-        '<p><button type="button" class="refresh">refresh</button> <button type="button" class="all"' + (list.length > 1 ? '' : ' disabled') + '>revoke --all --except-self: sign everyone else out</button></p>' +
-        '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>sid</th><th>account</th><th>iat</th><th>exp</th><th>ua</th><th>geo</th><th>ip</th><th></th></tr></thead><tbody>' +
-        list.map(function (s) {
-          return '<tr><td><code>' + esc(String(s.id).slice(0, 10)) + '…</code></td><td>' + esc(s.account) + '</td><td>' + when(s.created) + '</td><td>' + left(s.expires) + '</td><td><span title="' + esc(s.device) + '">' + esc(device(s.device)) +
-            '</span></td><td>' + esc(s.country || '-') + '</td><td><code>' + esc(s.ip || '-') + '</code></td><td>' +
-            (s.current ? '<span class="muted">self</span>' : '<button type="button" class="end" data-t="' + esc(s.id) + '" data-a="' + esc(s.account) + '">revoke</button>') + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
-      sbox.querySelector('.refresh').addEventListener('click', loadSessions);
-      sbox.querySelector('.all').addEventListener('click', function () {
-        if (confirm('Sign out every other browser (' + (list.length - 1) + ')? You stay signed in here.')) api('POST', 'sessions/end', { everyoneElse: true }).then(function (d) { say('revoked=' + d.ended); loadSessions(); }).catch(function (e) { say(e.message, true); });
-      });
-      Array.prototype.forEach.call(sbox.querySelectorAll('.end'), function (b) {
-        b.addEventListener('click', function () {
-          if (!confirm('Sign ' + b.getAttribute('data-a') + ' out on this browser?')) return;
-          api('POST', 'sessions/end', { id: b.getAttribute('data-t') }).then(function () { say('revoked=1'); loadSessions(); }).catch(function (e) { say(e.message, true); });
-        });
-      });
+    return api('GET', 'sessions').then(function (l) {
+      var first = !sessList; sessList = l;
+      if (current === 'sessions' && (first || route.length < 2)) draw();
       // keep the list current while it's on screen (a limited number of times: Cloudflare's free plan allows 1,000 lookups a day)
       timer = setTimeout(function () {
-        if (!sbox.hidden && !document.hidden && autoLeft-- > 0) loadSessions(true);
+        if (current === 'sessions' && !document.hidden && autoLeft-- > 0) loadSessions(true);
       }, 60000);
     }).catch(function (e) { say(e.message, true); });
   }
+  // #sessions: every signed-in browser; #sessions/<id>: one, and signing it out
+  VIEWS.sessions = function (r) {
+    if (!sessList) return loading('Sessions', 'sessions');
+    var rows = sessList.map(function (s) { return { t: s.account + (s.current ? ' (this browser)' : ''), v: device(s.device) + (s.country ? ' · ' + s.country : ''), href: hash(['sessions', sid(s)]), on: r[0] === sid(s) }; });
+    rows.push({ g: 'All' }, { t: 'Sign everyone else out', href: hash(['sessions', '~all']), on: r[0] === '~all' });
+    if (!r[0]) return { name: 'Sessions', cls: 'M list', fill: function (s) {
+      s.innerHTML = '<p class="muted">active_sessions=' + sessList.length + ' max_ttl=21600s store=kv auto_refresh=60s (' + autoLeft + ' left)</p>' + list(rows);
+    } };
+    var x = sessList.filter(function (s) { return sid(s) === r[0]; })[0], all = r[0] === '~all';
+    var cols = [{ name: 'Sessions', rows: rows, crumb: { t: all ? 'Sign everyone else out' : x ? x.account : r[0], href: hash(['sessions', r[0]]) } }];
+    if (all) return { name: 'Sign everyone else out', cols: cols, fill: function (s) {
+      s.innerHTML = '<p>Signs out every browser but this one (' + (sessList.length - 1) + '). They can sign back in.</p><p><button type="button" class="save del go"' + (sessList.length > 1 ? '' : ' disabled') + '>revoke --all --except-self</button></p>';
+      s.querySelector('.go').addEventListener('click', function () {
+        api('POST', 'sessions/end', { everyoneElse: true }).then(function (d) { say('revoked=' + d.ended); return loadSessions(); }).then(function () { open(['sessions']); }).catch(function (e) { say(e.message, true); });
+      });
+    } };
+    if (!x) return { name: 'Signed out', cols: cols, fill: function (s) { s.innerHTML = '<p class="muted">This session has ended.</p>'; } };
+    return { name: x.account, cols: cols, fill: function (s) {
+      s.innerHTML = '<div class="tablewrap"><table><tbody>' + [['sid', '<code>' + esc(sid(x)) + '…</code>'], ['account', esc(x.account)], ['iat', when(x.created)], ['exp', left(x.expires)],
+        ['ua', esc(x.device)], ['geo', esc(x.country || '-')], ['ip', '<code>' + esc(x.ip || '-') + '</code>']].map(function (k) { return '<tr><th>' + k[0] + '</th><td>' + k[1] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        (x.current ? '<p class="muted">This is you, here.</p>' : '<p><button type="button" class="save del go">revoke: sign this browser out</button></p>');
+      var b = s.querySelector('.go');
+      if (b) b.addEventListener('click', function () {
+        api('POST', 'sessions/end', { id: x.id }).then(function () { say('revoked=1 account=' + x.account); return loadSessions(); }).then(function () { open(['sessions']); }).catch(function (e) { say(e.message, true); });
+      });
+    } };
+  };
 
   // ------------------------------------------------------------------ maintenance
   var mtab = document.getElementById('tab-maintenance'), mbox = document.getElementById('maint-box');
@@ -740,184 +788,227 @@
     return esc(a.email) + ' <span class="' + (a.emailVerified ? 'em-ok' : 'muted') + '">' + (a.emailVerified ? 'verified=1' : 'verified=0') + '</span>';
   }
   // replies to messages that asked for one, newest first (each was also emailed to the owner)
+  var replyList = null;
   function drawReplies() {
-    var box = document.getElementById('tab-replies');
-    if (!box) return;
-    api('GET', 'replies').then(function (rs) {
-      replyCount(rs.length);
-      if (!rs.length) { box.innerHTML = '<h2>Replies</h2><p class="muted">No replies yet. Tick "ask for a reply" when you write a message to someone and their answer will show up here.</p>'; return; }
-      box.innerHTML = '<h2>Replies (' + rs.length + ')</h2><p class="muted">Newest first. Each one was also emailed to you.</p><div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>When</th><th>From</th><th>Your message</th><th>Their reply</th><th>Emailed</th><th></th></tr></thead><tbody>' +
-        rs.map(function (r) {
-          return '<tr data-key="' + esc(r.key) + '"><td>' + when(r.t) + '</td><td>' + esc(r.username) + '</td><td>' + esc(r.title || '') + '</td><td class="reply-text">' + esc(r.text) +
-            '</td><td>' + (r.mailed ? 'yes' : 'no') + '</td><td><button type="button" class="rdel">delete</button></td></tr>';
-        }).join('') + '</tbody></table></div>';
-      Array.prototype.forEach.call(box.querySelectorAll('.rdel'), function (b) {
-        b.addEventListener('click', function () {
-          var key = b.closest('tr').getAttribute('data-key');
-          if (confirm('Delete this reply from the list? (The email stays in your inbox.)')) api('DELETE', 'replies/' + encodeURIComponent(key)).then(drawReplies).catch(function (e) { say(e.message, true); });
-        });
-      });
+    return api('GET', 'replies').then(function (rs) {
+      replyList = rs; replyCount(rs.length);
+      if (current === 'replies') draw();
     }).catch(function (e) { say(e.message, true); });
   }
-  function loadAccounts() {
-    api('GET', 'accounts').then(function (list) {
-      // one "manage" drop-down per row (only one open at a time), its buttons grouped by what they touch
-      abox.innerHTML = '<h2>Accounts (' + list.length + ')</h2>' +
-        '<p class="muted">rows=' + list.length + ' admins=' + list.filter(function (a) { return a.role === 'admin'; }).length +
-        ' banned=' + list.filter(function (a) { return a.banned; }).length + ' sessions=' + list.reduce(function (n, a) { return n + (a.signedIn || 0); }, 0) + ' store=kv:accounts</p>' +
-        '<p>To change one account, press <b>manage</b> on its row. To message several at once, tick them and use the box above the table. ' +
-        'New accounts and agent keys are at the bottom (<a href="#acc-add">jump</a>).</p>' +
-        '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>ID</th><th>Username</th><th>Role</th><th>Email</th><th class="num">Signed in</th><th>Actions</th></tr></thead><tbody>' +
-        list.map(function (a) {
-          var pending = a.note && !a.note.seen;
-          return '<tr data-id="' + esc(a.id) + '"><td><code>' + esc(a.id) + '</code></td><td>' + esc(a.username) + (a.you ? ' <span class="muted">[self]</span>' : '') +
-            (a.banned ? '<br><b class="ban-tag">BANNED ' + when(a.banned) + '</b>' : '') +
-            (a.note ? '<br><span class="muted">' + (a.note.seen ? 'msg.read=' + when(a.note.seen) : 'msg.pending since ' + when(a.note.t)) + (a.note.ask ? ' ask=true' : '') + '</span>' : '') + '</td>' +
-            '<td>' + esc(a.role) + '</td><td>' + emailCell(a) + '</td><td class="num">' + (a.signedIn || 0) + '</td>' +
-            '<td><details name="acct-ops"><summary>Manage</summary>' +
-            '<fieldset><legend>login</legend>' +
-              '<button type="button" class="pw">passwd: set new password</button> ' +
-              '<button type="button" class="rename">mv: rename</button><br>' +
-              '<label>role <select class="role"' + (a.you ? ' disabled title="You can\'t change your own role"' : '') + '><option value="user"' + (a.role === 'user' ? ' selected' : '') + '>user (normal)</option>' +
-              '<option value="admin"' + (a.role === 'admin' ? ' selected' : '') + '>admin (+ this console)</option></select></label>' +
-            '</fieldset>' +
-            '<fieldset><legend>sessions / email</legend>' +
-              '<button type="button" class="out"' + (a.signedIn ? '' : ' disabled title="Not signed in anywhere"') + '>revoke_sessions: sign out everywhere (' + (a.signedIn || 0) + ')</button>' +
-              (a.mustVerify ? '<br><button type="button" class="excuse" title="Let this account use the site without checking its email address">skip_verify: let in without checking email</button>' : '') +
-              (a.email ? '<br><button type="button" class="noemail">email.unset: remove email address</button>' : '') +
-            '</fieldset>' +
-            '<fieldset><legend>progress</legend><button type="button" class="mocks">mocks: see / fix / remove handed-in mocks</button><br>' +
-              '<button type="button" class="clearprog">clear_progress: wipe questions done + mocks</button></fieldset>' +
-            '<fieldset><legend>message (popup on their next page)</legend>' +
-              (a.banned ? '<span class="muted">banned accounts don\'t get messages</span>' :
-                '<button type="button" class="msg">' + (pending ? 'msg.edit: change waiting message' : 'msg.send: write message') + '</button>') +
-              (a.note ? ' <button type="button" class="nomsg">' + (a.note.seen ? 'msg.clear: forget read message' : 'msg.cancel: take back unread message') + '</button>' : '') +
-            '</fieldset>' +
-            (a.you ? '' : '<fieldset><legend>danger (asks first)</legend>' +
-              '<button type="button" class="' + (a.banned ? 'unban">unban: let back in' : 'ban">ban: block account') + '</button> ' +
-              '<button type="button" class="del">DELETE account</button></fieldset>') +
-            '</details></td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<h2 id="acc-add">useradd</h2><form class="addform"><fieldset><legend>add an account</legend>' +
-        '<label>username <input type="text" class="nu" required autocomplete="off"></label> ' +
+  VIEWS.replies = function (r) {
+    if (!replyList) return loading('Replies', 'replies');
+    if (!replyList.length) return { name: 'Replies', fill: function (s) { s.innerHTML = '<p class="muted">No replies yet. Tick "ask for a reply" when you write a message to someone and their answer will show up here.</p>'; } };
+    var rows = replyList.map(function (x) { return { t: x.username, v: when(x.t), href: hash(['replies', x.key]), on: r[0] === x.key }; });
+    if (!r[0]) return { name: 'Replies', cls: 'M list', fill: function (s) { s.innerHTML = '<p class="muted">Newest first. Each one was also emailed to you.</p>' + list(rows); } };
+    var x = replyList.filter(function (y) { return y.key === r[0]; })[0];
+    var cols = [{ name: 'Replies', rows: rows, crumb: { t: x ? x.username : r[0], href: hash(['replies', r[0]]) } }];
+    if (!x) return { name: 'Deleted', cols: cols, fill: function (s) { s.innerHTML = '<p class="muted">This reply is no longer in the list.</p>'; } };
+    return { name: x.username, cols: cols, fill: function (s) {
+      s.innerHTML = '<p class="muted">' + when(x.t) + ' · emailed=' + (x.mailed ? 'yes' : 'no') + '</p><h3>Your message</h3><p>' + esc(x.title || '-') + '</p>' +
+        '<h3>Their reply</h3><p class="reply-text">' + esc(x.text) + '</p><p><button type="button" class="del go">delete from the list</button></p><p class="muted">The email stays in your inbox.</p>';
+      s.querySelector('.go').addEventListener('click', function () {
+        api('DELETE', 'replies/' + encodeURIComponent(x.key)).then(function () { say('reply deleted'); return drawReplies(); }).then(function () { open(['replies']); }).catch(function (e) { say(e.message, true); });
+      });
+    } };
+  };
+
+  // #accounts: everyone; #accounts/<id>: what can be done to one account; #accounts/<id>/<action>: doing it;
+  // #accounts/<id>/mocks/<mock>: one of their handed-in mocks. #accounts/~<page>: the pages for several accounts.
+  var accList = null, accMocks = {};
+  function loadAccounts(to) {
+    return api('GET', 'accounts').then(function (l) {
+      accList = l;
+      if (current !== 'accounts') return;
+      if (to) open(to); else draw();
+    }).catch(function (e) { say(e.message, true); });
+  }
+  var MORE = [['several', 'Message several'], ['new', 'New account'], ['keys', 'Agent keys'], ['bans', 'Bans']];
+  function acctTag(a) {
+    return [a.role === 'admin' ? 'admin' : '', a.you ? 'you' : '', a.banned ? 'BANNED' : '', a.signedIn ? 'sess=' + a.signedIn : '', a.note && !a.note.seen ? 'msg.pending' : ''].filter(Boolean).join(' · ');
+  }
+  function actsOf(a) {
+    var l = [{ g: 'Sign-in', k: 'password', t: 'New password' }, { g: 'Sign-in', k: 'rename', t: 'Rename' },
+      { g: 'Sign-in', k: 'role', t: 'Role', v: a.role }, { g: 'Sign-in', k: 'signout', t: 'Sign out everywhere', v: (a.signedIn || 0) + ' signed in' }];
+    if (a.mustVerify) l.push({ g: 'Sign-in', k: 'verify', t: 'Let in without checking email' });
+    if (a.email) l.push({ g: 'Sign-in', k: 'email', t: 'Remove email address' });
+    l.push({ g: 'Progress', k: 'mocks', t: 'Handed-in mocks' }, { g: 'Progress', k: 'progress', t: 'Clear progress' });
+    if (!a.banned) l.push({ g: 'Message', k: 'message', t: a.note && !a.note.seen ? 'Change waiting message' : 'Write a message' });
+    if (a.note) l.push({ g: 'Message', k: 'unmessage', t: a.note.seen ? 'Forget read message' : 'Take back unread message' });
+    if (!a.you) l.push({ g: 'Danger', k: a.banned ? 'unban' : 'ban', t: a.banned ? 'Unban' : 'Ban' }, { g: 'Danger', k: 'delete', t: 'Delete account' });
+    return l;
+  }
+  VIEWS.accounts = function (r) {
+    if (!accList) return loading('Accounts', 'accounts');
+    var rows = accList.map(function (x) { return { t: x.username, v: acctTag(x), href: hash(['accounts', x.id]), on: r[0] === x.id }; })
+      .concat([{ g: 'Several accounts' }], MORE.map(function (m) { return { t: m[1], href: hash(['accounts', '~' + m[0]]), on: r[0] === '~' + m[0] }; }));
+    if (!r[0]) return { name: 'Accounts', cls: 'M list', fill: function (s) {
+      s.innerHTML = '<p class="muted">rows=' + accList.length + ' admins=' + accList.filter(function (a) { return a.role === 'admin'; }).length +
+        ' banned=' + accList.filter(function (a) { return a.banned; }).length + ' sessions=' + accList.reduce(function (n, a) { return n + (a.signedIn || 0); }, 0) + ' store=kv:accounts</p>' + list(rows);
+    } };
+    var more = MORE.filter(function (m) { return '~' + m[0] === r[0]; })[0], a = accList.filter(function (x) { return x.id === r[0]; })[0];
+    var cols = [{ name: 'Accounts', rows: rows, crumb: { t: more ? more[1] : a ? a.username : r[0], href: hash(['accounts', r[0]]) } }];
+    if (more) return { name: more[1], cols: cols, fill: function (s) { severalPage(more[0], s); } };
+    if (!a) return { name: 'No such account', cols: cols, fill: function (s) { s.innerHTML = '<p class="muted">uid ' + esc(r[0]) + ' is not in the list (deleted?).</p>'; } };
+    var acts = actsOf(a), act = acts.filter(function (x) { return x.k === r[1]; })[0], g = null, arows = [];
+    acts.forEach(function (x) {
+      if (x.g !== g) arows.push({ g: g = x.g });
+      arows.push({ t: x.t, v: x.v, href: hash(['accounts', a.id, x.k]), on: x === act, c: x.g === 'Danger' ? 'danger' : '' });
+    });
+    if (!act || act.k !== 'mocks') delete accMocks[a.id];
+    if (!act) return { name: a.username, cls: 'M list', cols: cols, fill: function (s) {
+      s.innerHTML = '<p class="muted">uid=' + esc(a.id) + ' role=' + esc(a.role) + ' sess=' + (a.signedIn || 0) + '<br>email: ' + emailCell(a) +
+        (a.banned ? '<br><b class="ban-tag">BANNED ' + when(a.banned) + '</b>' : '') +
+        (a.note ? '<br>' + (a.note.seen ? 'msg.read=' + when(a.note.seen) : 'msg.pending since ' + when(a.note.t)) + (a.note.ask ? ' ask=true' : '') : '') + '</p>' + list(arows);
+    } };
+    cols.push({ name: a.username, rows: arows, crumb: { t: act.t, href: hash(['accounts', a.id, act.k]) } });
+    if (act.k === 'mocks') return mocksView(a, r[2], cols);
+    return { name: act.t, cols: cols, fill: function (s) { actionPage(a, act.k, s); } };
+  };
+  // one thing done to one account; afterwards, back to its list of actions (or the accounts, once it's gone)
+  function actionPage(a, k, s) {
+    var id = a.id;
+    function done(msg, to) { say(msg); loadAccounts(to || ['accounts', id]); }
+    function fail(e) { say(e.message, true); }
+    function patch(body, msg) { api('PATCH', 'accounts/' + id, body).then(function () { done(msg); }, fail); }
+    function form(html, go) {
+      s.innerHTML = '<form class="act-form">' + html + '</form>';
+      var f = s.querySelector('form'), i = f.querySelector('input');
+      f.addEventListener('submit', function (e) { e.preventDefault(); go(f); });
+      if (i) i.focus();
+    }
+    function one(text, label, go, red) {
+      s.innerHTML = text + '<p><button type="button" class="save go' + (red ? ' del' : '') + '">' + label + '</button></p>';
+      s.querySelector('.go').addEventListener('click', go);
+    }
+    if (k === 'password') form('<p>' + (a.you ? 'At least 6 characters.' : 'At least 6 characters. They will be signed out everywhere.') + '</p>' +
+      '<label>new password <input type="password" class="v" minlength="6" required autocomplete="new-password"></label> <button type="submit" class="save">passwd: set password</button>',
+      function (f) { patch({ password: f.querySelector('.v').value }, 'password updated uid=' + id + (a.you ? '' : '; sessions revoked')); });
+    else if (k === 'rename') form('<label>new username <input type="text" class="v" required autocomplete="off" value="' + esc(a.username) + '"></label> <button type="submit" class="save">mv: rename</button>',
+      function (f) { var v = f.querySelector('.v').value.trim(); if (v && v !== a.username) patch({ username: v }, 'username=' + v + ' uid=' + id); });
+    else if (k === 'role') {
+      if (a.you) { s.innerHTML = '<p>role=' + esc(a.role) + '</p><p class="muted">You can\'t change your own role.</p>'; return; }
+      var to = a.role === 'admin' ? 'user' : 'admin';
+      one('<p>role=' + esc(a.role) + (a.role === 'admin' ? ' (can open this console)' : ' (normal)') + '</p><p class="muted">Changing it signs them out everywhere.</p>',
+        to === 'admin' ? 'make admin (+ this console)' : 'make a normal user (no console)', function () { patch({ role: to }, 'role=' + to + ' uid=' + id + '; sessions revoked'); });
+    }
+    else if (k === 'signout') one('<p>Signed in on ' + (a.signedIn || 0) + ' browser(s). They can sign straight back in.</p>', 'revoke_sessions: sign out everywhere', function () {
+      api('POST', 'sessions/end', { accountId: id }).then(function (d) { done('revoked=' + d.ended + ' uid=' + id); }, fail);
+    });
+    else if (k === 'verify') one('<p>Lets this account use the site without checking its email address.</p>', 'skip_verify', function () { patch({ excuse: true }, 'verify_required=0 uid=' + id); });
+    else if (k === 'email') one('<p>' + emailCell(a) + '</p><p class="muted">They can add one again from their account menu.</p>', 'email.unset: remove email address', function () { patch({ email: '' }, 'email=null uid=' + id); }, true);
+    else if (k === 'progress') one('<p>Clears, for good:</p><ul><li>every question they marked, in every subject</li><li>every mock paper, handed in or in progress (share codes stop working)</li>' +
+      '<li>on every device, the next time they open a page</li></ul><p class="muted">Their account, email and messages stay.</p>', 'clear_progress', function () {
+      if (!confirm('CLEAR ALL PROGRESS for ' + a.label + ' (uid ' + id + ')? This can\'t be undone.')) return;
+      api('POST', 'accounts/' + encodeURIComponent(id) + '/clear-progress').then(function (d) { done('progress cleared uid=' + id + ' questions=' + d.questions + ' mocks=' + d.mocks); }, fail);
+    }, true);
+    else if (k === 'message') one('<p>Shown once, as a popup on their next page (straight away if they\'re signed in now).</p>', a.note && !a.note.seen ? 'msg.edit: change the waiting message' : 'msg.send: write the message', function () {
+      (a.note && !a.note.seen ? api('GET', 'accounts/' + id + '/note') : Promise.resolve(null)).then(function (n) {
+        return writeMessage('Message to ' + a.username + ' (uid ' + id + '). Shown once, as a popup on their next page:', n);
+      }).then(function (m) { if (m) api('PUT', 'accounts/' + id + '/note', m).then(function () { done('msg queued uid=' + id); }, fail); });
+    });
+    else if (k === 'unmessage') one('<p>' + (a.note.seen ? 'They read it ' + when(a.note.seen) + '. This forgets it.' : 'Waiting since ' + when(a.note.t) + '. They will never see it.') + '</p>',
+      a.note.seen ? 'msg.clear' : 'msg.cancel: take it back', function () {
+      api('DELETE', 'accounts/' + id + '/note').then(function () { done('msg deleted uid=' + id); }, fail);
+    });
+    else if (k === 'ban') one('<ul><li>signed out everywhere now</li><li>can\'t sign in again</li><li>can\'t make a new account with the same email or browser</li>' +
+      '<li>if they try, new sign-ups from that internet address are blocked for 30 days (existing accounts there still work)</li></ul><p class="muted">You can unban later.</p>', 'ban: block account', function () {
+      if (!confirm('BAN ' + a.label + ' (uid ' + id + ')?')) return;
+      api('POST', 'accounts/' + id + '/ban').then(function (d) { done('banned uid=' + id + ' revoked=' + (d.ended || 0)); }, fail);
+    }, true);
+    else if (k === 'unban') one('<p>Banned ' + when(a.banned) + '. They can sign in again.</p>', 'unban: let back in', function () {
+      api('DELETE', 'accounts/' + id + '/ban').then(function () { done('unbanned uid=' + id); }, fail);
+    });
+    else if (k === 'delete') form('<p>For good: their progress and activity go too, and they are signed out everywhere. This can\'t be undone.</p>' +
+      '<label>type the username "' + esc(a.username) + '" <input type="text" class="v" required autocomplete="off"></label> <button type="submit" class="save del">DELETE account</button>', function (f) {
+      if (f.querySelector('.v').value.trim() !== a.username) { say('not deleted: typed name did not match "' + a.username + '"', true); return; }
+      api('DELETE', 'accounts/' + id).then(function () { done('deleted uid=' + id + ' (' + a.username + ')', ['accounts']); }, fail);
+    });
+  }
+  // the pages about several accounts at once (the tick list, adding one, agent keys, bans)
+  function severalPage(k, s) {
+    s.innerHTML = '';
+    if (k === 'several') {
+      s.innerHTML = '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>Username</th><th>Role</th><th>Email</th><th class="num">Signed in</th></tr></thead><tbody>' +
+        accList.map(function (a) {
+          return '<tr data-id="' + esc(a.id) + '"><td>' + esc(a.username) + (a.you ? ' <span class="muted">[self]</span>' : '') + (a.banned ? ' <b class="ban-tag">BANNED</b>' : '') +
+            '</td><td>' + esc(a.role) + '</td><td>' + emailCell(a) + '</td><td class="num">' + (a.signedIn || 0) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      addPicker(accList);
+    } else if (k === 'new') {
+      s.innerHTML = '<form class="addform"><label>username <input type="text" class="nu" required autocomplete="off"></label> ' +
         '<label>password <input type="password" class="np" required minlength="6" autocomplete="new-password"></label> ' +
         '<label>role <select class="nr"><option value="user">user (normal)</option><option value="admin">admin (+ this console)</option></select></label> ' +
         '<button type="submit" class="add">POST: create account</button>' +
-        '<p class="muted">role=user: full site access. role=admin: + /admin. Password min 6 chars.</p></fieldset></form>';
-      Array.prototype.forEach.call(abox.querySelectorAll('tr[data-id]'), function (tr) {
-        var id = tr.getAttribute('data-id'), a = list.filter(function (x) { return x.id === id; })[0];
-        function patch(body, msg) { return api('PATCH', 'accounts/' + id, body).then(function () { say(msg); loadAccounts(); }).catch(function (e) { say(e.message, true); loadAccounts(); }); }
-        tr.querySelector('.role').addEventListener('change', function (e) {
-          var r = e.target.value;
-          if (!confirm('Make ' + a.username + ' ' + (r === 'admin' ? 'an ADMIN (they can open this console)' : 'a normal user (no console)') + '?\nThey will be signed out everywhere.')) { e.target.value = a.role; return; }
-          patch({ role: r }, 'role=' + r + ' uid=' + id + '; sessions revoked');
-        });
-        tr.querySelector('.pw').addEventListener('click', function () {
-          ask('New password for ' + a.username + ' (uid ' + id + '):', '', 'password', 'set password',
-            a.you ? 'At least 6 characters.' : 'At least 6 characters. They will be signed out everywhere.').then(function (v) {
-            if (v) patch({ password: v }, 'password updated uid=' + id + (a.you ? '' : '; sessions revoked'));
-          });
-        });
-        tr.querySelector('.rename').addEventListener('click', function () {
-          ask('New username for ' + a.username + ':', a.username, 'text', 'rename').then(function (v) { if (v && v.trim() && v.trim() !== a.username) patch({ username: v.trim() }, 'username=' + v.trim() + ' uid=' + id); });
-        });
-        var ex = tr.querySelector('.excuse'), ne = tr.querySelector('.noemail');
-        if (ex) ex.addEventListener('click', function () { patch({ excuse: true }, 'verify_required=0 uid=' + id); });
-        if (ne) ne.addEventListener('click', function () {
-          if (confirm('Remove the email address from ' + a.label + '?\n(They can add one again from their account menu.)')) patch({ email: '' }, 'email=null uid=' + id);
-        });
-        // a message shown to them once, on their next page (straight away if they're signed in now)
-        tr.querySelector('.mocks').addEventListener('click', function () { openMocks(id, a.username); });
-        tr.querySelector('.clearprog').addEventListener('click', function () {
-          if (!confirm('CLEAR ALL PROGRESS for ' + a.label + ' (uid ' + id + ')?\n\n- every question they marked, in every subject\n- every mock paper, handed in or in progress (share codes stop working)\n' +
-            '- gone on every device, the next time they open a page\n\nTheir account, email and messages stay. This can\'t be undone.')) return;
-          api('POST', 'accounts/' + encodeURIComponent(id) + '/clear-progress').then(function (d) { say('progress cleared uid=' + id + ' questions=' + d.questions + ' mocks=' + d.mocks); loadAccounts(); }).catch(function (e) { say(e.message, true); });
-        });
-        var msgb = tr.querySelector('.msg');
-        if (msgb) msgb.addEventListener('click', function () {
-          (a.note && !a.note.seen ? api('GET', 'accounts/' + id + '/note') : Promise.resolve(null)).then(function (n) {
-            return writeMessage('Message to ' + a.username + ' (uid ' + id + '). Shown once, as a popup on their next page:', n);
-          }).then(function (m) {
-            if (m) api('PUT', 'accounts/' + id + '/note', m).then(function () { say('msg queued uid=' + id); loadAccounts(); }).catch(function (e) { say(e.message, true); });
-          });
-        });
-        var nomsg = tr.querySelector('.nomsg');
-        if (nomsg) nomsg.addEventListener('click', function () {
-          if (!a.note.seen && !confirm('Take back the message waiting for ' + a.username + '? They will never see it.')) return;
-          api('DELETE', 'accounts/' + id + '/note').then(function () { say('msg deleted uid=' + id); loadAccounts(); }).catch(function (e) { say(e.message, true); });
-        });
-        tr.querySelector('.out').addEventListener('click', function () {
-          if (!confirm('Sign ' + a.username + ' out on all ' + a.signedIn + ' device(s)? They can sign straight back in.')) return;
-          api('POST', 'sessions/end', { accountId: id }).then(function (d) { say('revoked=' + d.ended + ' uid=' + id); loadAccounts(); }).catch(function (e) { say(e.message, true); });
-        });
-        // ban: signed out everywhere, can't sign in again or make a new account (functions/_lib/bans.js)
-        var bn = tr.querySelector('.ban'), ub = tr.querySelector('.unban');
-        if (bn) bn.addEventListener('click', function () {
-          if (!confirm('BAN ' + a.label + ' (uid ' + id + ')?\n\n- signed out everywhere now\n- can\'t sign in again\n- can\'t make a new account with the same email or browser\n' +
-            '- if they try, new sign-ups from that internet address are blocked for 30 days (existing accounts there still work)\n\nYou can unban later.')) return;
-          api('POST', 'accounts/' + id + '/ban').then(function (d) { say('banned uid=' + id + ' revoked=' + (d.ended || 0)); loadAccounts(); }).catch(function (e) { say(e.message, true); });
-        });
-        if (ub) ub.addEventListener('click', function () {
-          if (!confirm('Unban ' + a.username + '? They can sign in again.')) return;
-          api('DELETE', 'accounts/' + id + '/ban').then(function () { say('unbanned uid=' + id); loadAccounts(); }).catch(function (e) { say(e.message, true); });
-        });
-        var del = tr.querySelector('.del');
-        if (del) del.addEventListener('click', function () {
-          // the one that can't be undone: type the username to go ahead
-          ask('DELETE ' + a.label + ' (uid ' + id + ') for good? Type the username "' + a.username + '" to confirm:', '', 'text', 'DELETE account',
-            'This can\'t be undone. Their progress and activity go too, and they are signed out everywhere.').then(function (v) {
-            if (v == null) return;
-            if (v.trim() !== a.username) { say('not deleted: typed name did not match "' + a.username + '"', true); return; }
-            api('DELETE', 'accounts/' + id).then(function () { say('deleted uid=' + id + ' (' + a.username + ')'); loadAccounts(); }).catch(function (e) { say(e.message, true); });
-          });
-        });
-      });
-      abox.querySelector('.addform').addEventListener('submit', function (e) {
+        '<p class="muted">role=user: full site access. role=admin: + /admin. Password min 6 chars.</p></form>';
+      s.querySelector('.addform').addEventListener('submit', function (e) {
         e.preventDefault();
-        var u = abox.querySelector('.nu').value.trim(), p = abox.querySelector('.np').value, r = abox.querySelector('.nr').value;
-        api('POST', 'accounts', { username: u, password: p, role: r }).then(function () { say('201 created username=' + u + ' role=' + r); loadAccounts(); }).catch(function (e) { say(e.message, true); });
+        var u = s.querySelector('.nu').value.trim(), p = s.querySelector('.np').value, r = s.querySelector('.nr').value;
+        api('POST', 'accounts', { username: u, password: p, role: r }).then(function () {
+          say('201 created username=' + u + ' role=' + r);
+          return api('GET', 'accounts');
+        }).then(function (l) {
+          accList = l; var n = l.filter(function (a) { return a.username === u; })[0];
+          open(n ? ['accounts', n.id] : ['accounts']);
+        }).catch(function (e) { say(e.message, true); });
       });
-      addPicker(list);
-      loadBans();
-      loadKeys();
-    }).catch(function (e) { say(e.message, true); });
+    } else if (k === 'keys') loadKeys();
+    else if (k === 'bans') loadBans();
   }
-
-  // an account's handed-in mocks (functions/_lib/mockfix.js): correct the marks or grade, or remove one
-  var mkdlg = document.querySelector('.mockdlg'), mkbody = mkdlg.querySelector('.mk-body');
-  function openMocks(id, name) {
-    mkdlg.querySelector('.mk-h').textContent = 'mocks: ' + name + ' (uid ' + id + ')';
-    mkbody.innerHTML = '<p class="muted">GET /api/admin/accounts/' + esc(id) + '/mocks …</p>';
-    if (!mkdlg.open) mkdlg.showModal();
-    api('GET', 'accounts/' + encodeURIComponent(id) + '/mocks').then(function (d) {
-      mkbody.innerHTML = '<p class="muted">rows=' + d.mocks.length + ' removed_by_admin=' + d.removed + ' store=kv:prog:' + esc(id) + ' fixes=kv:mockfix:' + esc(id) + '</p>' +
-        (d.mocks.length ? '<table border="1" cellpadding="3"><thead><tr><th>handed_in</th><th>subject</th><th>board</th><th>marks</th><th>grade</th><th>time</th><th></th></tr></thead><tbody>' +
-        d.mocks.map(function (m) {
-          return '<tr data-mid="' + esc(m.id) + '"><td>' + esc(iso(m.t)) + '<br><code class="muted">' + esc(m.id) + '</code>' + (m.fixed ? '<br><span class="muted">[edited by admin]</span>' : '') + '</td>' +
-            '<td>' + esc(m.s) + (m.questions != null ? '<br><span class="muted">q=' + m.questions + '</span>' : '') + '</td><td>' + esc(m.board || '-') + '</td>' +
-            '<td><label><input type="text" inputmode="decimal" class="mk-got" size="4" value="' + esc(m.got) + '" aria-label="marks got"></label> / ' +
-            '<label><input type="text" inputmode="decimal" class="mk-max" size="4" value="' + esc(m.max) + '" aria-label="out of"></label>' +
-            '<br><span class="muted">' + (m.pct != null ? Math.round(m.pct * 100) + '%' : '') + '</span></td>' +
-            '<td><input type="text" class="mk-grade" size="3" maxlength="4" value="' + esc(m.grade) + '" aria-label="grade" placeholder="-"></td>' +
-            '<td>' + (m.used != null ? esc(m.used) + (m.minutes ? '/' + esc(m.minutes) : '') + 'min' : '-') + '</td>' +
-            '<td><button type="button" class="mk-view">View questions</button><br><button type="button" class="mk-save">PATCH: save marks</button><br><button type="button" class="mk-del">DELETE: remove mock</button></td></tr>';
-        }).join('') + '</tbody></table><p class="muted">Changing the marks here changes the score, percentage and grade they see. The marks for each question inside the paper stay as they were.</p>'
-          : '<p>No handed-in mocks.</p>');
-      Array.prototype.forEach.call(mkbody.querySelectorAll('tr[data-mid]'), function (tr) {
-        var mid = tr.getAttribute('data-mid'), m = d.mocks.filter(function (x) { return x.id === mid; })[0];
-        var path = 'accounts/' + encodeURIComponent(id) + '/mocks/' + encodeURIComponent(mid), what = m.s + ' mock from ' + iso(m.t) + ' (' + m.got + '/' + m.max + ')';
-        tr.querySelector('.mk-view').addEventListener('click', function () { viewMock(id, name, m); });
-        tr.querySelector('.mk-save').addEventListener('click', function () {
-          var got = tr.querySelector('.mk-got').value.trim(), max = tr.querySelector('.mk-max').value.trim(), grade = tr.querySelector('.mk-grade').value.trim();
-          if (!confirm('Change ' + name + '\'s ' + what + ' to ' + got + '/' + max + (grade ? ', grade ' + grade : ', no grade') + '?')) return;
-          api('PATCH', path, { got: +got, max: +max, grade: grade }).then(function () { say('mock updated uid=' + id + ' mid=' + mid); openMocks(id, name); }).catch(function (e) { say(e.message, true); alert(e.message); });
-        });
-        tr.querySelector('.mk-del').addEventListener('click', function () {
-          if (!confirm('Remove ' + name + '\'s ' + what + '?\n\nIt goes from their past mocks and progress on every device' + (m.share ? ', and its share code ' + m.share + ' stops working' : '') + '. This can\'t be undone.')) return;
-          api('DELETE', path).then(function () { say('mock removed uid=' + id + ' mid=' + mid); openMocks(id, name); }).catch(function (e) { say(e.message, true); alert(e.message); });
-        });
+  // their handed-in mocks (functions/_lib/mockfix.js): one to a row, then one opened to correct the marks or remove it
+  function day(t) { return t ? new Date(t).toISOString().slice(0, 10) : '-'; }
+  function mocksView(a, mid, cols) {
+    var id = a.id, d = accMocks[id];
+    if (!d) {
+      api('GET', 'accounts/' + encodeURIComponent(id) + '/mocks').then(function (x) {
+        accMocks[id] = x;
+        if (current === 'accounts' && route[1] === id) draw();
+      }).catch(function (e) { say(e.message, true); });
+      var l = loading('Handed-in mocks', 'accounts/' + id + '/mocks'); l.cols = cols; return l;
+    }
+    var rows = d.mocks.map(function (m) { return { t: m.s + ' · ' + day(m.t), v: m.got + '/' + m.max + (m.grade ? ' · ' + m.grade : '') + (m.fixed ? ' · edited' : ''), href: hash(['accounts', id, 'mocks', m.id]), on: m.id === mid }; });
+    var m = d.mocks.filter(function (x) { return x.id === mid; })[0];
+    if (!m) return { name: 'Handed-in mocks', cls: 'M list', cols: cols, fill: function (s) {
+      s.innerHTML = '<p class="muted">rows=' + d.mocks.length + ' removed_by_admin=' + d.removed + ' store=kv:prog:' + esc(id) + '</p>' + (rows.length ? list(rows) : '<p>No handed-in mocks.</p>');
+    } };
+    cols.push({ name: 'Mocks', rows: rows, crumb: { t: m.s + ' · ' + day(m.t), href: hash(['accounts', id, 'mocks', m.id]) } });
+    return { name: m.s + ' · ' + day(m.t), cols: cols, fill: function (s) { mockPage(a, m, s); } };
+  }
+  function mockPage(a, m, s) {
+    var id = a.id, path = 'accounts/' + encodeURIComponent(id) + '/mocks/' + encodeURIComponent(m.id), what = m.s + ' mock from ' + iso(m.t) + ' (' + m.got + '/' + m.max + ')';
+    s.innerHTML = '<p class="muted">handed_in=' + esc(iso(m.t)) + ' mid=' + esc(m.id) + (m.board ? ' board=' + esc(m.board) : '') + (m.used != null ? ' time=' + esc(m.used) + (m.minutes ? '/' + esc(m.minutes) : '') + 'min' : '') + (m.fixed ? ' [edited by admin]' : '') + '</p>' +
+      '<form class="act-form"><label>marks <input type="text" inputmode="decimal" class="mk-got" size="4" value="' + esc(m.got) + '"></label> ' +
+      '<label>out of <input type="text" inputmode="decimal" class="mk-max" size="4" value="' + esc(m.max) + '"></label> ' +
+      '<label>grade <input type="text" class="mk-grade" size="3" maxlength="4" value="' + esc(m.grade) + '" placeholder="-"></label> ' +
+      '<button type="submit" class="save">PATCH: save marks</button></form>' +
+      '<p class="muted">This changes the score, percentage and grade they see. The marks for each question inside stay as they were.</p>' +
+      '<p><button type="button" class="mk-del">DELETE: remove mock</button></p><div class="mk-qs"><p class="muted">Loading the paper…</p></div>';
+    s.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var got = s.querySelector('.mk-got').value.trim(), max = s.querySelector('.mk-max').value.trim(), grade = s.querySelector('.mk-grade').value.trim();
+      if (!confirm('Change ' + a.username + '\'s ' + what + ' to ' + got + '/' + max + (grade ? ', grade ' + grade : ', no grade') + '?')) return;
+      api('PATCH', path, { got: +got, max: +max, grade: grade }).then(function () { say('mock updated uid=' + id + ' mid=' + m.id); delete accMocks[id]; draw(); }).catch(function (e) { say(e.message, true); });
+    });
+    s.querySelector('.mk-del').addEventListener('click', function () {
+      if (!confirm('Remove ' + a.username + '\'s ' + what + '?\n\nIt goes from their past mocks and progress on every device' + (m.share ? ', and its share code ' + m.share + ' stops working' : '') + '. This can\'t be undone.')) return;
+      api('DELETE', path).then(function () { say('mock removed uid=' + id + ' mid=' + m.id); delete accMocks[id]; open(['accounts', id, 'mocks']); }).catch(function (e) { say(e.message, true); });
+    });
+    // every question on the paper and the marks they got
+    var qs = s.querySelector('.mk-qs');
+    api('GET', path).then(function (d) {
+      var wrong = d.items.filter(function (x) { return x.max != null && x.got < x.max; }), zero = d.items.filter(function (x) { return x.marked && x.got === 0; }), skipped = d.items.filter(function (x) { return !x.marked; });
+      function row(x, i) {
+        var st = !x.marked ? 'not marked' : x.max != null && x.got >= x.max ? 'full marks' : x.got === 0 ? 'wrong (0)' : 'partly';
+        var cls = !x.marked ? 'muted' : st === 'full marks' ? 'ok-tag' : 'ban-tag';
+        var parts = Object.keys(x.byPart).filter(function (k) { return k; }).map(function (k) { return esc(k) + '=' + esc(x.byPart[k]); }).join(' ');
+        return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(x.q) + '</td><td class="num">' + (x.marked ? x.got : '-') + ' / ' + (x.max == null ? '?' : x.max) + '</td><td class="' + cls + '">' + st + '</td><td class="muted">' + parts + '</td></tr>';
+      }
+      qs.innerHTML = '<h3>Questions</h3>' + (d.items.length ? '<p>' + wrong.length + ' of ' + d.items.length + ' questions lost marks' + (zero.length ? ' (' + zero.length + ' got none)' : '') + (skipped.length ? ', ' + skipped.length + ' not marked' : '') + '.</p>' +
+        '<div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Question</th><th class="num">Marks</th><th>Result</th><th>By part</th></tr></thead><tbody>' + d.items.map(row).join('') + '</tbody></table></div>'
+        : '<p>This mock was handed in before papers were kept, so only the score is stored.</p>');
+      siteLink(d.s, d.id, id).then(function (href) {
+        if (href) qs.insertAdjacentHTML('afterbegin', '<p><a href="' + esc(href) + '" target="_blank" rel="noopener">Open the paper as they saw it</a> <span class="muted">(the subject site: every question picture, their marks, the mark scheme)</span></p>');
       });
-    }).catch(function (e) { mkbody.innerHTML = '<p><b>ERR</b> ' + esc(e.message) + '</p>'; });
+    }).catch(function (e) { qs.innerHTML = '<p><b>ERR</b> ' + esc(e.message) + '</p>'; });
   }
 
   // where a subject's site lives on the hub (hub.json): a mock's subject key (chemistry, chemq...) -> /chemistry/
@@ -928,32 +1019,6 @@
       return f ? '/' + f.path + '/#/mock/past/' + encodeURIComponent(mid) + '/' + encodeURIComponent(uid) : '';
     };
     return siteBase ? Promise.resolve(go(siteBase)) : fetch('/hub.json', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (h) { siteBase = h.sites || []; return go(siteBase); }).catch(function () { return ''; });
-  }
-  // one mock opened up: every question on the paper and the marks they got, wrong ones first-class
-  function viewMock(id, name, m) {
-    mkbody.innerHTML = '<p class="muted">Loading the paper…</p>';
-    api('GET', 'accounts/' + encodeURIComponent(id) + '/mocks/' + encodeURIComponent(m.id)).then(function (d) {
-      var wrong = d.items.filter(function (x) { return x.max != null && x.got < x.max; }), zero = d.items.filter(function (x) { return x.marked && x.got === 0; }), skipped = d.items.filter(function (x) { return !x.marked; });
-      function row(x, i) {
-        var st = !x.marked ? 'not marked' : x.max != null && x.got >= x.max ? 'full marks' : x.got === 0 ? 'wrong (0)' : 'partly';
-        var cls = !x.marked ? 'muted' : st === 'full marks' ? 'ok-tag' : 'ban-tag';
-        var parts = Object.keys(x.byPart).filter(function (k) { return k; }).map(function (k) { return esc(k) + '=' + esc(x.byPart[k]); }).join(' ');
-        return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(x.q) + '</td><td class="num">' + (x.marked ? x.got : '-') + ' / ' + (x.max == null ? '?' : x.max) + '</td><td class="' + cls + '">' + st + '</td><td class="muted">' + parts + '</td></tr>';
-      }
-            mkbody.innerHTML = '<p><button type="button" class="mk-back">&larr; Back to ' + esc(name) + '\'s mocks</button></p>' +
-        '<h3>' + esc(d.s) + ' mock, ' + esc(iso(d.t)) + '</h3>' +
-        '<p>' + esc(d.got) + '/' + esc(d.max) + (d.grade ? ', grade ' + esc(d.grade) : '') + (d.board ? ' · ' + esc(d.board) : '') + (d.qual ? ' · ' + esc(d.qual) : '') + (d.from ? '<br><span class="muted">' + esc(d.from) + '</span>' : '') + '</p>' +
-        (d.items.length ? '<p><b>' + wrong.length + ' of ' + d.items.length + ' questions lost marks</b>' + (zero.length ? ' (' + zero.length + ' got none)' : '') + (skipped.length ? ', ' + skipped.length + ' not marked' : '') + '.</p>' +
-          '<div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Question</th><th class="num">Marks</th><th>Result</th><th>By part</th></tr></thead><tbody>' +
-          d.items.map(row).join('') + '</tbody></table></div>' +
-          '<p class="muted">Question text isn\'t stored on the hub, only its id. The student can reopen the paper itself from Past mocks on the subject site.</p>'
-          : '<p>This mock was handed in before papers were kept, so only the score is stored.</p>');
-      siteLink(d.s, d.id, id).then(function (href) {
-        var h3 = mkbody.querySelector('h3');
-        if (href && h3) h3.insertAdjacentHTML('afterend', '<p><a href="' + esc(href) + '" target="_blank" rel="noopener"><b>Open the paper as they saw it</b></a> <span class="muted">(opens the subject site: every question picture, their marks, the mark scheme)</span></p>');
-      });
-      mkbody.querySelector('.mk-back').addEventListener('click', function () { openMocks(id, name); });
-    }).catch(function (e) { mkbody.innerHTML = '<p><b>ERR</b> ' + esc(e.message) + '</p>'; });
   }
 
   // pick several accounts (tick boxes, or the quick picks) and send them all one message, or cancel theirs
@@ -1121,5 +1186,5 @@
 
   // opens on the section in the address (#accounts, #maintenance from the banner on the home page, …), else on the list of them
   drawReplies();  // fills the Replies tab and its count badge
-  show(TABS.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : null);
+  show();
 })();

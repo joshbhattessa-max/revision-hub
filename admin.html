@@ -9,8 +9,8 @@
   <script>try { var t = localStorage.getItem('hub-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="fonts.css?v=4">
-  <link rel="stylesheet" href="plain.css?v=4">
-  <link rel="stylesheet" href="admin.css?v=6">
+  <link rel="stylesheet" href="plain.css?v=5">
+  <link rel="stylesheet" href="admin.css?v=7">
   <script src="press.js?v=2" defer></script>
   <script src="/keys.js?v=1" defer></script>
 </head>
@@ -21,16 +21,16 @@
     <div class="top-actions"><button type="button" class="quick-maint" hidden></button><a class="step" href="/stats">Stats</a></div>
     <details class="help"><summary><span>What does each tab do?</span></summary>
       <dl>
-        <dt>Accounts</dt><dd>Everyone's account: set a password, rename, make admin, fix their handed-in mocks, message, sign out, ban or delete. Add an account or an agent key at the bottom.</dd>
+        <dt>Accounts</dt><dd>Everyone's account. Choose one to see what can be done to it: a new password, rename, role, its handed-in mocks, a message, sign out, ban or delete. Messaging several, new accounts, agent keys and bans are under the list.</dd>
         <dt>Replies</dt><dd>Answers students typed back to your messages. They are kept here, not in the accounts list.</dd>
-        <dt>Activity</dt><dd>Who is on the site right now and what they opened. Press <i>trace</i> on a row for one person's history.</dd>
-        <dt>Sessions</dt><dd>Every signed-in browser. Sign one out, or everyone except you.</dd>
+        <dt>Activity</dt><dd>Who is on the site right now. Choose a person for the pages they opened, their papers, mocks and marking.</dd>
+        <dt>Sessions</dt><dd>Every signed-in browser. Choose one to sign it out, or sign out everyone except you.</dd>
         <dt>Home page</dt><dd>The home page: its title, subject cards and your own links. Nothing changes on the site until you press <i>commit</i>.</dd>
         <dt>Update notes</dt><dd>The short "what's new" popup for accounts on the list.</dd>
         <dt>Site status</dt><dd>Maintenance page and the full takedown switch.</dd>
         <dt>Visitors</dt><dd>Visitor numbers (only people who accepted cookies).</dd>
       </dl>
-      <p>Keys: press 1 to 8 to open a section (when you are not typing). Anything that can't be undone asks first. The result of every action shows in the status line under the tabs.</p>
+      <p>Keys: press 1 to 8 to open a section (when you are not typing). Anything that can't be undone asks first. The result of every action shows in the status line above it.</p>
     </details>
     <p class="notice" role="status" aria-live="polite"><samp>status: ready</samp></p>
     <section id="tab-accounts" hidden></section>
@@ -68,7 +68,7 @@
     <p>Fix a mock handed in by accident: change its marks or grade and press <i>save</i>, or <i>remove</i> it. The change shows on every device they use, from their next page.</p>
     <div class="mk-body"></div>
     <form method="dialog"><p><button type="submit">close</button></p></form></dialog>
-  <script src="plain.js?v=4"></script>
-  <script src="admin.js?v=13"></script>
+  <script src="plain.js?v=5"></script>
+  <script src="admin.js?v=14"></script>
 </body>
 </html>

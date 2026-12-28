@@ -41,7 +41,8 @@ window.JBR_PLAIN = (function () {
      o.side    an element at its right
      o.foot    an element fixed at the bottom
      o.work    true for a page that takes the whole width (a question, a paper)
-     o.site    html at the right of the header, o.foots the footer's html */
+     o.site    html at the right of the header, o.foots the footer's html
+     o.root    the first step of the path, {t, href} (All subjects unless said) */
   // a page that has just opened under a resting pointer lights nothing up until the pointer moves
   var ROOT = document.documentElement;
   document.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) ROOT.classList.remove('still'); }, true);
@@ -51,9 +52,9 @@ window.JBR_PLAIN = (function () {
     var cols = o.work ? [] : o.cols || [], path = o.path || [], n = cols.length;
     var mv = moving(o), old = mv ? snap() : carry || carried(), ghost = mv ? lift() : null;
     carry = mv ? null : old;
-    var crumbs = (o.home ? '' : crumb({ t: 'All subjects', href: o.all || '/' }, 'x-all')) +
+    var crumbs = (o.home ? '' : crumb(o.root || { t: 'All subjects', href: o.all || '/' }, 'x-all')) +
       cols.map(function (c, i) { return c.crumb ? crumb(c.crumb, 'xs" data-c="' + i) : ''; }).join('') + path.map(function (p) { return crumb(p, 'x-keep'); }).join('');
-    var up = path[path.length - 1] || (cols.length && cols[n - 1].crumb) || (o.home ? null : { t: 'All subjects', href: o.all || '/' });
+    var up = path[path.length - 1] || (cols.length && cols[n - 1].crumb) || (o.home ? null : o.root || { t: 'All subjects', href: o.all || '/' });
     if (o.up) up = o.up;
     var pg = el('<div class="pl' + (o.home ? ' pl-home' : '') + (o.work ? ' pl-work' : '') + (o.foot ? ' has-foot' : '') + '">' +
       '<header id="top"><a id="logo" href="/" aria-label="JB Revision: all subjects">' + LOGO + '</a>' +
