@@ -284,9 +284,13 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
 @media (pointer: coarse) and (min-width: 760px) { :root { --r: 40px; } .M .row { padding: .26em 0; } }
 @media (min-width: 2200px) { :root { --m: clamp(36px, 2.1vw - 4px, 68px); --s: clamp(13px, .5vw + 1px, 15px); --top: 76px; } #logo svg { width: 52px; height: 52px; } }
 
-/* ---- nothing is underlined (Josh 2026-12-28: underlines are clutter). One rule instead, everywhere: what is chosen is
-   black, what could be chosen is grey. Actions stay black; lines under boxes you type in are borders, not underlines */
-body *, body *::before, body *::after { text-decoration-line: none !important; }
+/* ---- underlines (Josh 2026-12-28): a link inside running text, or a word that does something, is underlined. A choice
+   never is (lists, columns, the path, options, chips, the mark you give): what is chosen is black, what could be chosen
+   is grey. Hovering never underlines */
+:is(#path, #site, .pl-foot, .row, .o, .kw-chip, .lang-opt, .sm-b, .pp-board, .pp-chips, .pp-sec, .pp-qs, .sp-tname, .an-chips, .pc-ranges, .an-name, .x-up, .lb-me, .mk-cov, #cc-fab, .st-sec, .set-seg),
+:is(#path, #site, .pl-foot, .row, .o, .kw-chip, .lang-opt, .sm-b, .pp-board, .pp-chips, .pp-sec, .pp-qs, .sp-tname, .an-chips, .pc-ranges, .an-name, .x-up, .lb-me, .mk-cov, #cc-fab, .st-sec, .set-seg) * { text-decoration-line: none !important; }
 #site .step { color: var(--mid); } #site .step[aria-current] { color: var(--fg); } :where(html:not(.still)) #site .step:hover { color: var(--fg); }
 .main .body:has(> .row[aria-current]) > .row:not([aria-current]) { color: var(--mid); }
-.jbr-note u, .jbr-note u * { text-decoration-line: underline !important; }   /* underlining written into a message from the admin stays */
+/* ---- "More options" has a small drawn plus after it, the same thin line as the path's chevrons; open, it becomes a minus */
+.pp-more-btn::after, .mk-more > summary .u::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 7px; vertical-align: 1px; background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat, linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat; text-decoration: none; }
+.pp-more-btn[aria-expanded="true"]::after, .mk-more[open] > summary .u::after { background-size: 100% 1.5px, 0 0; }
