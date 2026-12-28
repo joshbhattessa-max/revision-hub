@@ -193,8 +193,11 @@
   function pageLabel(x) {
     var t = String(x.title || '').trim();
     if (!x.site && /^JB Revision( · .*)?$/.test(t)) t = 'Home page';
-    t = t.replace(/ · JB Revision$/, '').replace(/^[A-Za-z]{2,12}Q\s*[:\-]\s*/, '').trim() || x.page || '';
-    return x.site ? subjectName(x.site) + ' · ' + t : t;
+    t = t.replace(/ · JB Revision$/, '').trim();
+    var name = x.site ? subjectName(x.site) : '';
+    if (name && t.indexOf(name + ':') === 0) t = t.slice(name.length + 1);
+    t = t.replace(/^[A-Za-z]{2,12}Q\s*[:\-]\s*/, '').trim() || x.page || '';  // pages seen before the rename
+    return name ? name + ' · ' + t : t;
   }
   function stopActivity() { clearInterval(atimer); atimer = null; }
   function loadActivity() {
@@ -360,11 +363,9 @@
       row.innerHTML = '<legend><code>' + esc(s.path) + '</code> ' + esc(s.subject) + (s.hidden ? ' [hidden]' : '') + '</legend>' +
         '<label><input type="checkbox" class="hid"' + (s.hidden ? ' checked' : '') + '> hidden (not shown on the home page)</label><br>' +
         '<label>subject <input type="text" class="subj" value="' + esc(s.subject) + '"></label> ' +
-        '<label>name <input type="text" class="nm" value="' + esc(s.name) + '"></label> ' +
         '<label>color <input type="text" class="col" size="9" value="' + esc(s.color) + '" placeholder="#17A398"></label>';
       row.querySelector('.hid').addEventListener('change', function (e) { s.hidden = e.target.checked; markDirty(); });
       row.querySelector('.subj').addEventListener('input', function (e) { s.subject = e.target.value; markDirty(); });
-      row.querySelector('.nm').addEventListener('input', function (e) { s.name = e.target.value; markDirty(); });
       row.querySelector('.col').addEventListener('input', function (e) { s.color = e.target.value.trim(); markDirty(); });
       row.appendChild(imageField(s.image, function (v) { s.image = v; }));
       sites.appendChild(row);
@@ -431,8 +432,8 @@
     // drop links left completely empty
     content.sections.forEach(function (s) { s.cards = (s.cards || []).filter(function (c) { return c.title || c.url || c.image; }); });
     var bad = [];
-    content.sites.forEach(function (s) { s.subject = (s.subject || '').trim(); s.name = (s.name || '').trim(); if (!s.subject || !s.name) bad.push(s.path); });
-    if (bad.length) { say('422 validation: sites[].subject and sites[].name required (path ' + bad[0] + ')', true); return; }
+    content.sites.forEach(function (s) { s.subject = (s.subject || '').trim(); s.name = s.subject; if (!s.subject) bad.push(s.path); });
+    if (bad.length) { say('422 validation: sites[].subject required (path ' + bad[0] + ')', true); return; }
     content.sections.forEach(function (s) { s.cards.forEach(function (c) { if (!c.title) bad.push(c.url || 'a link'); }); });
     if (bad.length) { say('422 validation: cards[].title required (' + bad[0] + ')', true); return; }
     api('PUT', 'hub', { content: content }).then(function () { dirty = false; drawContent(); say('200 committed kv:hub; live on the home page now.'); })
