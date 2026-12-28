@@ -1,89 +1,12 @@
-/* Tools for sums: scientific calculator, graph plotter, unit and SI prefix converter (tools.js) */
+/* Apps for sums: scientific calculator, graph plotter, unit and SI prefix converter (apps.js) */
 (function (T) {
   'use strict';
   var esc = T.esc, $ = T.$, $$ = T.$$;
 
-  // a decimal as a fraction, when it is close to a simple one
-  function frac(v) {
-    if (!isFinite(v) || v === Math.round(v)) return null;
-    var s = v < 0 ? -1 : 1, x = Math.abs(v), h1 = 1, h0 = 0, k1 = 0, k0 = 1, b = x;
-    for (var i = 0; i < 20; i++) {
-      var a = Math.floor(b), h2 = a * h1 + h0, k2 = a * k1 + k0;
-      h0 = h1; h1 = h2; k0 = k1; k1 = k2;
-      if (Math.abs(x - h1 / k1) < 1e-10 * x) break;
-      b = 1 / (b - a);
-    }
-    if (k1 > 10000 || Math.abs(x - h1 / k1) > 1e-9 * Math.max(1, x)) return null;
-    return (s < 0 ? '−' : '') + h1 + '/' + k1;
-  }
-
-  // ------------------------------------------------------------------ calculator
+  // ------------------------------------------------------------------ scientific calculator: Desmos's, in a frame (as on the subject sites); no account or key needed
   T.def('calculator', { open: function (box) {
-    var st = T.load('calc', { deg: true, hist: [] }), ans = st.hist.length ? st.hist[0].v : 0, showFrac = false;
-    var KEYS = [
-      ['sin(', 'sin'], ['cos(', 'cos'], ['tan(', 'tan'], ['^', 'xʸ'], ['²', 'x²'], ['√(', '√'],
-      ['asin(', 'sin⁻¹'], ['acos(', 'cos⁻¹'], ['atan(', 'tan⁻¹'], ['ln(', 'ln'], ['log(', 'log'], ['!', 'x!'],
-      ['(', '('], [')', ')'], ['π', 'π'], ['e', 'e'], ['×10^', '×10ˣ'], ['Ans', 'Ans'],
-      ['7', '7'], ['8', '8'], ['9', '9'], ['DEL', 'Del'], ['AC', 'AC'], ['%', '%'],
-      ['4', '4'], ['5', '5'], ['6', '6'], ['×', '×'], ['÷', '÷'], ['S⇔D', 'S⇔D'],
-      ['1', '1'], ['2', '2'], ['3', '3'], ['+', '+'], ['−', '−'], ['abs(', '|x|'],
-      ['0', '0'], ['.', '.'], ['=', '=']
-    ];
-    box.innerHTML = '<div class="calc">' +
-      '<div class="tl-row">' + T.seg('ang', [['deg', 'Degrees'], ['rad', 'Radians']], st.deg ? 'deg' : 'rad') + '</div>' +
-      '<input class="calc-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Type a sum, e.g. 3sin(30)+2^5" aria-label="Sum">' +
-      '<div class="calc-out" aria-live="polite"></div>' +
-      '<div class="calc-keys">' + KEYS.map(function (k) { return '<button type="button" data-k="' + esc(k[0]) + '"' + (k[0] === '=' ? ' class="eq"' : '') + '>' + esc(k[1]) + '</button>'; }).join('') + '</div>' +
-      '<h2 class="g">Earlier</h2><div class="calc-hist"></div></div>';
-    var inp = $('.calc-in', box), out = $('.calc-out', box), hist = $('.calc-hist', box), last = null;
-    function scope() { return { ans: ans, deg: st.deg }; }
-    function preview() {
-      showFrac = false;
-      var s = inp.value.trim(); if (!s) { out.textContent = ''; out.classList.remove('bad'); return; }
-      try { var v = T.compile(s.replace(/Ans/g, 'ans'))(scope()); last = v; out.textContent = '= ' + T.num(v); out.classList.remove('bad'); }
-      catch (e) { last = null; out.textContent = ''; }
-    }
-    function equals() {
-      var s = inp.value.trim(); if (!s) return;
-      try {
-        var v = T.compile(s.replace(/Ans/g, 'ans'))(scope());
-        ans = v; st.hist.unshift({ s: s, v: v }); st.hist = st.hist.slice(0, 30); T.save('calc', st);
-        out.textContent = '= ' + T.num(v); out.classList.remove('bad'); drawHist(); inp.value = ''; inp.placeholder = T.num(v);
-      } catch (e) { out.textContent = e.message; out.classList.add('bad'); }
-    }
-    function drawHist() {
-      hist.innerHTML = st.hist.length ? st.hist.map(function (h, i) { return '<button type="button" class="calc-h" data-h="' + i + '"><span>' + esc(h.s) + '</span><b>= ' + esc(T.num(h.v)) + '</b></button>'; }).join('')
-        : '<p class="soft">Your sums show here.</p>';
-    }
-    function put(k) {
-      var a = inp.selectionStart == null ? inp.value.length : inp.selectionStart, b = inp.selectionEnd == null ? a : inp.selectionEnd;
-      inp.value = inp.value.slice(0, a) + k + inp.value.slice(b); var c = a + k.length; inp.setSelectionRange(c, c);
-    }
-    box.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-k]'), h = e.target.closest('[data-h]');
-      if (h) { inp.value = st.hist[+h.dataset.h].s; preview(); inp.focus(); return; }
-      if (!b) return;
-      var k = b.dataset.k;
-      if (k === '=') equals();
-      else if (k === 'AC') { inp.value = ''; out.textContent = ''; }
-      else if (k === 'DEL') { var a = inp.selectionStart || inp.value.length; if (inp.selectionEnd > a) put(''); else { inp.value = inp.value.slice(0, a - 1) + inp.value.slice(a); inp.setSelectionRange(a - 1, a - 1); } preview(); }
-      else if (k === 'S⇔D') {
-        var v = inp.value.trim() ? last : ans; if (v == null) return;
-        showFrac = !showFrac; var f = frac(v);
-        out.textContent = '= ' + (showFrac && f ? f : T.num(v)); if (!f) showFrac = false;
-      }
-      else { if (!inp.value && /^[×÷+^²!%]/.test(k)) put('Ans'); put(k); preview(); }
-      if (!matchMedia('(hover: none)').matches) inp.focus();
-    });
-    inp.addEventListener('input', preview);
-    inp.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); equals(); }
-      if (e.key === 'Escape') { inp.value = ''; preview(); }
-      if (e.key === 'ArrowUp' && st.hist.length) { e.preventDefault(); inp.value = st.hist[0].s; preview(); }
-    });
-    T.onSeg(box, function (k, v) { st.deg = v === 'deg'; T.save('calc', st); preview(); });
-    drawHist();
-    if (!matchMedia('(hover: none)').matches) inp.focus();
+    box.innerHTML = '<div class="dz"><iframe class="dz-f" src="https://www.desmos.com/scientific?lang=en-GB" title="Desmos scientific calculator" allow="clipboard-write" referrerpolicy="no-referrer"></iframe></div>' +
+      '<p class="soft tl-note">The calculator is Desmos’s. It needs an internet connection.</p>';
   } });
 
   // ------------------------------------------------------------------ graph plotter

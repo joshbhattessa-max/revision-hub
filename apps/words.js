@@ -1,4 +1,4 @@
-/* Tools for words: word counter, verb conjugator (conj.js), vocab tester, quote bank (tools.js) */
+/* Apps for words: word counter, verb conjugator (conj.js), vocab tester (apps.js) */
 (function (T) {
   'use strict';
   var esc = T.esc, $ = T.$, $$ = T.$$;
@@ -47,7 +47,7 @@
   T.def('conjugator', { open: function (box) {
     var st = T.load('conj', { lang: 'fr', v: { fr: 'aller', es: 'ir' } });
     box.innerHTML = '<p class="soft">Loading…</p>';
-    Promise.all([T.script('/tools/conj.js?v=2'), T.script('/tools/verbs.js?v=1')]).then(function () {
+    Promise.all([T.script('/apps/conj.js?v=2'), T.script('/apps/verbs.js?v=1')]).then(function () {
       box.innerHTML = '<div class="tl-row">' + T.seg('lang', [['fr', 'French'], ['es', 'Spanish']], st.lang) + '</div>' +
         '<input class="tl-search cj-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Verb"><p class="cj-common soft"></p><div class="cj-out" aria-live="polite"></div>';
       var inp = $('.cj-in', box), out = $('.cj-out', box), asTyped = null, V = window.JBR_VERBS;
@@ -170,117 +170,4 @@
     themes(); start();
   } });
 
-  // ------------------------------------------------------------------ quote bank
-  // text: [[quote, who and where, themes]]
-  var QUOTES = {
-    'Macbeth': [
-      ['Fair is foul, and foul is fair', 'The witches, Act 1 Scene 1', 'appearance and reality, the supernatural'],
-      ['Brave Macbeth (well he deserves that name)', 'The Captain, Act 1 Scene 2', 'loyalty, violence'],
-      ['Stars, hide your fires; Let not light see my black and deep desires', 'Macbeth, Act 1 Scene 4', 'ambition, guilt, light and dark'],
-      ['Yet do I fear thy nature; It is too full o’ th’ milk of human kindness', 'Lady Macbeth, Act 1 Scene 5', 'ambition, masculinity'],
-      ['Come, you spirits That tend on mortal thoughts, unsex me here', 'Lady Macbeth, Act 1 Scene 5', 'the supernatural, gender'],
-      ['Look like th’ innocent flower, But be the serpent under ’t', 'Lady Macbeth, Act 1 Scene 5', 'appearance and reality'],
-      ['I have no spur To prick the sides of my intent, but only Vaulting ambition', 'Macbeth, Act 1 Scene 7', 'ambition'],
-      ['Is this a dagger which I see before me', 'Macbeth, Act 2 Scene 1', 'guilt, the supernatural'],
-      ['Will all great Neptune’s ocean wash this blood Clean from my hand?', 'Macbeth, Act 2 Scene 2', 'guilt, blood'],
-      ['A little water clears us of this deed', 'Lady Macbeth, Act 2 Scene 2', 'guilt, blood'],
-      ['There’s daggers in men’s smiles', 'Donalbain, Act 2 Scene 3', 'appearance and reality, violence'],
-      ['O, full of scorpions is my mind, dear wife!', 'Macbeth, Act 3 Scene 2', 'guilt, madness'],
-      ['I am in blood Stepp’d in so far that, should I wade no more, Returning were as tedious as go o’er', 'Macbeth, Act 3 Scene 4', 'guilt, violence'],
-      ['Double, double toil and trouble; Fire burn and cauldron bubble', 'The witches, Act 4 Scene 1', 'the supernatural'],
-      ['By the pricking of my thumbs, Something wicked this way comes', 'Second Witch, Act 4 Scene 1', 'the supernatural, evil'],
-      ['Out, damned spot! out, I say!', 'Lady Macbeth, Act 5 Scene 1', 'guilt, madness'],
-      ['Here’s the smell of the blood still: all the perfumes of Arabia will not sweeten this little hand', 'Lady Macbeth, Act 5 Scene 1', 'guilt, blood'],
-      ['Life’s but a walking shadow, a poor player That struts and frets his hour upon the stage', 'Macbeth, Act 5 Scene 5', 'fate, despair'],
-      ['this dead butcher and his fiend-like queen', 'Malcolm, the end of the play', 'evil, kingship']
-    ],
-    'Romeo and Juliet': [
-      ['From forth the fatal loins of these two foes A pair of star-cross’d lovers take their life', 'The Prologue', 'fate, conflict'],
-      ['What, drawn, and talk of peace! I hate the word, As I hate hell, all Montagues, and thee', 'Tybalt, Act 1 Scene 1', 'conflict, hate'],
-      ['O brawling love! O loving hate!', 'Romeo, Act 1 Scene 1', 'love, conflict'],
-      ['Did my heart love till now? forswear it, sight! For I ne’er saw true beauty till this night', 'Romeo, Act 1 Scene 5', 'love'],
-      ['My only love sprung from my only hate!', 'Juliet, Act 1 Scene 5', 'love, conflict'],
-      ['But, soft! what light through yonder window breaks? It is the east, and Juliet is the sun', 'Romeo, Act 2 Scene 2', 'love, light and dark'],
-      ['O Romeo, Romeo! wherefore art thou Romeo?', 'Juliet, Act 2 Scene 2', 'love, family'],
-      ['Wisely and slow; they stumble that run fast', 'Friar Laurence, Act 2 Scene 3', 'time, haste'],
-      ['These violent delights have violent ends', 'Friar Laurence, Act 2 Scene 6', 'love, fate, violence'],
-      ['A plague o’ both your houses!', 'Mercutio, Act 3 Scene 1', 'conflict, family'],
-      ['O, I am fortune’s fool!', 'Romeo, Act 3 Scene 1', 'fate'],
-      ['Hang thee, young baggage! disobedient wretch!', 'Capulet, Act 3 Scene 5', 'family, gender'],
-      ['Then I defy you, stars!', 'Romeo, Act 5 Scene 1', 'fate'],
-      ['Thus with a kiss I die', 'Romeo, Act 5 Scene 3', 'love, death'],
-      ['For never was a story of more woe Than this of Juliet and her Romeo', 'The Prince, Act 5 Scene 3', 'fate, death']
-    ],
-    'A Christmas Carol': [
-      ['a squeezing, wrenching, grasping, scraping, clutching, covetous, old sinner!', 'The narrator on Scrooge, Stave 1', 'greed'],
-      ['secret, and self-contained, and solitary as an oyster', 'The narrator on Scrooge, Stave 1', 'isolation'],
-      ['External heat and cold had little influence on Scrooge', 'The narrator, Stave 1', 'isolation'],
-      ['“Bah!” said Scrooge, “Humbug!”', 'Scrooge, Stave 1', 'Christmas'],
-      ['Are there no prisons?', 'Scrooge, Stave 1', 'poverty, social responsibility'],
-      ['If they would rather die, they had better do it, and decrease the surplus population', 'Scrooge, Stave 1', 'poverty, social responsibility'],
-      ['I wear the chain I forged in life', 'Marley’s ghost, Stave 1', 'redemption'],
-      ['Mankind was my business. The common welfare was my business', 'Marley’s ghost, Stave 1', 'social responsibility'],
-      ['Another idol has displaced me', 'Belle, Stave 2 (the idol is “a golden one”: money)', 'greed, love'],
-      ['God bless us every one!', 'Tiny Tim, Stave 3', 'family, Christmas'],
-      ['This boy is Ignorance. This girl is Want. Beware them both', 'The Ghost of Christmas Present, Stave 3', 'poverty, social responsibility'],
-      ['I will honour Christmas in my heart, and try to keep it all the year', 'Scrooge, Stave 4', 'redemption, Christmas'],
-      ['I am as light as a feather, I am as happy as an angel, I am as merry as a school-boy', 'Scrooge, Stave 5', 'redemption'],
-      ['He became as good a friend, as good a master, and as good a man, as the good old city knew', 'The narrator, Stave 5', 'redemption']
-    ],
-    'Jekyll and Hyde': [
-      ['I incline to Cain’s heresy… I let my brother go to the devil in his own way', 'Utterson, Chapter 1', 'reputation, friendship'],
-      ['like some damned Juggernaut', 'Enfield on Hyde, Chapter 1', 'violence, evil'],
-      ['something displeasing, something downright detestable', 'Enfield on Hyde, Chapter 1', 'appearance, evil'],
-      ['If he be Mr. Hyde… I shall be Mr. Seek', 'Utterson, Chapter 2', 'secrecy'],
-      ['Something troglodytic, shall we say?', 'Utterson on Hyde, Chapter 2', 'science, evolution'],
-      ['if ever I read Satan’s signature upon a face, it is on that of your new friend', 'Utterson, Chapter 2', 'evil, religion'],
-      ['Henry Jekyll became too fanciful for me', 'Lanyon, Chapter 2', 'science'],
-      ['with ape-like fury', 'The maid on Hyde, Chapter 4', 'violence, evolution'],
-      ['man is not truly one, but truly two', 'Jekyll, Chapter 10', 'duality'],
-      ['My devil had been long caged, he came out roaring', 'Jekyll, Chapter 10', 'duality, evil'],
-      ['I was slowly losing hold of my original and better self, and becoming slowly incorporated with my second and worse', 'Jekyll, Chapter 10', 'duality']
-    ]
-  };
-  T.def('quotes', { open: function (box) {
-    var st = T.load('quotes', { text: 'Macbeth', own: [] }), q = '', test = false, hide = {};
-    function all() { var o = {}; Object.keys(QUOTES).forEach(function (k) { o[k] = QUOTES[k]; }); st.own.forEach(function (x) { (o[x[3]] = o[x[3]] || []).push(x); }); return o; }
-    box.innerHTML = '<div class="tl-row tl-wrap qb-texts"></div><div class="tl-row"><input class="tl-search qb-s" type="search" placeholder="Find a word or theme, e.g. guilt" aria-label="Find a quotation" autocomplete="off">' +
-      '<button type="button" class="tl-btn" data-a="test">Test me</button></div><div class="qb"></div>' +
-      '<h2 class="g">Add your own</h2><form class="tl-form qb-add"><label>Text<input name="text" placeholder="An Inspector Calls" required maxlength="80"></label><label class="qb-wide">Quotation<input name="q" required maxlength="400"></label>' +
-      '<label>Who and where<input name="who" maxlength="80" placeholder="Mr Birling, Act 1"></label><label>Themes<input name="th" maxlength="80" placeholder="responsibility, class"></label><button type="submit" class="tl-btn">Add</button></form>';
-    var out = $('.qb', box);
-    function texts() { var A = all(); if (!A[st.text]) st.text = 'Macbeth'; $('.qb-texts', box).innerHTML = T.seg('text', Object.keys(A).map(function (k) { return [k, k]; }), st.text); }
-    function blank(s, i) {
-      // test: one longer word of each quotation is hidden, the same one until the text changes
-      var w = s.split(/(\s+)/), idx = w.map(function (x, j) { return /[A-Za-z]{5,}/.test(x) ? j : -1; }).filter(function (j) { return j >= 0; });
-      if (!idx.length) return esc(s);
-      var j = hide[i] != null ? hide[i] : (hide[i] = idx[Math.floor(Math.random() * idx.length)]);
-      return w.map(function (x, k) { return k === j ? '<button type="button" class="qb-gap" data-g="' + esc(x) + '">' + x.replace(/[A-Za-z]/g, '_') + '</button>' : esc(x); }).join('');
-    }
-    function draw() {
-      var list = all()[st.text] || [], s = q.toLowerCase();
-      var rows = list.map(function (x, i) { return [x, i]; }).filter(function (p) { return !s || (p[0][0] + ' ' + p[0][1] + ' ' + p[0][2]).toLowerCase().indexOf(s) >= 0; });
-      out.innerHTML = rows.length ? rows.map(function (p) {
-        var x = p[0], own = st.own.indexOf(x);
-        return '<blockquote class="qb-q"><p class="qb-t">' + (test ? blank(x[0], st.text + p[1]) : esc(x[0])) + '</p><p class="soft">' + esc(x[1]) + (x[2] ? ' · ' + esc(x[2]) : '') +
-          (own >= 0 ? ' · <button type="button" class="tl-btn soft" data-del="' + own + '">Remove</button>' : ' · <button type="button" class="tl-btn soft" data-copy="' + p[1] + '">Copy</button>') + '</p></blockquote>';
-      }).join('') : '<p class="soft">No quotation matches that.</p>';
-      $('[data-a=test]', box).textContent = test ? 'Show them all' : 'Test me';
-    }
-    T.onSeg(box, function (k, v) { st.text = v; hide = {}; T.save('quotes', st); draw(); });
-    $('.qb-s', box).addEventListener('input', function (e) { q = e.target.value.trim(); draw(); });
-    box.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-a],[data-g],[data-del],[data-copy]'); if (!b) return;
-      if (b.dataset.a === 'test') { test = !test; hide = {}; draw(); }
-      if (b.dataset.g != null) b.outerHTML = '<b>' + esc(b.dataset.g) + '</b>';
-      if (b.dataset.del != null) { st.own.splice(+b.dataset.del, 1); T.save('quotes', st); texts(); draw(); }
-      if (b.dataset.copy != null) { var x = all()[st.text][+b.dataset.copy]; T.copy('“' + x[0] + '” (' + x[1] + ')'); }
-    });
-    $('.qb-add', box).addEventListener('submit', function (e) {
-      e.preventDefault(); var f = e.target, t = f.text.value.trim();
-      st.own.push([f.q.value.trim(), f.who.value.trim(), f.th.value.trim(), t]); st.text = t; T.save('quotes', st);
-      f.q.value = f.who.value = f.th.value = ''; texts(); draw(); T.toast('Added to ' + t);
-    });
-    texts(); draw();
-  } });
 })(window.JBR_TOOLS);
