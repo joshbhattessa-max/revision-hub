@@ -89,7 +89,7 @@
             var p = k ? at(k) : { name: label, pct: tv('pct'), n: tv('n'), g: tv('g'), m: tv('m') };
             return C.lineChart('Marks you got', '', bs, [{ name: p.name, color: INK, vals: p.pct, n: p.n, g: p.g, m: p.m }], null,
               k ? null : per.map(function (q) { return { name: q.name, vals: q.pct, g: q.g, m: q.m }; }),
-              { bare: true, ghosts: per.filter(function (q) { return q !== p; }).map(function (q) { return { vals: q.pct }; }) });
+              { bare: true, ghosts: k ? per.filter(function (q) { return q !== p; }).map(function (q) { return { vals: q.pct }; }) : [] });
           }, label + ' marks'));
         } else {
           grid.appendChild(titled(C.card(C.barChart('Questions done', '', bs, per.map(function (p) { return { name: p.name, color: p.color, vals: p.n }; }), { bare: true }), label + ' questions'), 'Questions done'));
