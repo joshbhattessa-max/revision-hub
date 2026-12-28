@@ -105,7 +105,7 @@ input[type=checkbox]:checked, input[type=radio]:checked { background: var(--fg);
 
 /* ---- the list of questions and its filters */
 .qrow { display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 12px 0; font-size: var(--T); letter-spacing: -.022em; }
-.qname { flex: 1; min-width: 0; } .qthumb { flex: 0 0 min(300px, 38%); max-height: 104px; overflow: hidden; background: #fff; } .qthumb .tile-thumb { display: block; }
+.qname { flex: 1; min-width: 0; }
 .more { padding: 22px 0; } .more > span { color: var(--mid); }
 .side { flex: 0 0 clamp(220px, 20vw, 290px); margin-left: 48px; }
 .filters > * { padding-bottom: 20px; } .flab, .filters .ms-1.mb-1 { color: var(--mid) !important; margin: 0 0 2px !important; } .filters .t-light14, .topics .t-light14 { font-size: var(--s); }
@@ -252,7 +252,7 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
   .cols, .pl-work .cols { display: block; padding: 8px var(--m) 36px; } .cols > .sm, .cols > .side { display: none; } .now { display: block; padding-bottom: 16px; } .study h1.now { margin: 0; }
   .X .row { padding: .1em 0; } .M .row { padding: .26em 0; width: auto; } .main .g { padding-top: 26px; } .v { white-space: normal; } .names .body { margin-left: -.03em; } .topics .head > input, .sp-search { max-width: none; }
   .X .body > .row:first-child { margin-top: -.1em; }
-  .qrow { display: block; padding: 14px 0; } .qthumb { display: block; margin-top: 8px; max-height: 84px; } :root[data-theme="dark"] .qthumb { border: 6px solid #fff; }
+  .qrow { display: block; padding: 14px 0; }
   #foot { padding: 4px var(--m) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--fg); gap: 0 18px; padding-right: 110px; } #foot .go { font-size: 19px !important; } .count { font-size: 12.5px; } .nav-btns { gap: 0 18px; }
   .part, .split.part { display: block; } .duo { display: flex; align-items: flex-start; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; transition: height .2s; margin: 0 calc(var(--m)*-1); } .duo::-webkit-scrollbar { display: none; } .duo > * { flex: 0 0 100%; scroll-snap-align: start; padding: 0 12px; } .split .duo > .ms { padding-top: 0; } .part > aside { position: static; padding: 12px 0 0; margin: 0; max-height: none; } .split .about-q, .split .files, .split .parts { display: block; } .split .files { display: flex; } .part { scroll-margin-top: 60px; }
   .part > aside { display: flex; flex-direction: column; align-items: flex-start; } .ms-btn { order: -1; }
