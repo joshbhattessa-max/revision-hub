@@ -111,8 +111,8 @@
   // #accounts/<id>/<action> does it. What was chosen on the way stands small at the left, or in the path at the top.
   // The parts of the page are kept in #keep between frames, so what is wired to them stays.
   var PL = window.JBR_PLAIN, app = document.getElementById('app'), keep = document.getElementById('keep');
-  var TABS = ['accounts', 'replies', 'activity', 'sessions', 'content', 'updates', 'maintenance', 'usage'], current = null, route = [];
-  var LABEL = { accounts: 'Accounts', replies: 'Replies', activity: 'Activity', sessions: 'Sessions', content: 'Home page', updates: 'Update notes', maintenance: 'Site status', usage: 'Visitors' };
+  var TABS = ['accounts', 'replies', 'activity', 'sessions', 'content', 'maintenance', 'usage'], current = null, route = [];
+  var LABEL = { accounts: 'Accounts', replies: 'Replies', activity: 'Activity', sessions: 'Sessions', content: 'Home page', maintenance: 'Site status', usage: 'Visitors' };
   var KEEP = ['.notice', '.top-actions', '.help', '.reqlog'].map(function (s) { return keep.querySelector(s); }), replyN = 0;
   // a section that goes deeper: VIEWS[section](the rest of the address) -> { name, cls, cols, fill(its element) }
   var VIEWS = {};
@@ -123,7 +123,7 @@
   function loading(name, what) { return { name: name, fill: function (s) { s.innerHTML = '<p class="muted">GET /api/admin/' + esc(what) + ' …</p>'; } }; }
   function list(rows) { return rows.length ? '<div class="body">' + PL.rows(rows) + '</div>' : ''; }
   // unsaved edits on hub.json or the update list: ask before leaving them
-  function unsaved() { return current === 'content' ? dirty : current === 'updates' ? upDirty : false; }
+  function unsaved() { return current === 'content' && dirty; }
   function draw() {
     var name = current;
     KEEP.concat(TABS.map(function (n) { var t = document.getElementById('tab-' + n); t.hidden = true; return t; })).forEach(function (e) { keep.appendChild(e); });
@@ -161,7 +161,6 @@
     if (name === 'activity') loadActivity(); else stopActivity();
     if (name === 'accounts') loadAccounts();
     if (name === 'replies') drawReplies();
-    if (name === 'updates') loadUpdates();
     if (name === 'maintenance') loadMaintenance();
     if (name === 'usage') loadUsage();
   }
@@ -351,7 +350,7 @@
     Array.prototype.forEach.call(box.querySelectorAll('.save, .undo'), function (b) { b.disabled = false; });
     Array.prototype.forEach.call(box.querySelectorAll('.savebar .state'), function (st) { st.textContent = 'state=dirty (not live yet) kv_key=hub'; });
   }
-  window.addEventListener('beforeunload', function (e) { if (dirty || upDirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   function loadContent() {
     api('GET', 'hub').then(function (c) { content = c; dirty = false; drawContent(); }).catch(function (e) { say(e.message, true); });
@@ -409,47 +408,6 @@
     });
     box.appendChild(sites);
 
-    var h = document.createElement('h3'); h.textContent = 'sections[' + (c.sections || []).length + ']: your own links, in groups'; box.appendChild(h);
-    (c.sections || []).forEach(function (sec, si) {
-      var fs = document.createElement('fieldset');
-      fs.innerHTML = '<legend><code>sections[' + si + ']</code> ' + esc(sec.title) + '</legend>' +
-        '<p><label>section title <input type="text" class="sec-title" size="30" value="' + esc(sec.title) + '"></label> ' +
-        '<button type="button" class="up"' + (si ? '' : ' disabled') + '>↑ move up</button> <button type="button" class="down"' + (si < c.sections.length - 1 ? '' : ' disabled') + '>↓ move down</button> ' +
-        '<button type="button" class="del">rm: remove section</button></p>';
-      fs.querySelector('.sec-title').addEventListener('input', function (e) { sec.title = e.target.value; markDirty(); });
-      fs.querySelector('.up').addEventListener('click', function () { move(c.sections, si, -1); });
-      fs.querySelector('.down').addEventListener('click', function () { move(c.sections, si, 1); });
-      fs.querySelector('.del').addEventListener('click', function () {
-        if (confirm('Remove section "' + sec.title + '" and its ' + (sec.cards || []).length + ' link(s)? (Not live until you commit.)')) { c.sections.splice(si, 1); markDirty(); drawContent(); }
-      });
-      sec.cards = sec.cards || [];
-      sec.cards.forEach(function (card, ci) {
-        var row = document.createElement('fieldset');
-        row.innerHTML = '<legend><code>cards[' + ci + ']</code> ' + esc(card.title || '(untitled)') + '</legend>' +
-          '<label>title <input type="text" class="ct" value="' + esc(card.title) + '"></label> ' +
-          '<label>url <input type="url" class="cu" size="36" value="' + esc(card.url) + '" placeholder="https://"></label>' +
-          '<div class="img"></div><p><button type="button" class="up"' + (ci ? '' : ' disabled') + '>↑</button> <button type="button" class="down"' + (ci < sec.cards.length - 1 ? '' : ' disabled') + '>↓</button> ' +
-          '<button type="button" class="del">rm: remove link</button></p>';
-        row.querySelector('.ct').addEventListener('input', function (e) { card.title = e.target.value; markDirty(); });
-        row.querySelector('.cu').addEventListener('input', function (e) { card.url = e.target.value.trim(); markDirty(); });
-        row.querySelector('.img').appendChild(imageField(card.image, function (v) { card.image = v; }));
-        row.querySelector('.up').addEventListener('click', function () { move(sec.cards, ci, -1); });
-        row.querySelector('.down').addEventListener('click', function () { move(sec.cards, ci, 1); });
-        row.querySelector('.del').addEventListener('click', function () {
-          if (!card.title && !card.url || confirm('Remove link "' + (card.title || card.url) + '"? (Not live until you commit.)')) { sec.cards.splice(ci, 1); markDirty(); drawContent(); }
-        });
-        fs.appendChild(row);
-      });
-      var add = document.createElement('button'); add.type = 'button'; add.textContent = 'cards.push(): add a link to this section';
-      add.addEventListener('click', function () { sec.cards.push({ title: '', url: '' }); markDirty(); drawContent(); });
-      fs.appendChild(add);
-      box.appendChild(fs);
-    });
-    var addSec = document.createElement('p');
-    addSec.innerHTML = '<button type="button">sections.push(): add a section</button>';
-    addSec.firstChild.addEventListener('click', function () { c.sections.push({ title: 'New section', cards: [] }); markDirty(); drawContent(); });
-    box.appendChild(addSec);
-
     box.appendChild(document.createElement('hr'));
     box.appendChild(saveBar());
     var reset = document.createElement('details');
@@ -466,13 +424,9 @@
     var t = list[i]; list[i] = list[j]; list[j] = t; markDirty(); drawContent();
   }
   function save() {
-    // drop links left completely empty
-    content.sections.forEach(function (s) { s.cards = (s.cards || []).filter(function (c) { return c.title || c.url || c.image; }); });
     var bad = [];
     content.sites.forEach(function (s) { s.subject = (s.subject || '').trim(); s.name = s.subject; if (!s.subject) bad.push(s.path); });
     if (bad.length) { say('422 validation: sites[].subject required (path ' + bad[0] + ')', true); return; }
-    content.sections.forEach(function (s) { s.cards.forEach(function (c) { if (!c.title) bad.push(c.url || 'a link'); }); });
-    if (bad.length) { say('422 validation: cards[].title required (' + bad[0] + ')', true); return; }
     api('PUT', 'hub', { content: content }).then(function () { dirty = false; drawContent(); say('200 committed kv:hub; live on the home page now.'); })
       .catch(function (e) { say(e.message, true); });
   }
@@ -660,124 +614,6 @@
       say('papers copied: ' + done + ', failed: ' + failed);
       api('GET', 'papers').then(drawPapers);
     }, function (e) { pCopying = false; say(e.message, true); });
-  }
-
-  // ------------------------------------------------------------------ update notes
-  // a line or two about each update for the accounts on the list (functions/_lib/updates.js); it pops up on their next
-  // page, and anything they haven't read yet comes with it, under its own dates
-  var upbox = document.getElementById('tab-updates'), upSubs = {}, upDirty = false;
-  function upSite(site) { var m = /\(([^)]+)\)/.exec(site || ''); return m ? m[1] + ': ' : ''; }
-  function loadUpdates() {
-    api('GET', 'updates').then(drawUpdates).catch(function (e) { say(e.message, true); });
-  }
-  function drawUpdates(d) {
-    upSubs = {}; upDirty = false;
-    d.subs.forEach(function (id) { upSubs[id] = 1; });
-    var byId = {};
-    d.accounts.forEach(function (a) { byId[a.id] = a; });
-    var onList = d.accounts.filter(function (a) { return upSubs[a.id]; }), reach = onList.filter(function (a) { return !a.banned; }).length;
-    var deps = d.since.deploys;
-    upbox.innerHTML = '<h2>update_notes</h2><p>A short "what\'s new" popup for the accounts on the list. ' +
-      'It is written and sent by itself after each update (AUTO_WRITE), or you can write one yourself below.</p>' +
-      '<p class="muted">list=' + onList.length + '/' + d.accounts.length + ' reachable=' + reach + ' notes_sent=' + d.log.length +
-      ' store=kv:updates:subs,updates:log,upd:&lt;uid&gt; delivery=popup on next page load; unread notes stack newest-first under date headings</p>' +
-      '<fieldset><legend>1. automatic notes</legend><p><b><samp>AUTO_WRITE = ' + (d.auto.off ? '0 (off)' : '1 (on)') + '</samp></b> ' +
-      '<button type="button" class="up-auto">' + (d.auto.off ? 'set auto=1: turn on' : 'set auto=0: turn off') + '</button></p>' +
-      '<p class="muted">' + (d.auto.off ? 'off: notes are only sent from compose below.' :
-        'on: after each update (once nothing new has deployed for 15 min) the bullets are written from the PR titles and sent to the list; admin-only changes are skipped. ' +
-        'checked ≤ every 10 min. since=' + (d.auto.since ? iso(d.auto.since) : 'first check') + ' last_check=' + (d.auto.ran ? iso(d.auto.ran) : '-')) + '</p>' +
-      (!d.auto.off && d.draft.length ? '<p class="muted">next auto note (so far): ' + d.draft.map(function (b) { return '- ' + esc(b); }).join(' ') + '</p>' : '') + '</fieldset>' +
-      '<fieldset><legend>2. write one yourself (optional)</legend>' +
-      [0, 1].map(function (i) {
-        return '<p><label>bullet[' + i + ']' + (i ? ' (optional)' : '') + '<br><input type="text" class="up-bul" size="60" data-i="' + i + '" maxlength="' + d.maxLen + '" autocomplete="off"></label></p>';
-      }).join('') +
-      '<div class="up-prev"><div class="muted">preview (newest block of the popup):</div><h4>Latest update · ' + esc(new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })) + '</h4><ul class="up-prev-ul"></ul></div>' +
-      '<p><button type="button" class="up-draft"' + (d.draft.length ? '' : ' disabled') + '>draft from deploys: fill in from recent updates</button> ' +
-      '<button type="button" class="up-send">POST /updates: send to ' + reach + ' account(s)</button> <samp class="up-why"></samp></p>' +
-      '<h3>deploys since ' + (d.since.last ? 'last note (' + iso(d.since.last) + ')' : 'ever (last 10)') + ' [' + deps.length + ']</h3>' +
-      (deps.length ? '<ul class="up-src mono">' + deps.map(function (x, di) {
-        return '<li>' + esc(iso(x.at)) + ' ' + esc(x.site) + (x.titles.length ? '<ul>' + x.titles.map(function (t, ti) {
-          return '<li>' + esc(t) + ' <button type="button" class="up-use" data-d="' + di + '" data-t="' + ti + '">use as bullet</button></li>';
-        }).join('') + '</ul>' : ' <span class="muted">(no titles)</span>') + '</li>';
-      }).join('') + '</ul>' : '<p class="muted">0 rows (nothing deployed since the last note, or the deploy log is empty)</p>') + '</fieldset>' +
-      '<fieldset><legend>3. who gets them: list[' + onList.length + ']</legend><p>Tick accounts, then press <b>PUT list</b> to save.</p>' +
-      '<p><label>filter <input type="search" class="up-find" placeholder="username" autocomplete="off"></label> ' +
-      'tick: <button type="button" class="up-q" data-q="all">* all shown</button> <button type="button" class="up-q" data-q="user">role=user</button> ' +
-      '<button type="button" class="up-q" data-q="none">none</button></p>' +
-      '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>on_list</th><th>uid</th><th>username</th><th>role</th><th>last_note</th></tr></thead><tbody>' +
-      d.accounts.map(function (a) {
-        var u = a.upd;
-        return '<tr data-id="' + esc(a.id) + '"><td><input type="checkbox" class="up-cb"' + (upSubs[a.id] ? ' checked' : '') + ' aria-label="' + esc(a.username) + ' on the update list"></td>' +
-          '<td><code>' + esc(a.id) + '</code></td><td>' + esc(a.username) + (a.banned ? ' <span class="ban-tag">BANNED (skipped)</span>' : '') + '</td><td>' + esc(a.role) + '</td><td class="muted">' +
-          (u ? (u.seen ? 'read=' + when(u.seen) : 'unread=' + (u.n || 0) + ' since ' + when(u.t)) : '-') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
-      '<p class="savebar"><button type="button" class="up-save" disabled>PUT list: save who gets notes</button> <samp class="up-state">state=clean kv_key=updates:subs</samp></p></fieldset>' +
-      '<h3>sent_log[' + d.log.length + ']</h3>' + (d.log.length ? '<div class="tablewrap"><table border="1" cellpadding="3"><thead><tr><th>ts</th><th>by</th><th class="num">sent</th><th class="num">skipped</th><th>bullets</th></tr></thead><tbody>' +
-        d.log.map(function (l) {
-          return '<tr><td>' + esc(iso(l.t)) + '</td><td>' + esc(l.by) + '</td><td class="num">' + l.sent + '</td><td class="num">' + l.skipped + '</td><td>' + l.bullets.map(function (b) { return '- ' + esc(b); }).join('<br>') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : '<p class="muted">0 rows</p>');
-
-    var buls = upbox.querySelectorAll('.up-bul'), prev = upbox.querySelector('.up-prev-ul'), send = upbox.querySelector('.up-send');
-    function bullets() { return Array.prototype.map.call(buls, function (b) { return b.value.trim(); }).filter(Boolean); }
-    function preview() {
-      prev.innerHTML = bullets().map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') || '<li class="muted">(empty)</li>';
-      send.disabled = !bullets().length || !reach || upDirty;
-      send.title = upDirty ? 'PUT the list first' : !reach ? 'Nobody on the list' : '';
-      upbox.querySelector('.up-why').textContent = !bullets().length ? '(write a bullet first)' : upDirty ? '(save the list in 3 first)' : !reach ? '(nobody on the list yet)' : '';
-    }
-    Array.prototype.forEach.call(buls, function (b) { b.addEventListener('input', preview); });
-    function put(text) {
-      var empty = Array.prototype.filter.call(buls, function (b) { return !b.value.trim(); })[0];
-      if (!empty) { say('both bullets are full; clear one first', true); return; }
-      empty.value = text; preview();
-    }
-    Array.prototype.forEach.call(upbox.querySelectorAll('.up-use'), function (b) {
-      b.addEventListener('click', function () { var x = deps[+b.getAttribute('data-d')]; put(upSite(x.site) + x.titles[+b.getAttribute('data-t')]); });
-    });
-    upbox.querySelector('.up-draft').addEventListener('click', function () {
-      Array.prototype.forEach.call(buls, function (b, i) { b.value = d.draft[i] || ''; });
-      preview(); say('drafted from ' + deps.length + ' deploys; edit the wording before sending');
-    });
-    upbox.querySelector('.up-auto').addEventListener('click', function () {
-      api('PUT', 'updates/auto', { on: !!d.auto.off }).then(function (a) { say('auto_write=' + (a.off ? 0 : 1)); loadUpdates(); }).catch(function (e) { say(e.message, true); });
-    });
-    send.addEventListener('click', function () {
-      var b = bullets();
-      if (!confirm('Send this update note to ' + reach + ' account(s)? It pops up on their next page.\n\n' + b.map(function (x) { return '- ' + x; }).join('\n'))) return;
-      api('POST', 'updates', { bullets: b }).then(function (r) { say('update note queued sent=' + r.sent + ' skipped=' + r.skipped); loadUpdates(); }).catch(function (e) { say(e.message, true); });
-    });
-
-    var rows = Array.prototype.map.call(upbox.querySelectorAll('tr[data-id]'), function (tr) {
-      return { tr: tr, cb: tr.querySelector('.up-cb'), a: byId[tr.getAttribute('data-id')] };
-    });
-    function upMark() {
-      upDirty = true;
-      upbox.querySelector('.up-save').disabled = false;
-      upbox.querySelector('.up-state').textContent = 'state=dirty (not saved) list=' + Object.keys(upSubs).length + ' kv_key=updates:subs';
-      preview();
-    }
-    rows.forEach(function (r) {
-      r.cb.addEventListener('change', function () { if (r.cb.checked) upSubs[r.a.id] = 1; else delete upSubs[r.a.id]; upMark(); });
-    });
-    upbox.querySelector('.up-find').addEventListener('input', function (e) {
-      var q = e.target.value.trim().toLowerCase();
-      rows.forEach(function (r) { r.tr.hidden = !!q && r.a.username.toLowerCase().indexOf(q) < 0; });
-    });
-    Array.prototype.forEach.call(upbox.querySelectorAll('.up-q'), function (b) {
-      b.addEventListener('click', function () {
-        var q = b.getAttribute('data-q');
-        rows.forEach(function (r) {
-          if (r.tr.hidden) return;
-          var on = q === 'all' || (q === 'user' && r.a.role === 'user');
-          r.cb.checked = on; if (on) upSubs[r.a.id] = 1; else delete upSubs[r.a.id];
-        });
-        upMark();
-      });
-    });
-    upbox.querySelector('.up-save').addEventListener('click', function () {
-      api('PUT', 'updates/subs', { ids: Object.keys(upSubs) }).then(function (r) { say('200 committed updates:subs list=' + r.subs.length); loadUpdates(); }).catch(function (e) { say(e.message, true); });
-    });
-    preview();
   }
 
   // ------------------------------------------------------------------ accounts

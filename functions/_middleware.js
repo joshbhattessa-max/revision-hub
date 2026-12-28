@@ -7,7 +7,6 @@ import { NEW_SITE, isOldAddress, movedPage } from './_lib/moved.js';
 import { canSend } from './_lib/email.js';
 import { tagSession } from './_lib/bans.js';
 import { TAKEDOWN_PAGE, takedown } from './_lib/takedown.js';
-import { autoUpdate } from './_lib/updates.js';
 import { fixKey, fixScript } from './_lib/mockfix.js';
 import { whoCookie, whoTag } from './_lib/who.js';
 
@@ -34,8 +33,6 @@ const SETUP = `<!doctype html><meta charset="utf-8"><meta name="viewport" conten
 <title>Setup needed</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 16px">
 <h1>Sign-in isn't set up yet</h1><p>This site needs a Cloudflare KV namespace bound as <code>HUB_KV</code>
 (Pages project → Settings → Bindings). See the README.</p></body>`;
-
-let lastAuto = 0;
 
 export async function onRequest(ctx) {
   const url = new URL(ctx.request.url);
@@ -111,9 +108,6 @@ export async function onRequest(ctx) {
     return json({ error: 'This is a past version of the site, so nothing is saved.' }, 403);
   }
   ctx.data.session = session;
-  // update notes write and send themselves after an update (_lib/updates.js): looked at in the background, at most
-  // every 10 minutes by each server
-  if (Date.now() - lastAuto > 10 * 60 * 1000) { lastAuto = Date.now(); ctx.waitUntil(autoUpdate(ctx).catch(() => {})); }
   const devCookie = await tagSession(ctx.env, ctx.request, session).catch(() => null);
   // which account this browser's copy of study progress belongs to (_lib/who.js)
   const who = await whoCookie(ctx.request, session).catch(() => null);
@@ -175,7 +169,7 @@ async function fresh(ctx, path) {
 function withConsent(res, signedIn, note) {
   if (res.status !== 200 || !(res.headers.get('content-type') || '').includes('text/html')) return res;
   const scripts = '<script src="/consent.js?v=3" defer></script><script src="/press.js?v=2" defer></script>' + (signedIn ? '<script src="/activity.js?v=2" defer></script>' : '') +
-    (note ? '<script src="/note.js?v=5" defer></script>' : '');
+    (note ? '<script src="/note.js?v=6" defer></script>' : '');
   return new HTMLRewriter().on('body', { element(e) { e.append(scripts, { html: true }); } }).transform(res);
 }
 

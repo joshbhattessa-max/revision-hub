@@ -1,8 +1,8 @@
-// Sign-in for the whole hub: accounts, 6-hour sessions and login throttling, kept in the HUB_KV namespace.
+// Sign-in for the whole hub: accounts, 30-day sessions and login throttling, kept in the HUB_KV namespace.
 // Passwords are stored only as salted PBKDF2-SHA256 hashes. 10,000 rounds keeps a sign-in inside the free plan's
 // 10 ms of CPU per request (100,000 rounds took several times that and the request was cut off).
 
-export const SESSION_SECONDS = 6 * 60 * 60;
+export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 export const COOKIE = 'jbr_session';
 const ITER = 10000;
 const OLD_ITER = 100000; // accounts saved before the change; upgraded at their next sign-in
@@ -135,7 +135,7 @@ export async function createSession(env, account, request, dev) {
     device: (request.headers.get('user-agent') || '').slice(0, 160),
     ...(dev ? { dev } : {}),
   };
-  // a message from the admin console, or update notes, waiting for this account: the pages of this session show them
+  // a message from the admin console waiting for this account: the pages of this session show them
   // (functions/api/note.js)
   if (await hasUnread(env, account.id)) info.note = true;
   // the admin removed or corrected one of its mocks: its pages fix the browser's copy too (_lib/mockfix.js)
@@ -188,12 +188,12 @@ export async function setNoteFlag(env, accountId, on) {
   }
 }
 
-// whether the account has something unread for note.js to show: the admin's message, or update notes (_lib/updates.js)
+// whether the account has a message from the admin that it hasn't read, for note.js to show
 export async function hasUnread(env, accountId) {
-  const [note, upd] = await Promise.all([env.HUB_KV.get('note:' + accountId, 'json'), env.HUB_KV.get('upd:' + accountId, 'json')]);
-  return !!(note && !note.seen) || !!(upd && !upd.seen && upd.items && upd.items.length);
+  const note = await env.HUB_KV.get('note:' + accountId, 'json');
+  return !!(note && !note.seen);
 }
-// after one of them was read or removed: the flag stays on while the other is still waiting
+// after it was read or removed
 export async function refreshNoteFlag(env, accountId) {
   await setNoteFlag(env, accountId, await hasUnread(env, accountId));
 }

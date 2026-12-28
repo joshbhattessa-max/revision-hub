@@ -45,7 +45,7 @@ button:disabled { color: var(--mid); text-decoration: none; cursor: default; }
 button.del, button.ban, button.revoke, button.mk-del, .quick-maint.on { color: var(--red); }
 button.del:disabled, button.ban:disabled, button.revoke:disabled { color: var(--mid); }
 /* the one thing a form or page is for is said larger */
-button.save, button.up-save, button.up-send, button.add, button.mk, .ask-btns button[value=ok] { font-size: var(--T); letter-spacing: -.022em; min-height: 44px; text-decoration-thickness: 2px; }
+button.save, button.add, button.mk, .ask-btns button[value=ok] { font-size: var(--T); letter-spacing: -.022em; min-height: 44px; text-decoration-thickness: 2px; }
 .quick-maint { min-height: 44px; }
 input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), select { background: none; border: 0; border-bottom: 2px solid var(--fg); padding: 4px 0; min-height: 38px; max-width: 100%; }
 input:not([type=checkbox]):not([type=radio]):not([type=color]):focus-visible, select:focus-visible { outline: 0; border-bottom-width: 4px; padding-bottom: 2px; }
@@ -87,7 +87,7 @@ tr.act-sel td { border-bottom: 2px solid var(--fg); }
 .u-tiles b { display: block; color: var(--fg); font-size: var(--L); line-height: 1.08; letter-spacing: -.045em; }
 .act-detail:not(:empty) { margin-top: 56px; }
 .act-tl { list-style: none; margin: 0; padding: 0; } .act-tl li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 5px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; } .act-tl time { color: var(--mid); font-variant-numeric: tabular-nums; }
-.up-src { padding-left: 18px; } .up-src button { margin-left: 10px; }
+
 
 /* ---- the request log, at the foot */
 .reqlog { color: var(--mid); padding: 10px var(--m) 24px; font-size: 13px; overflow-wrap: anywhere; }

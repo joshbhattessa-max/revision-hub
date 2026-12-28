@@ -2,7 +2,8 @@
 //   ?key=<key> on any address   or   Authorization: Bearer <key>
 // Only a SHA-256 hash of each key is stored. A key used in a link also sets a 6-hour cookie so a browsing agent
 // can move around the site; that cookie is signed (no store write per visit) and stops working when the key is revoked.
-import { SESSION_SECONDS } from './auth.js';
+// an access key's cookie stays short: it isn't a person's own sign-in
+const KEY_SECONDS = 6 * 60 * 60;
 
 const enc = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -49,9 +50,9 @@ export async function keySession(env, request, url) {
     // consistent, so this request may have read a copy of the list from before the revocation)
     const used = Number(await env.HUB_KV.get('keyused:' + k.id)) || 0;
     if (Date.now() - used > 3600e3) await env.HUB_KV.put('keyused:' + k.id, String(Date.now()));
-    const expires = Date.now() + SESSION_SECONDS * 1000;
+    const expires = Date.now() + KEY_SECONDS * 1000;
     const payload = `${k.id}.${expires}`;
-    const cookie = `${KEY_COOKIE}=${payload}.${await hmac(env, payload)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_SECONDS}`;
+    const cookie = `${KEY_COOKIE}=${payload}.${await hmac(env, payload)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${KEY_SECONDS}`;
     return { session: asSession(k, expires), setCookie: cookie };
   }
   const c = readCookie(request, KEY_COOKIE);

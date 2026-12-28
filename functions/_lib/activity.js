@@ -6,7 +6,7 @@
 //   presence: one row per account: the page it's on now and when it was last active (a heartbeat every minute while
 //             a page is open and on screen).
 //   usage:    minutes on the site per account, day and subject site (each heartbeat adds one), for your own
-//             "time on the site" in Download stats. Kept while the account exists.
+//             "time on the site" in Download your data. Kept while the account exists.
 //   timers:   hidden timings for the admin Stats page (/stats), never shown to the account itself. A mock: from the
 //             first time its PDF is made (printed/downloaded) to when it's handed in with its marks. A question: from
 //             opening its page to marking it. Kept while the account exists. Timings longer than the limits below
