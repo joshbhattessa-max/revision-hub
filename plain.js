@@ -146,15 +146,16 @@ window.JBR_PLAIN = (function () {
   // a little smaller than the largest that would fit the window
   function fitNames() {
     var p = $('.main.names .body'); if (!p) return;
-    var cs = getComputedStyle($('#page')), H = window.innerHeight - p.getBoundingClientRect().top - window.scrollY - (phone() ? 24 : 40), ls = $$('.row', p), a = 20, b = 260;
+    // the names, the header and the footer all have to be in view at once, so the page never scrolls
+    var ft = $('.pl-foot'), H = window.innerHeight - p.getBoundingClientRect().top - window.scrollY - (ft ? ft.offsetHeight : 0) - (phone() ? 6 : 16), ls = $$('.row', p), a = 12, b = 260;
     p.style.lineHeight = '';
     for (var i = 0; i < 12; i++) {
       var m = (a + b) / 2; p.style.fontSize = m + 'px';
       if (p.offsetHeight <= H && ls.every(function (x) { return x.offsetWidth <= p.clientWidth + 1; })) a = m; else b = m;
     }
-    a = Math.floor(a * .86 * 2) / 2; p.style.fontSize = a + 'px';
+    a = Math.floor(a * (phone() ? .72 : .66) * 2) / 2; p.style.fontSize = a + 'px';
     var lines = Math.round(p.offsetHeight / parseFloat(getComputedStyle(p).lineHeight));
-    p.style.lineHeight = Math.max(phone() ? 44 : 0, Math.min(a * 1.2, H / lines)) + 'px';
+    p.style.lineHeight = Math.floor(Math.min(Math.max(phone() ? 44 : 0, a * 1.2), H / lines) * 2) / 2 + 'px';
   }
   window.addEventListener('resize', fitNames);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNames);

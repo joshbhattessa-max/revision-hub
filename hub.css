@@ -27,3 +27,33 @@
 @media (max-width: 1099px) { .pc-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 759px) { .set-row { grid-template-columns: minmax(0, 1fr); padding: 13px 0; } .set-ctl { justify-content: flex-start; } .login-logo { margin-bottom: 5vh; } .pg-log th, .pg-log td { padding-right: 22px; } .legal-table thead { display: none; } .legal-table, .legal-table tbody, .legal-table tr, .legal-table td { display: block; } .legal-table tr { border-top: 1px solid var(--mid); padding: 8px 0; } .legal-table td { border: 0; padding: 4px 0; } }
 
+/* ---- home, links and sign in: everything in view, nothing to scroll. Sizes and gaps follow the height of the window */
+#app .pl { min-height: 100dvh; } #app .pl:has(.main:is(.names, .X, .M)) .cols { padding-bottom: 0; }
+#app .pl-foot { padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important; }
+.login { min-height: 100dvh; padding: 24px var(--m) calc(12px + env(safe-area-inset-bottom)); align-items: stretch; }
+.login-card { width: 100%; display: grid; grid-template: "a b" auto "c b" 1fr "d d" auto / minmax(0, 1fr) minmax(0, 440px); gap: 0 clamp(32px, 6vw, 120px); }
+.lg-a { grid-area: a; } .lg-b { grid-area: b; align-self: start; padding-top: calc(56px + clamp(8px, 7vh, 90px)); } .lg-c { grid-area: c; padding-top: 14px; } .lg-d { grid-area: d; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 32px; padding-top: 10px; }
+.login-logo { margin-bottom: clamp(8px, 7vh, 90px); } .login-card .login-sub { margin-bottom: 12px; } .login-card label { margin-bottom: clamp(8px, 2vh, 18px); } .login-card p { max-width: 60ch; margin-bottom: clamp(4px, 1.2vh, 12px); }
+.login-card .lg-d p { font-size: 12.5px; margin: 0; max-width: none; }
+@media (max-width: 759px) and (orientation: portrait) {
+  #app .pl-foot { font-size: 12.5px; gap: 0 16px; padding-top: 4px; } #app .pl-foot :is(a, span) { min-height: 32px; }
+  #app .main.M .body { columns: 2; column-gap: 16px; } #app .main.M .row { font-size: 15.5px; padding: 0; min-height: min(44px, calc((100dvh - 270px)/8)); display: flex; align-items: center; break-inside: avoid; }
+  .login { padding-top: 12px; } .login-card { display: flex; flex-direction: column; } .lg-b { align-self: stretch; padding-top: clamp(0px, 1.5vh, 14px); } .lg-c { padding-top: 0; flex: 1; }
+  .login-logo { width: 44px; height: 44px; margin-bottom: clamp(2px, 3vh, 40px); } .login-card .lg-d p { font-size: 12.5px; line-height: 1.4; } .login-card .login-legal { margin-top: 6px; }
+}
+/* a small phone, or one with the browser's bars showing: the name sits beside the logo and the gaps close up */
+@media (max-width: 759px) and (max-height: 720px) and (orientation: portrait) {
+  .lg-a { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .lg-a p { flex: 1 0 100%; } .login-logo { margin-bottom: 0; } .login-card .login-sub { margin: 4px 0; }
+  .login-card label { margin-bottom: 4px; } .login-card input { min-height: 38px; padding: 2px 0; } .login-card button[type=submit] { min-height: 44px; margin: 0; } .login-card p { margin-bottom: 4px; }
+}
+@media (max-width: 759px) and (max-height: 600px) and (orientation: portrait) { .login-card:has(.f-email:not([hidden])) .login-about { display: none; } .login { padding-bottom: 6px; } }
+/* a short window: a laptop with a lot of toolbars, a phone on its side */
+@media (min-width: 760px) and (max-height: 760px) { #app .main.M .body { columns: 2; } }
+@media (max-height: 360px) and (orientation: landscape) { .login .login-card { grid-template-columns: 1fr 1fr; } .login .login-card label { margin-bottom: 0; line-height: 1.2; } .login .login-card input { min-height: 32px; padding: 0; } .login-card:has(.f-email:not([hidden])) .login-about { display: none; } }
+@media (max-height: 480px) and (orientation: landscape) {
+  :root { --X: 7.6vh; --W: 7.6vh; --L: 19px; } #app #top { padding-top: 0; padding-bottom: 0; min-height: 44px; }
+  #app .cols { padding-top: 0; } #app .pl-foot { font-size: 12.5px; padding-top: 0; padding-bottom: env(safe-area-inset-bottom) !important; gap: 0 16px; } #app .pl-foot :is(a, span) { min-height: 28px; }
+  #app .main.M .body { columns: 4; column-gap: 16px; } #app .main.M .row { font-size: 15px; padding: 0; min-height: min(44px, 11vh); display: flex; align-items: center; }
+  .login { padding-top: 10px; padding-bottom: 6px; } .login-logo { width: 36px; height: 36px; margin-bottom: 4px; } .login-card p, .login-card .login-sub { font-size: 13px; margin-bottom: 3px; line-height: 1.35; } .login-card label { font-size: 13px; margin-bottom: 4px; }
+  .login-card button[type=submit] { min-height: 44px; margin: 0; } .lg-b { padding-top: 0; } .lg-c, .lg-d { padding-top: 2px; } .login-card input { min-height: 36px; } #app .main .row { margin: 0; } #app .X .row { padding: 2px 0; } #app .now { padding-bottom: 4px; } .login-card .lg-d p { font-size: 12px; }
+}
