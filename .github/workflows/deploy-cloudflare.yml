@@ -1,0 +1,147 @@
+name: Deploy to Cloudflare Pages
+
+# Uploads the site straight to its Cloudflare Pages project with wrangler, so a deploy no longer waits in
+# Cloudflare's build queue (the free plan builds one project at a time for the whole account).
+#
+# Runs on every push to the default branch, and when auto-merge-claude.yml starts it after merging a claude/ PR
+# (a merge made with GITHUB_TOKEN doesn't fire push workflows, so that workflow starts this one itself).
+#
+# Needs one repository secret, CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit). Until it's added this
+# does nothing and Cloudflare's own Git builds carry on as before. After the first good upload it turns those Git
+# builds off for this project (production and preview), so each change deploys once, from here.
+# Cloudflare adds its usual "Cloudflare Pages" check to the commit, which the hub's deployment log reads.
+# Optional: secret CLOUDFLARE_ACCOUNT_ID and variable CF_PAGES_PROJECT, if the automatic lookups ever pick wrong.
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+      REPO_NAME: ${{ github.event.repository.name }}
+    steps:
+      - name: Check for the Cloudflare token
+        id: token
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN isn't set, so Cloudflare's own Git build deploys this commit. Nothing to do."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Find the Pages project
+        if: steps.token.outputs.ok == 'true'
+        id: proj
+        run: |
+          set -euo pipefail
+          api() { curl -sS --fail-with-body -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' "$@" || { echo "::error::Cloudflare refused: $1" >&2; return 1; }; }
+          if [ -z "$CF_ACCOUNT" ]; then
+            acc=$(api 'https://api.cloudflare.com/client/v4/accounts?per_page=5') || { echo "$acc" | jq -c '.errors'; exit 1; }
+            CF_ACCOUNT=$(echo "$acc" | jq -r '.result[0].id')
+          fi
+          [ -n "$CF_ACCOUNT" ] && [ "$CF_ACCOUNT" != null ] || { echo "::error::Couldn't find the Cloudflare account; add a CLOUDFLARE_ACCOUNT_ID secret."; exit 1; }
+          # this list only comes in small pages
+          projects='{"result":[]}'
+          for page in $(seq 1 20); do
+            more=$(api "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects?per_page=10&page=$page") || { echo "$more" | jq -c '.errors'; exit 1; }
+            projects=$(jq -cn --argjson a "$projects" --argjson b "$more" '{result: ($a.result + $b.result)}')
+            [ "$(echo "$more" | jq '.result | length')" -lt 10 ] && break
+          done
+          if [ -z "$CF_PROJECT" ]; then
+            # the project that Cloudflare builds from this repository
+            CF_PROJECT=$(echo "$projects" | jq -r --arg r "$REPO_NAME" --arg o "$GITHUB_REPOSITORY_OWNER" \
+              '[.result[] | select((.source.config.repo_name // "") == $r and ((.source.config.owner // $o) | ascii_downcase) == ($o | ascii_downcase))][0].name // empty')
+          fi
+          [ -n "$CF_PROJECT" ] || { echo "::error::No Pages project is connected to $REPO_NAME; set the CF_PAGES_PROJECT variable."; exit 1; }
+          info=$(echo "$projects" | jq -c --arg p "$CF_PROJECT" '.result[] | select(.name == $p)')
+          prod=$(echo "$info" | jq -r '.production_branch // empty')
+          build=$(echo "$info" | jq -r '.build_config.build_command // ""')
+          if [ -n "$build" ]; then echo "::error::$CF_PROJECT has a build command ($build); this workflow only uploads plain files."; exit 1; fi
+          if [ -n "$prod" ] && [ "$prod" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::$CF_PROJECT's production branch is $prod, not $GITHUB_REF_NAME."; exit 1
+          fi
+          echo "account=$CF_ACCOUNT" >> "$GITHUB_OUTPUT"
+          echo "name=$CF_PROJECT" >> "$GITHUB_OUTPUT"
+          echo "::add-mask::$CF_ACCOUNT"
+          echo "Deploying $GITHUB_REPOSITORY@$GITHUB_SHA to Pages project $CF_PROJECT"
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
+        with:
+          fetch-depth: 1
+
+      - name: Upload with wrangler
+        if: steps.token.outputs.ok == 'true'
+        id: up
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.proj.outputs.account }}
+          PROJECT: ${{ steps.proj.outputs.name }}
+        run: |
+          set -euo pipefail
+          # The same files Cloudflare's Git build serves (output directory "/"), less git's own folder, the
+          # Functions source (wrangler compiles ./functions into the deployment) and wrangler's scratch folder.
+          site="$RUNNER_TEMP/site"
+          rsync -a --exclude=.git --exclude=/functions --exclude=/.wrangler --exclude=node_modules ./ "$site/"
+          msg=$(git log -1 --format=%s | head -c 300)
+          npx --yes wrangler@4 pages deploy "$site" --project-name="$PROJECT" --branch="$GITHUB_REF_NAME" \
+            --commit-hash="$GITHUB_SHA" --commit-message="$msg" --commit-dirty=true 2>&1 | tee "$RUNNER_TEMP/out.txt"
+          url=$(grep -oE 'https://[0-9a-f]{8}\.[a-z0-9-]+\.pages\.dev' "$RUNNER_TEMP/out.txt" | tail -1 || true)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Turn off Cloudflare's own Git builds for this project
+        if: steps.up.outcome == 'success'
+        env:
+          ACCOUNT: ${{ steps.proj.outputs.account }}
+          PROJECT: ${{ steps.proj.outputs.name }}
+        run: |
+          set -euo pipefail
+          api() { curl -fsS -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' "$@"; }
+          p=$(api "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" | jq -c '.result')
+          if [ "$(echo "$p" | jq -r '.source.type // empty')" = "" ]; then echo "Not connected to Git; nothing to turn off."; exit 0; fi
+          if echo "$p" | jq -e '.source.config.production_deployments_enabled == false and .source.config.preview_deployment_setting == "none"' >/dev/null; then
+            echo "Git builds are already off."; exit 0
+          fi
+          body=$(echo "$p" | jq -c '{source: {type: .source.type, config: (.source.config + {production_deployments_enabled: false, preview_deployment_setting: "none"})}}')
+          api -X PATCH "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" --data "$body" \
+            | jq '{success, production_deployments_enabled: .result.source.config.production_deployments_enabled, preview: .result.source.config.preview_deployment_setting}'
+
+      - name: Cancel this project's queued Git builds
+        # Anything still waiting is this commit or an older one, and would replace the upload if it finished later.
+        if: steps.up.outcome == 'success'
+        continue-on-error: true
+        env:
+          ACCOUNT: ${{ steps.proj.outputs.account }}
+          PROJECT: ${{ steps.proj.outputs.name }}
+        run: |
+          set -euo pipefail
+          api() { curl -fsS -H "Authorization: Bearer $CF_TOKEN" "$@"; }
+          base="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT/deployments"
+          list=$(api "$base?per_page=25")
+          echo "Recent deployments:"
+          echo "$list" | jq -r '.result[] | [.created_on, .deployment_trigger.type, .environment, .latest_stage.name, .latest_stage.status, .is_skipped] | @tsv'
+          echo "$list" | jq -r '.result[]
+              | select((.deployment_trigger.type // "") | startswith("github"))
+              | select(.is_skipped != true)
+              | select(.latest_stage.status | IN("success", "failure", "canceled", "skipped") | not)
+              | [.id, .environment, .latest_stage.name, .latest_stage.status, .created_on] | @tsv' \
+            | while read -r id info; do
+                if out=$(curl -sS --fail-with-body -X POST -H "Authorization: Bearer $CF_TOKEN" "$base/$id/cancel"); then echo "Cancelled $id ($info)"
+                else echo "Left $id ($info): $(echo "$out" | jq -c '.errors' 2>/dev/null || true)"; fi
+              done
