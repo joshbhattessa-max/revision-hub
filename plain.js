@@ -34,7 +34,8 @@ window.JBR_PLAIN = (function () {
 
   // ------------------------------------------------------------------ the frame
   /* o.app     where the page goes
-     o.cols    small columns, left to right: [{rows, name}]; the ones that don't fit turn into the path (plain.css)
+     o.cols    small columns, left to right: [{rows, name, crumb}], one for each level chosen on the way; the ones that
+               don't fit fold up into the path (fold)
      o.path    [{t, href}] shown whatever the width; the last one is the way back on a phone
      o.main    elements of the large column; o.mainCls its size
      o.side    an element at its right
@@ -51,7 +52,7 @@ window.JBR_PLAIN = (function () {
     var mv = moving(o), old = mv ? snap() : carry || carried(), ghost = mv ? lift() : null;
     carry = mv ? null : old;
     var crumbs = (o.home ? '' : crumb({ t: 'All subjects', href: o.all || '/' }, 'x-all')) +
-      cols.map(function (c, i) { return c.crumb ? crumb(c.crumb, 'x' + i) : ''; }).join('') + path.map(function (p) { return crumb(p, 'x-keep'); }).join('');
+      cols.map(function (c, i) { return c.crumb ? crumb(c.crumb, 'xs" data-c="' + i) : ''; }).join('') + path.map(function (p) { return crumb(p, 'x-keep'); }).join('');
     var up = path[path.length - 1] || (cols.length && cols[n - 1].crumb) || (o.home ? null : { t: 'All subjects', href: o.all || '/' });
     if (o.up) up = o.up;
     var pg = el('<div class="pl' + (o.home ? ' pl-home' : '') + (o.work ? ' pl-work' : '') + (o.foot ? ' has-foot' : '') + '">' +
@@ -76,6 +77,7 @@ window.JBR_PLAIN = (function () {
     if (o.foot) { o.foot.id = 'foot'; pg.appendChild(o.foot); }
     o.app.innerHTML = '';
     o.app.appendChild(pg);
+    fold(pg);
     $$('.sm', page).forEach(function (c) {   // a long small column opens on the entry you are in
       var r = $('.row[aria-current]', c);
       if (r && c.scrollHeight > c.clientHeight + 1) c.scrollTop = Math.max(0, r.offsetTop - c.clientHeight / 3);
@@ -85,6 +87,21 @@ window.JBR_PLAIN = (function () {
     if (old) Promise.resolve().then(function () { play(old, ghost, pg); });
     return pg;
   }
+  /* as many small columns as the width holds stand at the left of the large one; the oldest ones fold up into the path,
+     where each is the name you chose in it. The last column's name is the large column's own title, so it isn't repeated. */
+  function holds() { var w = window.innerWidth; return w < 960 ? 0 : w < 1240 ? 1 : w < 1700 ? 2 : w < 2200 ? 3 : 4; }
+  function fold(pg) {
+    pg = pg || $('.pl'); if (!pg) return;
+    var cs = $$('#page > .sm', pg), n = cs.length, k = Math.min(n, holds()), titled = !!$('.main > h1.now', pg);
+    cs.forEach(function (c, i) { c.classList.toggle('fold', i < n - k); });
+    $$('#path .xs', pg).forEach(function (x) {
+      var i = +x.getAttribute('data-c');
+      x.classList.toggle('unfold', i < n - k && !(i === n - 1 && titled));
+    });
+    var path = $('#path', pg); if (path) path.scrollLeft = path.scrollWidth;   // a long path on a phone shows its end
+  }
+  var refit = 0;
+  window.addEventListener('resize', function () { cancelAnimationFrame(refit); refit = requestAnimationFrame(function () { fold(); }); });
   function crumb(c, cls) { return '<a class="step ' + cls + '" href="' + esc(c.href) + '"><span class="t" data-f="' + esc(c.t) + '">' + esc(c.t) + '</span></a>'; }
   var SITE_LINKS = '<a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
   var FOOT = '<a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-cookie-settings>Cookie settings</a>';
