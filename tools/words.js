@@ -47,24 +47,33 @@
   T.def('conjugator', { open: function (box) {
     var st = T.load('conj', { lang: 'fr', v: { fr: 'aller', es: 'ir' } });
     box.innerHTML = '<p class="soft">Loading…</p>';
-    T.script('/tools/conj.js?v=1').then(function () {
+    Promise.all([T.script('/tools/conj.js?v=2'), T.script('/tools/verbs.js?v=1')]).then(function () {
       box.innerHTML = '<div class="tl-row">' + T.seg('lang', [['fr', 'French'], ['es', 'Spanish']], st.lang) + '</div>' +
         '<input class="tl-search cj-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Verb"><p class="cj-common soft"></p><div class="cj-out" aria-live="polite"></div>';
-      var inp = $('.cj-in', box), out = $('.cj-out', box);
+      var inp = $('.cj-in', box), out = $('.cj-out', box), asTyped = null, V = window.JBR_VERBS;
       function draw() {
         inp.placeholder = st.lang === 'fr' ? 'A French verb, e.g. finir or se laver' : 'A Spanish verb, e.g. comer or levantarse';
         $('.cj-common', box).innerHTML = COMMON[st.lang].map(function (v) { return '<button type="button" class="tl-word" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join(' ');
         var v = inp.value.trim();
         if (!v) { out.innerHTML = ''; return; }
-        var r = window.JBR_CONJ(st.lang, v);
-        if (!r) { out.innerHTML = '<p class="soft">Type the infinitive: ' + (st.lang === 'fr' ? 'it ends in -er, -ir or -re (or starts with se for a reflexive verb).' : 'it ends in -ar, -er or -ir (or -se for a reflexive verb).') + '</p>'; return; }
-        out.innerHTML = '<p class="cj-head">' + esc(r.inf) + ' <span class="soft">· past participle ' + esc(r.pp) + (r.aux ? ', perfect with ' + r.aux : '') + '</span></p><div class="cj-grid">' + r.tenses.map(function (t) {
-          return '<section class="cj-t"><h2 class="g">' + esc(t[0]) + '</h2><ul>' + t[1].map(function (f) { return f ? '<li>' + esc(f) + '</li>' : ''; }).join('') + '</ul></section>';
-        }).join('') + '</div><p class="soft tl-note">Worked out from the rules and a list of irregular verbs. Check unusual verbs in a dictionary.</p>';
+        // what was meant: a slip ('parlr'), missing accents ('etre') or the English ('speak') all find the verb
+        var f = asTyped === v ? null : V.find(st.lang, v), use = f ? f.verb : v, r = window.JBR_CONJ(st.lang, use), note = '';
+        if (f && !r) { f = null; use = v; r = window.JBR_CONJ(st.lang, v); }
+        if (!r) { out.innerHTML = '<p class="soft">' + (st.lang === 'fr' ? 'No French verb looks like that. Type the infinitive: it ends in -er, -ir or -re (or starts with se for a reflexive verb).' : 'No Spanish verb looks like that. Type the infinitive: it ends in -ar, -er or -ir (or -se for a reflexive verb).') + '</p>'; return; }
+        if (f && f.fixed) {
+          note = '<p class="cj-fix soft">' + (f.english ? 'The ' + (st.lang === 'fr' ? 'French' : 'Spanish') + ' for “' + esc(v) + '”.' : 'Showing ' + esc(f.verb) + '. You typed “' + esc(v) + '”.') +
+            (f.guess && window.JBR_CONJ(st.lang, v) ? ' <button type="button" class="tl-word" data-a="typed">Show ' + esc(v) + ' instead</button>' : '') + '</p>';
+        }
+        var meaning = f ? f.en : V.find(st.lang, use) && !V.find(st.lang, use).fixed ? V.find(st.lang, use).en : '';
+        var only3 = !r.people[0] && !!r.people[2];
+        var tos = meaning ? meaning.split(/,\s*(?![^()]*\))/).map(function (m) { return /^(can|must)\b/.test(m) ? m : 'to ' + m; }).join(', ') : '';
+        out.innerHTML = note + '<p class="cj-head">' + esc(r.inf) + (tos ? ' <span class="cj-mean">' + esc(tos) + '</span>' : '') + '</p><p class="cj-pp soft">Past participle ' + esc(r.pp) + (r.aux ? ', perfect with ' + r.aux : '') + '</p><div class="cj-grid">' + r.tenses.map(function (t) {
+          return '<section class="cj-t"><h2 class="g">' + esc(t[0]) + '</h2><ul>' + t[1].map(function (x, i) { return x ? '<li>' + esc(x) + (meaning ? '<span class="cj-en">' + esc(V.en(meaning, t[0], i, only3)) + '</span>' : '') + '</li>' : ''; }).join('') + '</ul></section>';
+        }).join('') + '</div><p class="soft tl-note">' + (meaning ? '' : 'This verb isn’t in the list of meanings, so there’s no English. ') + 'Worked out from the rules and a list of irregular verbs. Check unusual verbs in a dictionary.</p>';
       }
       T.onSeg(box, function (k, v) { st.v[st.lang] = inp.value; st.lang = v; inp.value = st.v[v] || ''; T.save('conj', st); draw(); });
       inp.addEventListener('input', function () { st.v[st.lang] = inp.value; T.save('conj', st); draw(); });
-      box.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (!b) return; inp.value = b.dataset.v; st.v[st.lang] = b.dataset.v; T.save('conj', st); draw(); });
+      box.addEventListener('click', function (e) { if (e.target.closest('[data-a="typed"]')) { asTyped = inp.value.trim(); draw(); return; } var b = e.target.closest('[data-v]'); if (!b) return; inp.value = b.dataset.v; st.v[st.lang] = b.dataset.v; T.save('conj', st); draw(); });
       inp.value = st.v[st.lang] || ''; draw();
     }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
   } });

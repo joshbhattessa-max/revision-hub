@@ -211,7 +211,7 @@ window.JBR_CONJ = (function () {
     var E1 = ar ? ['o', 'as', 'a', 'amos', 'áis', 'an'] : er ? ['o', 'es', 'e', 'emos', 'éis', 'en'] : ['o', 'es', 'e', 'imos', 'ís', 'en'];
     var pr = d.pr ? P(d.pr) : E1.map(function (x, i) {
       var s = kind && i !== 3 && i !== 4 ? stemChange(st, kind) : st;
-      if (i === 0) { if (/g$/.test(s) && !ar) s = s.slice(0, -1) + 'j'; if (/[^aeiou]c$/.test(s) && !ar) s = s.slice(0, -1) + 'z'; if (/gu$/.test(s) && !ar) s = s.slice(0, -2) + 'g'; }
+      if (i === 0) { if (/g$/.test(s) && !ar) s = s.slice(0, -1) + 'j'; if (/[^aeiou]c$/.test(s) && !ar) s = s.slice(0, -1) + 'z'; if (/gu$/.test(s) && !ar) s = s.slice(0, -2) + 'g'; if (/[aeiou]c$/.test(s) && !ar && v !== 'cocer') s = s.slice(0, -1) + 'zc'; }
       if (/uir$/.test(v) && !/guir$/.test(v) && i !== 3 && i !== 4) s = s + 'y';
       return s + x;
     });
