@@ -31,6 +31,22 @@
       '<a class="u" href="/verify?next=/">Add email</a><button type="button" class="u nudge-later">Not now</button></div>';
   }
 
+  // each subject's own colour, shown on the home names and nowhere else
+  function tint(x) {
+    var c = /^#[0-9a-f]{6}$/i.test(x.color || '') && parseInt(x.color.slice(1), 16);
+    if (c === false) return '';
+    // too dark to read on a black page: white there instead
+    var deep = .299 * (c >> 16) + .587 * (c >> 8 & 255) + .114 * (c & 255) < 70;
+    return ' tint' + (deep ? ' deep' : '') + '" style="--sc:' + x.color;
+  }
+  // as soon as something on the home page is picked, the names go back to plain
+  app.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href]'), names = app.querySelector('.main.names');
+    if (!a || !names || a.target === '_blank' || a.hasAttribute('data-cookie-settings') || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    names.classList.add('picked');
+  });
+  window.addEventListener('pageshow', function () { var n = app.querySelector('.main.names.picked'); if (n) n.classList.remove('picked'); });
+
   function render() {
     var h = location.hash.replace(/^#\/?/, '').split('/'), o = { app: app, all: '#/', site: siteLinks(), foots: foot(), notice: notice() };
     var s = sites().filter(function (x) { return x.path === h[0] && x.origin; })[0], sec = h[0] === 'links' && links()[(+h[1] || 1) - 1];
@@ -53,7 +69,7 @@
       // one running line: each name, then a comma, down to the last
       o.main = [PL.el('<h1 class="sr">' + esc(data.title) + '</h1>'), body(l.map(function (x, i) {
         var end = i < l.length - 1 ? ',' : '';
-        return x.origin ? '<a class="row" href="#/' + esc(x.path) + '"><span class="t" data-f="' + esc(x.subject) + '">' + esc(x.subject) + '</span>' + end + '</a>'
+        return x.origin ? '<a class="row' + tint(x) + '" href="#/' + esc(x.path) + '"><span class="t" data-f="' + esc(x.subject) + '">' + esc(x.subject) + '</span>' + end + '</a>'
           : '<span class="row off" title="Not online yet"><span class="t">' + esc(x.subject) + '</span>' + end + '</span>';
       }).join(' '))];
     }

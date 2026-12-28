@@ -57,3 +57,13 @@
   .login { padding-top: 10px; padding-bottom: 6px; } .login-logo { width: 36px; height: 36px; margin-bottom: 4px; } .login-card p, .login-card .login-sub { font-size: 13px; margin-bottom: 3px; line-height: 1.35; } .login-card label { font-size: 13px; margin-bottom: 4px; }
   .login-card button[type=submit] { min-height: 44px; margin: 0; } .lg-b { padding-top: 0; } .lg-c, .lg-d { padding-top: 2px; } .login-card input { min-height: 36px; } #app .main .row { margin: 0; } #app .X .row { padding: 2px 0; } #app .now { padding-bottom: 4px; } .login-card .lg-d p { font-size: 12px; }
 }
+
+/* ---- home: each name in its subject's colour. Only here, and only until something is picked */
+.main.names .row.tint .t { color: var(--sc); }
+:root[data-theme="dark"] .main.names .row.deep { --sc: var(--fg) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .main.names .row.deep { --sc: var(--fg) !important; } }
+@media (hover: hover) {
+  .main.names .row.tint .t { transition: color .55s ease-in-out .06s; }
+  :where(html:not(.still)) .main.names .body:has(> a:hover) > .row.tint:not(:hover) .t { color: var(--mid); transition: color .2s ease-out; }
+}
+.main.names.picked .row.tint .t { color: inherit !important; transition: none !important; }
