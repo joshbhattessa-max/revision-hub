@@ -29,6 +29,9 @@ window.JBR_TOOLS = (function () {
     ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs in the main tenses, with a test'],
     ['listening', 'Listening practice', 'listening', 'A French or Spanish sentence is read out: type what you hear'],
     ['vocab', 'Vocab tester', 'words', 'French and Spanish words, or your own list'],
+    ['logic', 'Logic gates', 'cs', 'Fill in truth tables for gates and circuits, or type an expression to see it drawn'],
+    ['trace', 'Trace tables', 'cs', 'Fill in the trace table for a short program'],
+    ['tracer', 'Code tracer', 'cs', 'Step through a short program and watch the variables change'],
     ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
   ];
   // the groups the apps page shows first; each opens its apps
@@ -39,6 +42,7 @@ window.JBR_TOOLS = (function () {
     ['languages', 'Languages', ['conjugator', 'vocab', 'translate', 'listening']],
     ['drills', 'Drills', ['drill', 'balancer', 'map', 'circuits', 'recall']],
     ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
+    ['cs', 'Computer science', ['logic', 'trace', 'tracer']],
     ['tools', 'Tools', ['grade', 'words', 'glossary']]
   ];
   var defs = {}, loading = {}, stop = null;
@@ -342,11 +346,11 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', glossary: 'glossary.js', recall: 'recall.js', listening: 'listening.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', glossary: 'glossary.js', cs: 'cs.js', recall: 'recall.js', listening: 'listening.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=19'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=20'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
