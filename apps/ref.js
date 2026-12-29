@@ -25,7 +25,12 @@
   }
   // electrons in each shell, for every element: filled in the usual order (1s 2s 2p 3s 3p 4s 3d...), with the known exceptions
   var ODD = { 24: [2, 8, 13, 1], 29: [2, 8, 18, 1], 41: [2, 8, 18, 12, 1], 42: [2, 8, 18, 13, 1], 44: [2, 8, 18, 15, 1], 45: [2, 8, 18, 16, 1], 46: [2, 8, 18, 18],
-    47: [2, 8, 18, 18, 1], 78: [2, 8, 18, 32, 17, 1], 79: [2, 8, 18, 32, 18, 1] };
+    47: [2, 8, 18, 18, 1], 57: [2, 8, 18, 18, 9, 2], 58: [2, 8, 18, 19, 9, 2], 64: [2, 8, 18, 25, 9, 2], 78: [2, 8, 18, 32, 17, 1], 79: [2, 8, 18, 32, 18, 1],
+    89: [2, 8, 18, 32, 18, 9, 2], 90: [2, 8, 18, 32, 18, 10, 2], 91: [2, 8, 18, 32, 20, 9, 2], 92: [2, 8, 18, 32, 21, 9, 2], 93: [2, 8, 18, 32, 22, 9, 2],
+    96: [2, 8, 18, 32, 25, 9, 2], 103: [2, 8, 18, 32, 32, 8, 3] };
+  // mass number of the commonest atom up to uranium (the longest-lived where none is stable): not always the rounded mass
+  var COMMON = ('1 4 7 9 11 12 14 16 19 20 23 24 27 28 31 32 35 40 39 40 45 48 51 52 55 56 59 58 63 64 69 74 75 80 79 84 85 88 89 90 93 98 98 102 103 106 107 114 115 120 121 130 127 132 133 138 ' +
+    '139 140 141 142 145 152 153 158 159 164 165 166 169 174 175 180 181 184 187 192 193 195 197 202 205 208 209 209 210 222 223 226 227 232 231 238').split(' ').map(Number);
   function allShells(z) {
     if (ODD[z]) return ODD[z].slice();
     var order = [], out = [];
@@ -38,7 +43,7 @@
   // a Bohr model: the nucleus, with each shell's electrons spaced round its ring; the rings turn slowly
   function bohr(e) {
     var sh = e.z <= 20 ? shells(e.z).split(', ').map(Number) : allShells(e.z), n = sh.length, C = 150;
-    var r0 = 34, step = n > 1 ? Math.min(30, (C - 10 - r0 - 8) / (n - 1)) : 0, nu = Math.max(0, Math.round(parseFloat(e.m)) - e.z);
+    var r0 = 34, step = n > 1 ? Math.min(30, (C - 10 - r0 - 8) / (n - 1)) : 0, nu = COMMON[e.z - 1] - e.z;
     var svg = '<svg class="pt-bohr" viewBox="0 0 300 300" role="img" aria-label="Bohr model of ' + esc(e.n) + ': ' + sh.join(', ') + ' electrons in its shells">';
     sh.forEach(function (k, i) {
       var r = r0 + 8 + i * step, dots = '';
@@ -50,7 +55,7 @@
     return '<figure class="pt-fig">' + svg + '<figcaption class="soft">' + sh.join(', ') + (e.z > 20 ? ' (beyond GCSE: the shells after the first three hold more than 8)' : '') + '</figcaption></figure>';
   }
   T.def('periodic-table', { open: function (box) {
-    var sel = null, kind = null;
+    var kind = null;
     function cell(e, col, row) {
       return '<button type="button" class="pt-e k-' + e.k + '" data-z="' + e.z + '" style="grid-column:' + col + ';grid-row:' + row + '" aria-label="' + esc(e.n) + '">' +
         '<span class="pt-z">' + e.z + '</span><b>' + esc(e.s) + '</b><span class="pt-m">' + esc(e.m) + '</span></button>';
@@ -63,27 +68,47 @@
     });
     [1, 2, 13, 14, 15, 16, 17, 18].forEach(function (g) { html += '<span class="pt-grp" style="grid-column:' + g + '">' + (g < 3 ? g : g === 18 ? 0 : g - 10) + '</span>'; });
     var kinds = [['', 'All']].concat(Object.keys(KIND).map(function (k) { return [k, KIND[k].replace(/ \(.*/, '')]; }));
-    box.innerHTML = '<div class="tl-row tl-wrap pt-kinds">' + T.seg('kind', kinds, '') + '</div>' +
-      '<select class="pt-kind" aria-label="Show">' + kinds.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[0] ? k[1] : 'All elements') + '</option>'; }).join('') + '</select>' +
-      '<div class="pt-lay"><div class="pt-scroll"><div class="pt">' + html + '</div></div><aside class="pt-info" aria-live="polite"><button type="button" class="pt-x" aria-label="Close">×</button><div class="pt-body"><p class="soft">Tap an element to see it here.</p><p class="soft">Each box shows the atomic number at the top and the relative atomic mass at the bottom. The groups are numbered 1 to 7 and 0, as at GCSE.</p></div></aside></div>';
+    box.innerHTML = '<div class="pt-top"><form class="pt-find" autocomplete="off"><input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Find an element by name, symbol or atomic number" placeholder="Find: name or symbol"></form><div class="tl-row tl-wrap pt-kinds">' + T.seg('kind', kinds, '') + '</div>' +
+      '<select class="pt-kind" aria-label="Show">' + kinds.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[0] ? k[1] : 'All elements') + '</option>'; }).join('') + '</select></div>' +
+      '<div class="pt-lay"><div class="pt-scroll"><div class="pt">' + html + '</div></div><aside class="pt-info" aria-live="polite"><button type="button" class="pt-x" aria-label="Close">×</button><div class="pt-body"><p class="soft">Tap an element to see it here.</p><p class="soft"><span class="pt-long">Each box shows the atomic number at the top and the relative atomic mass at the bottom. </span>The groups are numbered 1 to 7 and 0, as at GCSE.</p></div></aside></div>';
     var info = $('.pt-body', box), side = $('.pt-info', box), grid = $('.pt', box);
     $('.pt-x', box).addEventListener('click', function () { side.classList.remove('open'); $$('.pt-e', grid).forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); });
+    var form = $('.pt-find', box), input = $('input', form), ALIAS = { aluminum: 13, sulphur: 16, cesium: 55 };
+    function find(t) {
+      var q = t.trim().toLowerCase(); if (!q) return null;
+      if (/^\d+$/.test(q)) return E[+q - 1] || null;
+      var by = function (f) { return E.filter(f)[0]; };
+      return by(function (e) { return e.s.toLowerCase() === q; }) || by(function (e) { return e.n.toLowerCase() === q; }) || E[ALIAS[q] - 1] ||
+        (q.length > 1 ? by(function (e) { return e.n.toLowerCase().indexOf(q) === 0; }) : null) || null;
+    }
+    input.addEventListener('input', function () { var e = find(input.value); input.removeAttribute('aria-invalid'); if (e) show(e); });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); if (!input.value.trim()) return;
+      var e = find(input.value);
+      if (!e) { side.classList.add('open'); info.innerHTML = '<p>No element matches “' + esc(input.value.trim()) + '”.</p>'; input.setAttribute('aria-invalid', 'true'); input.select(); return; }
+      show(e); if (matchMedia('(hover: none)').matches) input.blur(); else input.select();
+    });
+    if (!matchMedia('(hover: none)').matches) input.focus({ preventScroll: true });
     function show(e) {
       $$('.pt-e', grid).forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.z === e.z)); });
-      var g = e.g ? (e.g < 3 ? e.g : e.g === 18 ? '0 (18)' : (e.g > 12 ? (e.g - 10) + ' (' + e.g + ')' : e.g + ' (transition)')) : '–';
+      var g = e.g ? (e.g < 3 ? e.g : e.g === 18 ? '0' : e.g > 12 ? e.g - 10 : 'none (middle block)') : 'none';
       var sh = shells(e.z);
       side.classList.add('open');
       info.innerHTML = '<p class="pt-sym">' + esc(e.s) + '</p><p class="pt-name">' + esc(e.n) + '</p><div class="pt-two"><table class="tl-table pt-t"><tbody>' +
         '<tr><td class="soft"><span class="pt-long">Atomic number</span><span class="pt-short">Atomic no.</span></td><td>' + e.z + '<span class="pt-more"> (' + e.z + ' protons, ' + e.z + ' electrons in an atom)</span></td></tr>' +
         '<tr><td class="soft"><span class="pt-long">Relative atomic mass</span><span class="pt-short">Mass</span></td><td>' + esc(e.m) + '</td></tr>' +
-        (e.z <= 92 ? '<tr><td class="soft"><span class="pt-long">Neutrons (most common atom)</span><span class="pt-short">Neutrons</span></td><td>about ' + Math.max(0, Math.round(parseFloat(e.m)) - e.z) + '</td></tr>' : '') +
+        (e.z <= 92 ? '<tr><td class="soft"><span class="pt-long">Neutrons (most common atom)</span><span class="pt-short">Neutrons</span></td><td>' + (COMMON[e.z - 1] - e.z) + '<span class="pt-more"> (mass number ' + COMMON[e.z - 1] + ')</span></td></tr>' : '') +
         '<tr><td class="soft">Group</td><td>' + g + '</td></tr><tr><td class="soft">Period</td><td>' + e.p + '</td></tr>' +
         '<tr><td class="soft">Kind</td><td>' + esc(KIND[e.k]) + '</td></tr>' +
-        '<tr><td class="soft"><span class="pt-long">At room temperature</span><span class="pt-short">State</span></td><td>' + (STATE[e.s] || 'solid') + '</td></tr>' +
+        '<tr><td class="soft"><span class="pt-long">At room temperature</span><span class="pt-short">State</span></td><td>' + (STATE[e.s] || (e.z < 100 ? 'solid' : 'not known')) + '</td></tr>' +
         (sh ? '<tr><td class="soft"><span class="pt-long">Electron arrangement</span><span class="pt-short">Electrons</span></td><td>' + sh + '</td></tr>' : '') + '</tbody></table>' + bohr(e) + '</div>';
     }
     grid.addEventListener('click', function (e) { var b = e.target.closest('.pt-e'); if (b) show(E[+b.dataset.z - 1]); });
-    $('.pt-kind', box).addEventListener('change', function (ev) { var v = ev.target.value; kind = v; grid.classList.toggle('pick', !!v); $$('.pt-e', grid).forEach(function (b) { b.classList.toggle('on', !!v && b.classList.contains('k-' + v)); }); });
-    T.onSeg(box, function (k, v) { kind = v; grid.classList.toggle('pick', !!v); $$('.pt-e', grid).forEach(function (b) { b.classList.toggle('on', !!v && b.classList.contains('k-' + v)); }); });
+    function pick(v) {   // halogens and noble gases are non-metals too
+      kind = v; grid.classList.toggle('pick', !!v);
+      $$('.pt-e', grid).forEach(function (b) { var k = E[+b.dataset.z - 1].k; b.classList.toggle('on', !!v && (k === v || (v === 'n' && (k === 'h' || k === 'g')))); });
+    }
+    $('.pt-kind', box).addEventListener('change', function (ev) { pick(ev.target.value); });
+    T.onSeg(box, function (k, v) { pick(v); });
   } });
 })(window.JBR_TOOLS);

@@ -57,11 +57,25 @@
 
   T.def('circuits', { open: function (el) {
     var st = T.load('circuits', { mode: 'name' });
-    el.innerHTML = '<div class="tl-row">' + T.seg('mode', [['name', 'Name it'], ['find', 'Find it'], ['mix', 'Both']], st.mode) + '</div><div class="vb cs"></div>';
+    el.innerHTML = '<div class="tl-row">' + T.seg('mode', [['name', 'Name it'], ['find', 'Find it'], ['mix', 'Both'], ['all', 'All symbols']], st.mode) + '</div><div class="vb cs"></div>';
     var stage = $('.cs', el), qs = [], at = 0, right = 0;
-    function start() { qs = shuffle(SYMS).slice(0, 10).map(function (s) { return question(s, st.mode); }); at = 0; right = 0; ask(); }
+    function focusOn(e) { if (e && !matchMedia('(hover: none)').matches) e.focus({ preventScroll: true }); }
+    function start() {
+      stage.classList.toggle('cs-wide', st.mode === 'all');
+      if (st.mode === 'all') return sheet();
+      // ten different ones, those missed before first in line
+      var miss = st.miss || [], was = function (s) { return miss.indexOf(s.name) >= 0; }, p = shuffle(SYMS);
+      qs = shuffle(p.filter(was).concat(p.filter(function (s) { return !was(s); })).slice(0, 10)).map(function (s) { return question(s, st.mode); });
+      at = 0; right = 0; ask();
+    }
+    function sheet() {
+      stage.innerHTML = '<div class="cs-all">' + SYMS.map(function (s, i) { return '<button type="button" class="cs-one" data-s="' + i + '" aria-pressed="false">' + svg(s, 'cs-sm') + '<span>' + esc(cap(s.name)) + '</span></button>'; }).join('') + '</div><p class="cs-say soft" aria-live="polite">Tap one to see what it does.</p>';
+    }
     function ask() {
-      if (at >= qs.length) { stage.innerHTML = '<p class="vb-q">' + right + ' of 10</p><div class="tl-acts"><button type="button" class="tl-go" data-a="again">Ten more</button></div>'; return; }
+      if (at >= qs.length) {
+        stage.innerHTML = '<p class="vb-q">' + right + ' of 10</p>' + (st.miss && st.miss.length ? '<p class="soft">Ones you missed come back.</p>' : '') + '<div class="tl-acts"><button type="button" class="tl-go" data-a="again">Ten more</button></div>';
+        focusOn($('[data-a=again]', stage)); return;
+      }
       var q = qs[at];
       stage.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of 10</p>' + (q.k === 'name'
         ? '<p class="cs-how">What is this symbol?</p>' + svg(q.s, 'cs-big', 'Circuit symbol') + '<div class="cs-ch">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + i + '">' + T.pickKey(i) + esc(cap(c.name)) + '</button>'; }).join('') + '</div>'
@@ -72,6 +86,12 @@
     stage.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]');
       if (b) { if (b.dataset.a === 'next') { at++; ask(); } if (b.dataset.a === 'again') start(); return; }
+      var one = e.target.closest('[data-s]');
+      if (one) {
+        var s = SYMS[+one.dataset.s], say = $('.cs-say', stage);
+        $$('[data-s]', stage).forEach(function (x) { x.setAttribute('aria-pressed', String(x === one)); });
+        say.classList.remove('soft'); say.innerHTML = '<b>' + esc(cap(s.name)) + '</b>. ' + esc(s.fact); return;
+      }
       var c = e.target.closest('[data-c]'); if (c) answer(c);
     });
     function answer(c) {
@@ -79,7 +99,8 @@
       var q = qs[at], pick = q.choices[+c.dataset.c], ok = pick === q.s;
       if (ok) right++;
       $$('[data-c]', stage).forEach(function (x) { x.disabled = true; x.classList.toggle('cs-yes', q.choices[+x.dataset.c] === q.s); x.classList.toggle('cs-no', x === c && !ok); });
-      $('.vb-r', stage).innerHTML = '<p>' + (ok ? 'Right: ' : 'It’s the ') + '<b>' + esc(q.s.name) + '</b>. ' + esc(q.s.fact) + '</p>' +
+      st.miss = (st.miss || []).filter(function (n) { return n !== q.s.name; }); if (!ok) st.miss.push(q.s.name); T.save('circuits', st);
+      $('.vb-r', stage).innerHTML = '<p>' + (ok ? 'Right: ' : 'It’s the ') + '<b>' + esc(q.s.name) + '</b>. ' + esc(q.s.fact) + (!ok && q.k === 'find' ? ' You picked the ' + esc(pick.name) + '.' : '') + '</p>' +
         '<div class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></div>';
       T.pickDone(stage);
     }

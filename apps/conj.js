@@ -4,6 +4,7 @@ window.JBR_CONJ = (function () {
   var VOW = /^[aeiouhâàéèêîïôûœ]/i;
 
   // ================================================================== French
+  var HASP = /^(haï|hai[st]|hurl|hauss|heurt|hach|halet)/;   // h aspiré: je hais, not j'hais
   var FR_P = ['je', 'tu', 'il/elle/on', 'nous', 'vous', 'ils/elles'];
   // irregular verbs: present (6), past participle, future stem, nous stem for the imperfect if unusual
   var FR = {
@@ -53,17 +54,43 @@ window.JBR_CONJ = (function () {
     'craindre': { pr: 'crains,crains,craint,craignons,craignez,craignent', pp: 'craint' },
     'peindre': { pr: 'peins,peins,peint,peignons,peignez,peignent', pp: 'peint' },
     'éteindre': { pr: 'éteins,éteins,éteint,éteignons,éteignez,éteignent', pp: 'éteint' },
-    'naître': { pr: 'nais,nais,naît,naissons,naissez,naissent', pp: 'né' }
+    'naître': { pr: 'nais,nais,naît,naissons,naissez,naissent', pp: 'né' },
+    'joindre': { pr: 'joins,joins,joint,joignons,joignez,joignent', pp: 'joint' },
+    'battre': { pr: 'bats,bats,bat,battons,battez,battent', pp: 'battu' },
+    'valoir': { pr: 'vaux,vaux,vaut,valons,valez,valent', pp: 'valu', fu: 'vaudr' },
+    'vaincre': { pr: 'vaincs,vaincs,vainc,vainquons,vainquez,vainquent', pp: 'vaincu' },
+    'résoudre': { pr: 'résous,résous,résout,résolvons,résolvez,résolvent', pp: 'résolu' },
+    'coudre': { pr: 'couds,couds,coud,cousons,cousez,cousent', pp: 'cousu' },
+    'cueillir': { pr: 'cueille,cueilles,cueille,cueillons,cueillez,cueillent', pp: 'cueilli', fu: 'cueiller' },
+    'fuir': { pr: 'fuis,fuis,fuit,fuyons,fuyez,fuient', pp: 'fui' },
+    'cuire': { pr: 'cuis,cuis,cuit,cuisons,cuisez,cuisent', pp: 'cuit' },
+    'nuire': { pr: 'nuis,nuis,nuit,nuisons,nuisez,nuisent', pp: 'nui' },
+    'souffrir': { pr: 'souffre,souffres,souffre,souffrons,souffrez,souffrent', pp: 'souffert' },
+    'mentir': { pr: 'mens,mens,ment,mentons,mentez,mentent', pp: 'menti' },
+    'conclure': { pr: 'conclus,conclus,conclut,concluons,concluez,concluent', pp: 'conclu' },
+    'inclure': { pr: 'inclus,inclus,inclut,incluons,incluez,incluent', pp: 'inclus' },
+    'interdire': { pr: 'interdis,interdis,interdit,interdisons,interdisez,interdisent', pp: 'interdit' },
+    'rompre': { pr: 'romps,romps,rompt,rompons,rompez,rompent', pp: 'rompu' },
+    'suffire': { pr: 'suffis,suffis,suffit,suffisons,suffisez,suffisent', pp: 'suffi' },
+    'taire': { pr: 'tais,tais,tait,taisons,taisez,taisent', pp: 'tu' },
+    'haïr': { pr: 'hais,hais,hait,haïssons,haïssez,haïssent', pp: 'haï' },
+    'bouillir': { pr: 'bous,bous,bout,bouillons,bouillez,bouillent', pp: 'bouilli' },
+    'acquérir': { pr: 'acquiers,acquiers,acquiert,acquérons,acquérez,acquièrent', pp: 'acquis', fu: 'acquerr' }
   };
+  // look like one of the families below but are regular -ir verbs
+  var NOFAM = ['répartir', 'assortir', 'asservir'];
   // verbs made from another, and how much of the borrowed form to drop: revenir like venir, décrire like écrire (drop é)
   var FR_FAM = [['venir', 'venir', 0], ['tenir', 'tenir', 0], ['prendre', 'prendre', 0], ['mettre', 'mettre', 0], ['faire', 'faire', 0], ['voir', 'voir', 0], ['partir', 'partir', 0],
     ['sortir', 'sortir', 0], ['dormir', 'dormir', 0], ['paraître', 'paraître', 0], ['connaître', 'connaître', 0], ['rire', 'rire', 0], ['lire', 'lire', 0], ['suivre', 'suivre', 0], ['vivre', 'vivre', 0],
-    ['couvrir', 'couvrir', 0], ['ouvrir', 'ouvrir', 0], ['crire', 'écrire', 1], ['cevoir', 'recevoir', 2], ['duire', 'conduire', 3], ['struire', 'construire', 3], ['voyer', 'envoyer', 2], ['peindre', 'peindre', 0], ['teindre', 'éteindre', 1]];
+    ['couvrir', 'couvrir', 0], ['ouvrir', 'ouvrir', 0], ['crire', 'écrire', 1], ['cevoir', 'recevoir', 2], ['duire', 'conduire', 3], ['struire', 'construire', 3], ['envoyer', 'envoyer', 0], ['eindre', 'peindre', 1], ['aindre', 'craindre', 2], ['oindre', 'joindre', 1],
+    ['battre', 'battre', 0], ['vaincre', 'vaincre', 0], ['rompre', 'rompre', 0], ['cueillir', 'cueillir', 0], ['courir', 'courir', 0], ['sentir', 'sentir', 0], ['mentir', 'mentir', 0], ['servir', 'servir', 0], ['fuir', 'fuir', 0],
+    ['plaire', 'plaire', 0], ['clure', 'conclure', 3], ['quérir', 'acquérir', 2], ['redire', 'dire', 0], ['dire', 'interdire', 5]];
   // with être in the passé composé (and every reflexive verb)
   var ETRE = ['aller', 'venir', 'arriver', 'partir', 'entrer', 'sortir', 'monter', 'descendre', 'naître', 'mourir', 'rester', 'tomber', 'retourner', 'devenir', 'revenir', 'rentrer', 'parvenir', 'repartir', 'ressortir', 'redescendre', 'remonter', 'retomber', 'intervenir', 'décéder'];
   FR_FAM.sort(function (a, b) { return b[0].length - a[0].length; });
   function frBase(inf) {
     if (FR[inf]) return { d: FR[inf], map: function (w) { return w; } };
+    if (NOFAM.indexOf(inf) >= 0) return null;
     for (var i = 0; i < FR_FAM.length; i++) {
       var f = FR_FAM[i];
       if (inf.length > f[0].length && inf.slice(-f[0].length) === f[0]) {
@@ -115,7 +142,7 @@ window.JBR_CONJ = (function () {
       var r = frReg(v); if (!r) return null;
       pr = r.pr; pp = r.pp; fu = frFuture(v); nous = pr[3].replace(/ons$/, '');
     }
-    var bare = v.replace(/^s'/, ''), only3 = d && d.only3, etre = refl || ETRE.indexOf(bare) >= 0;
+    var bare = v.replace(/^s'/, ''), only3 = d && d.only3 || v === 'neiger', etre = refl || ETRE.indexOf(bare) >= 0;
     var IM = ['ais', 'ais', 'ait', 'ions', 'iez', 'aient'], FU = ['ai', 'as', 'a', 'ons', 'ez', 'ont'];
     // nous mangions (not mangeions), commencions
     function imp(i) { var st = nous; if (/^i/.test(IM[i])) st = st.replace(/ge$/, 'g').replace(/ç$/, 'c'); return st + IM[i]; }
@@ -124,10 +151,11 @@ window.JBR_CONJ = (function () {
       if (!w) return '';
       if (refl) w = me(i, w);
       if (only3) return 'il ' + w;
-      return i === 0 && VOW.test(w) ? 'j\'' + w : FR_P[i] + ' ' + w;
+      return i === 0 && VOW.test(w) && !HASP.test(w) ? 'j\'' + w : FR_P[i] + ' ' + w;
     }
     function me(i, w) { return (/e$/.test(REF[i]) && VOW.test(w) ? REF[i].slice(0, -1) + '\'' : REF[i] + ' ') + w; }
-    function agree(i) { return etre ? pp + (i < 3 ? '(e)' : '(e)s') : pp; }
+    // être: the participle agrees; assis takes no extra s in the plural
+    function agree(i) { return etre ? pp + (i < 3 ? '(e)' : /s$/.test(pp) ? '(es)' : '(e)s') : pp; }
     function all(fn) { return [0, 1, 2, 3, 4, 5].map(function (i) { return only3 && i !== 2 ? '' : fn(i); }); }
     var ALLER = ['vais', 'vas', 'va', 'allons', 'allez', 'vont'];
     return {
@@ -179,15 +207,22 @@ window.JBR_CONJ = (function () {
     coger: { pr: 'cojo,coges,coge,cogemos,cogéis,cogen' },
     escoger: { pr: 'escojo,escoges,escoge,escogemos,escogéis,escogen' },
     oler: { pr: 'huelo,hueles,huele,olemos,oléis,huelen' },
-    jugar: { stem: 'ue', pr: 'juego,juegas,juega,jugamos,jugáis,juegan' }
+    jugar: { stem: 'ue', pr: 'juego,juegas,juega,jugamos,jugáis,juegan' },
+    freír: { pr: 'frío,fríes,fríe,freímos,freís,fríen', pt: 'freí,freíste,frio,freímos,freísteis,frieron' },
+    valer: { pr: 'valgo,vales,vale,valemos,valéis,valen', fu: 'valdr' },
+    satisfacer: { pr: 'satisfago,satisfaces,satisface,satisfacemos,satisfacéis,satisfacen', pt: 'satisfice,satisficiste,satisfizo,satisficimos,satisficisteis,satisficieron', fu: 'satisfar' },
+    cocer: { pr: 'cuezo,cueces,cuece,cocemos,cocéis,cuecen' },
+    adquirir: { pr: 'adquiero,adquieres,adquiere,adquirimos,adquirís,adquieren' }
   };
   // from another verb: mantener like tener, componer like poner...
   var ES_LIKE = { tener: ['mantener', 'obtener', 'contener', 'detener', 'entretener', 'retener'], poner: ['componer', 'proponer', 'suponer', 'imponer', 'disponer', 'oponer'],
-    hacer: ['deshacer', 'rehacer'], venir: ['prevenir', 'convenir', 'intervenir'], decir: ['predecir', 'contradecir'], traer: ['atraer', 'distraer'], conocer: ['reconocer', 'desconocer'],
-    conducir: ['producir', 'reducir', 'introducir'], seguir: ['conseguir', 'perseguir'] };
-  var IE = ['pensar', 'cerrar', 'empezar', 'comenzar', 'despertar', 'sentar', 'nevar', 'calentar', 'recomendar', 'entender', 'perder', 'querer', 'encender', 'defender', 'preferir', 'sentir', 'mentir', 'divertir', 'convertir', 'herir', 'tener', 'venir', 'atravesar', 'merendar', 'fregar', 'regar', 'negar', 'gobernar', 'apretar'];
-  var UE = ['poder', 'dormir', 'morir', 'volver', 'devolver', 'resolver', 'mover', 'llover', 'doler', 'soler', 'encontrar', 'contar', 'costar', 'recordar', 'almorzar', 'mostrar', 'probar', 'sonar', 'soñar', 'volar', 'acostar', 'aprobar', 'colgar', 'demostrar', 'jugar', 'oler', 'torcer'];
-  var EI = ['pedir', 'servir', 'repetir', 'vestir', 'seguir', 'conseguir', 'elegir', 'medir', 'impedir', 'despedir', 'reír', 'sonreír', 'freír', 'corregir', 'competir'];
+    hacer: ['deshacer', 'rehacer'], reír: ['sonreír'], venir: ['prevenir', 'convenir', 'intervenir'], decir: ['predecir', 'contradecir'], traer: ['atraer', 'distraer'], conocer: ['reconocer', 'desconocer'],
+    seguir: ['conseguir', 'perseguir'] };
+  var IE = ['pensar', 'cerrar', 'empezar', 'comenzar', 'despertar', 'sentar', 'nevar', 'calentar', 'recomendar', 'entender', 'perder', 'querer', 'encender', 'defender', 'preferir', 'sentir', 'mentir', 'divertir', 'convertir', 'herir', 'tener', 'venir', 'atravesar', 'merendar', 'fregar', 'regar', 'negar', 'gobernar', 'apretar', 'sugerir', 'hervir', 'advertir', 'consentir', 'referir', 'requerir', 'confesar', 'encerrar', 'sembrar', 'temblar', 'tropezar', 'ascender', 'descender', 'extender', 'atender', 'tender', 'helar', 'acertar', 'enterrar'];
+  var UE = ['poder', 'dormir', 'morir', 'volver', 'devolver', 'resolver', 'mover', 'llover', 'doler', 'soler', 'encontrar', 'contar', 'costar', 'recordar', 'almorzar', 'mostrar', 'probar', 'sonar', 'soñar', 'volar', 'acostar', 'aprobar', 'colgar', 'demostrar', 'jugar', 'oler', 'torcer', 'acordar', 'rodar', 'soltar', 'renovar', 'comprobar', 'consolar', 'envolver', 'revolver', 'remover', 'promover', 'morder', 'volcar', 'rogar', 'forzar', 'esforzar'];
+  var EI = ['pedir', 'servir', 'repetir', 'vestir', 'seguir', 'conseguir', 'elegir', 'medir', 'impedir', 'despedir', 'reír', 'sonreír', 'freír', 'corregir', 'competir', 'rendir', 'teñir', 'reñir', 'gemir', 'derretir'];
+  // the i or u is stressed, so written with an accent: envío, continúo, reúno
+  var ACC = ['enviar', 'confiar', 'esquiar', 'guiar', 'vaciar', 'liar', 'fiar', 'espiar', 'variar', 'continuar', 'actuar', 'graduar', 'situar', 'evaluar', 'reunir', 'prohibir'];
   var ES_PP = { abrir: 'abierto', escribir: 'escrito', volver: 'vuelto', devolver: 'devuelto', resolver: 'resuelto', morir: 'muerto', romper: 'roto', cubrir: 'cubierto', descubrir: 'descubierto', freír: 'frito', imprimir: 'impreso', satisfacer: 'satisfecho', proveer: 'provisto', describir: 'descrito' };
   function strip(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function stemChange(st, kind) {
@@ -203,6 +238,8 @@ window.JBR_CONJ = (function () {
     var like = null; Object.keys(ES_LIKE).forEach(function (k) { if (ES_LIKE[k].indexOf(v) >= 0) like = k; });
     var d = ES[v], pre = '';
     if (!d && like) { d = ES[like]; pre = v.slice(0, v.length - like.length); }
+    // producir, reducir, introducir... go like conducir
+    if (!d && /ducir$/.test(v)) { d = {}; Object.keys(ES.conducir).forEach(function (k) { d[k] = ES.conducir[k].replace(/con/g, ''); }); pre = v.slice(0, -5); like = null; }
     d = d || {};
     function P(s) { return s.split(',').map(function (w) { return pre + w; }); }
     var end = strip(v.slice(-2)), st = v.slice(0, -2), ar = end === 'ar', er = end === 'er';
@@ -213,6 +250,7 @@ window.JBR_CONJ = (function () {
       var s = kind && i !== 3 && i !== 4 ? stemChange(st, kind) : st;
       if (i === 0) { if (/g$/.test(s) && !ar) s = s.slice(0, -1) + 'j'; if (/[^aeiou]c$/.test(s) && !ar) s = s.slice(0, -1) + 'z'; if (/gu$/.test(s) && !ar) s = s.slice(0, -2) + 'g'; if (/[aeiou]c$/.test(s) && !ar && v !== 'cocer') s = s.slice(0, -1) + 'zc'; }
       if (/uir$/.test(v) && !/guir$/.test(v) && i !== 3 && i !== 4) s = s + 'y';
+      if (ACC.indexOf(v) >= 0 && i !== 3 && i !== 4) s = s.replace(/[iu](?=[^iu]*$)/, function (c) { return c === 'i' ? 'í' : 'ú'; });
       return s + x;
     });
     // preterite
@@ -228,39 +266,46 @@ window.JBR_CONJ = (function () {
           var j = kind === 'ue' ? st.lastIndexOf('o') : st.lastIndexOf('e');
           if (j >= 0) s = st.slice(0, j) + (kind === 'ue' ? 'u' : 'i') + st.slice(j + 1);
         }
+        if (i === 0 && ar && /gu$/.test(s)) return s.slice(0, -1) + 'ü' + x;
         if (i === 0 && ar) { if (/c$/.test(s)) s = s.slice(0, -1) + 'qu'; else if (/g$/.test(s)) s = s + 'u'; else if (/z$/.test(s)) s = s.slice(0, -1) + 'c'; }
         if (!ar && (/[aeoü]$/.test(s) || /[^gq]u$/.test(s)) && third) return s + (i === 2 ? 'yó' : 'yeron');
-        if (/ñ$/.test(s) && (i === 2 || i === 5)) return s + (i === 2 ? 'ó' : 'eron');
+        if (!ar && /[aeo]$/.test(s) && i !== 0) x = x.replace(/^i(?=ste|mos)/, 'í');
+        if (!ar && /ñ$/.test(s) && (i === 2 || i === 5)) return s + (i === 2 ? 'ó' : 'eron');
         return s + x;
       });
-      if (/(j)$/.test(st) && /cir$/.test(v)) pt = pt;   // (decir-type verbs are in the table)
     }
     var im = d.im ? P(d.im) : (ar ? ['aba', 'abas', 'aba', 'ábamos', 'abais', 'aban'] : ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían']).map(function (x) { return st + x; });
     var fu = d.fu ? pre + d.fu : strip(v.slice(-2)) === 'ir' && /ír$/.test(v) ? v.replace(/ír$/, 'ir') : v;
     var FU = ['é', 'ás', 'á', 'emos', 'éis', 'án'], CO = ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían'];
     var pp = d.pp ? pre + d.pp : ES_PP[v] || (like && ES_PP[like] ? pre + ES_PP[like] : null) || (ar ? st + 'ado' : (/[aeo]$/.test(st) ? st + 'ído' : st + 'ido'));
-    if (like && d.pp && pre) pp = pre + d.pp.replace(/^/, '');
+    if (v === 'rehacer') { pt[0] = 'rehíce'; pt[2] = 'rehízo'; }
+    if (v === 'sonreír') pt[2] = 'sonrió';
+    if (v === 'reír') pt[2] = 'rio';
     var HE = ['he', 'has', 'ha', 'hemos', 'habéis', 'han'], IR = ['voy', 'vas', 'va', 'vamos', 'vais', 'van'], REF = ['me', 'te', 'se', 'nos', 'os', 'se'];
+    var only3 = v === 'llover' || v === 'nevar';
     function p(i, w) { return (refl ? REF[i] + ' ' : '') + w; }
-    function six(fn) { return [0, 1, 2, 3, 4, 5].map(fn); }
+    function six(fn) { return [0, 1, 2, 3, 4, 5].map(function (i) { return only3 && i !== 2 ? '' : fn(i); }); }
     return {
-      inf: v + (refl ? 'se' : ''), refl: refl, pp: pp, people: ES_P,
+      inf: v + (refl ? 'se' : ''), refl: refl, pp: pp, people: only3 ? ['', '', 'él', '', '', ''] : ES_P,
       tenses: [
         ['Present', six(function (i) { return p(i, pr[i]); })],
         ['Preterite', six(function (i) { return p(i, pt[i]); })],
         ['Imperfect', six(function (i) { return p(i, im[i]); })],
-        ['Near future', six(function (i) { return IR[i] + ' a ' + v + (refl ? REF[i].replace(/^se$/, 'se') : ''); })],
+        ['Near future', six(function (i) { return IR[i] + ' a ' + v + (refl ? REF[i] : ''); })],
         ['Future', six(function (i) { return p(i, fu + FU[i]); })],
         ['Conditional', six(function (i) { return p(i, fu + CO[i]); })],
         ['Perfect', six(function (i) { return p(i, HE[i] + ' ' + pp); })],
-        ['Present continuous', six(function (i) { return p(i, ['estoy', 'estás', 'está', 'estamos', 'estáis', 'están'][i] + ' ' + gerund(v, st, ar, kind)); })]
+        ['Present continuous', six(function (i) { return p(i, ['estoy', 'estás', 'está', 'estamos', 'estáis', 'están'][i] + ' ' + gerund(v, st, ar, kind, like, pre)); })]
       ]
     };
   }
-  function gerund(v, st, ar, kind) {
-    var irr = { ir: 'yendo', poder: 'pudiendo', decir: 'diciendo', venir: 'viniendo', dormir: 'durmiendo', morir: 'muriendo', leer: 'leyendo', oír: 'oyendo', caer: 'cayendo', traer: 'trayendo', creer: 'creyendo', reír: 'riendo', ser: 'siendo' };
+  function gerund(v, st, ar, kind, like, pre) {
+    var irr = { ir: 'yendo', poder: 'pudiendo', decir: 'diciendo', venir: 'viniendo', dormir: 'durmiendo', morir: 'muriendo', leer: 'leyendo', oír: 'oyendo', caer: 'cayendo', traer: 'trayendo', creer: 'creyendo', reír: 'riendo', freír: 'friendo', ser: 'siendo' };
     if (irr[v]) return irr[v];
+    if (like && irr[like]) return pre + irr[like];
     if (ar) return st + 'ando';
+    if (/[aeo]$/.test(st)) return st + 'yendo';
+    if (/ñ$/.test(st)) return st.replace(/e(?=ñ$)/, kind === 'i' ? 'i' : 'e') + 'endo';
     if (/ir$/.test(v) && kind === 'i') { var k = st.lastIndexOf('e'); return st.slice(0, k) + 'i' + st.slice(k + 1) + 'iendo'; }
     if (/ir$/.test(v) && kind === 'ie') { var j = st.lastIndexOf('e'); return st.slice(0, j) + 'i' + st.slice(j + 1) + 'iendo'; }
     if (/uir$/.test(v) && !/guir$/.test(v)) return st + 'yendo';

@@ -55,7 +55,8 @@
   var INV = { sin: 'asin', cos: 'acos', tan: 'atan' }, NAMES = { sin: 'sine', cos: 'cosine', tan: 'tangent' };
 
   // the steps that get x on its own: [{L, R, say}], or null when x is in it more than once
-  function isolate(L, R, x) {
+  // pm: x is a coordinate, so a square root can be either sign
+  function isolate(L, R, x, pm) {
     if (count(L, x) + count(R, x) !== 1) return null;
     var s = [L, R], S = count(L, x) ? 0 : 1, steps = [];
     for (var guard = 0; guard < 30; guard++) {
@@ -76,7 +77,7 @@
       }
       else if (t.o === '^') {
         s[S] = inA ? t.a : t.b;
-        if (inA && isN(t.b, 2)) { s[1 - S] = HL(pow(O, { o: '/', a: N(1), b: N(2) })); say = 'Take the square root of both sides'; }
+        if (inA && isN(t.b, 2)) { var root = pow(O, { o: '/', a: N(1), b: N(2) }); s[1 - S] = HL(pm ? { o: 'pm', a: root } : root); say = 'Take the square root of both sides'; }
         else if (inA) { s[1 - S] = HL(pow(O, { o: '/', a: N(1), b: t.b })); say = 'Take the ' + m(t.b) + ' root of both sides'; }
         else { s[1 - S] = HL({ o: '/', a: F('log', O), b: F('log', t.a) }); say = 'Take logs of both sides'; }
       }
@@ -96,6 +97,7 @@
       case 'n': return t.v;
       case 'v': return t.n === 'pi' ? Math.PI : v[t.n];
       case 'hl': return value(t.a, v, deg);
+      case 'pm': return (v._pm || 1) * value(t.a, v, deg);
       case '+': return value(t.a, v, deg) + value(t.b, v, deg);
       case '-': return value(t.a, v, deg) - value(t.b, v, deg);
       case '*': return value(t.a, v, deg) * value(t.b, v, deg);
@@ -125,7 +127,7 @@
   function prec(t) {
     t = un(t);
     if (t.o === 'n') return t.v < 0 ? 4 : 9;
-    return { v: 9, f: 9, '/': 9, '^': 8, '*': 5, neg: 4, '+': 3, '-': 3 }[t.o];
+    return { v: 9, f: 9, pm: 3, '/': 9, '^': 8, '*': 5, neg: 4, '+': 3, '-': 3 }[t.o];
   }
   var TAP = false;   // letters drawn so they can be tapped (the main equation only)
   function Tex(V) {
@@ -138,8 +140,11 @@
         case 'hl': return '\\htmlClass{mv}{' + X(t.a) + '}';
         case 'n': return texNum(t.v);
         case 'v': return TAP && V[t.n] ? '\\htmlData{v=' + t.n + '}{' + sym(t.n) + '}' : sym(t.n);
-        case '+': return X(t.a) + (un(t.b).o === 'neg' ? ' - ' + P(un(t.b).a, 5) : ' + ' + X(t.b));
-        case '-': return X(t.a) + ' - ' + P(t.b, 4);
+        case 'pm': return '\\pm ' + X(t.a);
+        case '+':
+          if (un(t.a).o === 'pm') return X(t.b) + ' \\pm ' + X(un(t.a).a);
+          return X(t.a) + (un(t.b).o === 'neg' ? ' - ' + P(un(t.b).a, 5) : ' + ' + X(t.b));
+        case '-': return X(t.a) + (un(t.b).o === 'pm' ? ' \\pm ' + X(un(t.b).a) : ' - ' + P(t.b, 4));
         case '*':
           var fs = factors(t), out = '';
           fs.forEach(function (f, i) {
@@ -181,7 +186,8 @@
     });
     o._order = order; return o;
   }
-  // [name, equation, vars, note, more]   more: {tex: shown instead, only: the one worked out, alt: a second answer, deg: angles in degrees}
+  // [name, equation, vars, note, more]   more: {tex: shown instead, only: the one worked out, alt: a second answer, deg: angles in degrees,
+  //   pm: letters that may be either sign, obtuse: angles from inverse sine that may also be 180 minus}
   // an equation of null is one to read, not work out: more.tex is shown
   var W = function (s) { return '\\text{' + s + '}'; };
   var SUBJECTS = {
@@ -205,12 +211,12 @@
         ['Perpendicular lines', 'm_1*m_2 = -1', 'm_1|gradient of one line;m_2|gradient of the other'],
         ['Midpoint (x)', 'x_m = (x_1 + x_2)/2', 'x_m|x of the midpoint;x_1|x of the first point;x_2|x of the second point'],
         ['Midpoint (y)', 'y_m = (y_1 + y_2)/2', 'y_m|y of the midpoint;y_1|y of the first point;y_2|y of the second point'],
-        ['Distance between two points', 'd = sqrt((x_2 - x_1)^2 + (y_2 - y_1)^2)', 'd|the distance;x_2|x of the second point;x_1|x of the first point;y_2|y of the second point;y_1|y of the first point'],
-        ['Circle with its centre at the origin', 'x^2 + y^2 = r^2', 'x|x;y|y;r|the radius'],
-        ['Circle with centre (a, b)', '(x - a)^2 + (y - b)^2 = r^2', 'x|x;y|y;a|x of the centre;b|y of the centre;r|the radius']]],
+        ['Distance between two points', 'd = sqrt((x_2 - x_1)^2 + (y_2 - y_1)^2)', 'd|the distance;x_2|x of the second point;x_1|x of the first point;y_2|y of the second point;y_1|y of the first point', '', { pm: ['x_1', 'x_2', 'y_1', 'y_2'] }],
+        ['Circle with its centre at the origin', 'x^2 + y^2 = r^2', 'x|x;y|y;r|the radius', '', { pm: ['x', 'y'] }],
+        ['Circle with centre (a, b)', '(x - a)^2 + (y - b)^2 = r^2', 'x|x;y|y;a|x of the centre;b|y of the centre;r|the radius', '', { pm: ['x', 'y', 'a', 'b'] }]]],
       ['Shapes', [
         ['Area of a triangle', 'A = 1/2*b*h', 'A|area;b|base;h|perpendicular height'],
-        ['Area of a triangle from an angle', 'A = 1/2*a*b*sin(C)', 'A|area;a|one side;b|another side;C|the angle between them|°', '', { deg: true }],
+        ['Area of a triangle from an angle', 'A = 1/2*a*b*sin(C)', 'A|area;a|one side;b|another side;C|the angle between them|°', '', { deg: true, obtuse: { C: true } }],
         ['Area of a trapezium', 'A = 1/2*(a + b)*h', 'A|area;a|one parallel side;b|the other parallel side;h|perpendicular height'],
         ['Area of a parallelogram', 'A = b*h', 'A|area;b|base;h|perpendicular height'],
         ['Area of a circle', 'A = pi*r^2', 'A|area;r|radius'],
@@ -233,7 +239,7 @@
         ['Sine (SOH)', 'sin(theta) = o/h', 'theta|the angle|°;o|opposite side;h|hypotenuse', '', { deg: true }],
         ['Cosine (CAH)', 'cos(theta) = a/h', 'theta|the angle|°;a|adjacent side;h|hypotenuse', '', { deg: true }],
         ['Tangent (TOA)', 'tan(theta) = o/a', 'theta|the angle|°;o|opposite side;a|adjacent side', '', { deg: true }],
-        ['Sine rule', 'a/sin(A) = b/sin(B)', 'a|a side;A|the angle opposite it|°;b|another side;B|the angle opposite that|°', '', { deg: true }],
+        ['Sine rule', 'a/sin(A) = b/sin(B)', 'a|a side;A|the angle opposite it|°;b|another side;B|the angle opposite that|°', '', { deg: true, obtuse: { A: 'B', B: 'A' } }],
         ['Cosine rule', 'a^2 = b^2 + c^2 - 2*b*c*cos(A)', 'a|the side opposite the angle;b|one other side;c|the third side;A|the angle|°', '', { deg: true }],
         ['Exact values', null, '', '', { tex: R`\begin{array}{c|ccccc} & 0^\circ & 30^\circ & 45^\circ & 60^\circ & 90^\circ \\ \hline \sin & 0 & \tfrac{1}{2} & \tfrac{\sqrt{2}}{2} & \tfrac{\sqrt{3}}{2} & 1 \\[4pt] \cos & 1 & \tfrac{\sqrt{3}}{2} & \tfrac{\sqrt{2}}{2} & \tfrac{1}{2} & 0 \\[4pt] \tan & 0 & \tfrac{\sqrt{3}}{3} & 1 & \sqrt{3} & \end{array}` }]]],
       ['Probability and statistics', [
@@ -343,6 +349,26 @@
       });
     });
   });
+  // finding one: by any words of its name or what its letters mean, a few other names, or the equation itself
+  var ALSO = { 'Potential difference': 'ohm ohms voltage', 'Speed, acceleration and distance': 'suvat', 'Acceleration': 'suvat', 'Kinetic energy': 'ke',
+    'Gravitational potential energy': 'gpe', 'Elastic potential energy': 'spring epe', 'Specific heat capacity': 'shc', 'Sine (SOH)': 'trig trigonometry sohcahtoa',
+    'Cosine (CAH)': 'trig trigonometry sohcahtoa', 'Tangent (TOA)': 'trig trigonometry sohcahtoa', 'Number of particles': 'avogadro', 'Moles': 'mole mr',
+    'Rf value': 'chromatography', 'Gradient': 'slope', 'Hooke’s law': 'spring', 'Weight': 'gravity', 'Resultant force': 'newton second law', 'Magnification': 'microscope' };
+  function plainText(s) { return String(s).toLowerCase().replace(/[’‘]/g, '\''); }
+  function compact(s) { return plainText(s).replace(/π/g, 'pi').replace(/θ/g, 'theta').replace(/ρ/g, 'rho').replace(/λ/g, 'lambda').replace(/δ/g, 'd').replace(/²/g, '^2').replace(/³/g, '^3').replace(/[\s*×·_]/g, ''); }
+  ALL.forEach(function (e, i) {
+    var r = e.V._order.map(function (id) { return e.V[id].what; });
+    e.hay = ' ' + plainText([e.name, e.sec, ALSO[e.name] || ''].concat(r).join(' ')).replace(/[^a-z0-9'^]+/g, ' ');
+  });
+  Object.keys(SUBJECTS).forEach(function (sub) {
+    SUBJECTS[sub].forEach(function (sec) { sec[1].forEach(function (r, i) { var e = ALL.filter(function (x) { return x.id === sub + ':' + sec[0] + ':' + i; })[0]; if (e && r[1]) e.src = [compact(r[1]), compact(r[1].replace(/_[a-z0-9]+/gi, ''))]; }); });
+  });
+  function find(q) {
+    if (q.indexOf('=') >= 0) { var c = compact(q); return ALL.filter(function (e) { return e.src && e.src.some(function (x) { return x.indexOf(c) >= 0 || x.split('=').reverse().join('=').indexOf(c) >= 0; }); }); }
+    var words = plainText(q).split(/[^a-z0-9'^]+/).filter(Boolean);
+    return ALL.filter(function (e) { return words.every(function (w) { return e.hay.indexOf(w.length > 3 ? w : ' ' + w) >= 0; }); });
+  }
+  T.eqFind = find;
   T.eqSets = function () { return Object.keys(SUBJECTS); }; T.eqPdf = function (sets) { return pdfOf(sets); };   // for Paper templates
   function texEq(e, L, R) { CUR = Tex(e.V); return CUR(L) + ' = ' + CUR(R); }
 
@@ -371,13 +397,43 @@
       if (w > room) k.style.fontSize = (parseFloat(getComputedStyle(k).fontSize) * room / w * 0.97) + 'px';
     });
   }
-  // the numbers typed: '3 × 10^8', '6.02e23', '2/3' all read
-  function read(raw) {
-    try { var x = T.compile(raw.replace(/×\s*10\^/g, 'e').replace(/(\d)\s*e\s*(-?\d)/g, '$1e$2').replace(/(^|[^a-z])x(?![a-z])/gi, '$1*'))({}); return typeof x === 'number' ? x : NaN; } catch (err) { return NaN; }
+  // the numbers typed: '3 × 10^8', '6.02e23', '2/3', '3,000' and the value with its own unit ('5 kg') all read
+  var SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  function units(v) {
+    var u = v.unit.replace(/\\,|\s/g, '').replace(/\{\}\^\\circ/g, '°').replace(/\\Omega/, 'Ω');
+    if (!u) return [];
+    var also = { 'Ω': ['ohms', 'ohm'], '°': ['degrees', 'deg'], '°C': ['C', 'degC'], 'm/s': ['ms^-1'], 'm/s^2': ['ms^-2'], 'kgm/s': ['Ns', 'kgms^-1'], 'N/kg': ['Nkg^-1'] }[u] || [];
+    return [u].concat(also);
   }
-  // the unknown, from where L - R = 0, by the secant method from a few starting places (for one that can't be rearranged)
+  function read(raw, v) {
+    var s = String(raw).trim().replace(/^£\s*/, '').replace(/[−–]/g, '-')
+      .replace(/⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, function (m) { return '^' + m.replace('⁻', '-').replace(/[^-]/g, function (c) { return SUP.indexOf(c); }); })
+      .replace(/(\d)\s*[×xX*·]\s*10\s*\^\s*\(?\s*([-+]?\d+)\s*\)?/g, '$1e$2')
+      .replace(/(\d)\s*e\s*([-+]?\d)/g, '$1e$2')
+      .replace(/(^|[^\d.])([1-9]\d{0,2}(?:[, ]\d{3})+)(?!\d)/g, function (m, a, n) { return a + n.replace(/[, ]/g, ''); });
+    if (v) {
+      if (v.unit === '%' || /percent/.test(v.what)) s = s.replace(/\s*%$/, '');
+      units(v).some(function (u) {
+        var re = new RegExp('([\\d).])\\s*' + u.split('').map(function (c) { return c.replace(/[\^$.*+?()[\]{}|\\\/]/, '\\$&'); }).join('\\s*') + '$', u.length > 1 ? 'i' : ''), was = s;
+        s = s.replace(re, '$1'); return s !== was;
+      });
+    }
+    if (/\d\s+[\d.]/.test(s)) return NaN;
+    try { var x = T.compile(s.replace(/(^|[^a-z])x(?![a-z])/gi, '$1*'))({}); return typeof x === 'number' ? x : NaN; } catch (err) { return NaN; }
+  }
+  // the answers for the unknown, from where L - R = 0: exact for a line or a quadratic (both positive roots are given),
+  // otherwise by the secant method from a few starting places
   function numeric(e, vals, k) {
     function g(x) { var o = {}; for (var j in vals) o[j] = vals[j]; o[k] = x; return value(e.L, o, e.more.deg) - value(e.R, o, e.more.deg); }
+    var c0 = g(0), c1 = g(1), cm = g(-1), A = (c1 + cm) / 2 - c0, B = (c1 - cm) / 2;
+    if ([3.7, -5.3, 11].every(function (x) { var y = g(x); return Math.abs(y - (A * x * x + B * x + c0)) <= 1e-9 * (1 + Math.abs(y)); })) {
+      var roots = [], D = B * B - 4 * A * c0;
+      if (Math.abs(A) <= 1e-12 * (Math.abs(B) + Math.abs(c0))) roots = B ? [-c0 / B] : [];
+      else if (D >= 0) roots = [(-B - Math.sqrt(D)) / (2 * A), (-B + Math.sqrt(D)) / (2 * A)].sort(function (x, y) { return x - y; });
+      if (roots.length === 2 && Math.abs(roots[0] - roots[1]) <= 1e-9 * (1 + Math.abs(roots[1]))) roots.pop();
+      var pos = roots.filter(function (x) { return x > 0; });
+      return pos.length ? pos : roots.slice(-1);
+    }
     var starts = [1, 10, 0.1, 100, 1e-3, 1e4, -1, 1e6], neg = NaN; // a positive answer is the one wanted, when there is one
     for (var s = 0; s < starts.length; s++) {
       var a = starts[s], b = a * 1.1 + .01, fa = g(a), fb = g(b);
@@ -386,9 +442,9 @@
         var c = b - fb * (b - a) / (fb - fa); if (!isFinite(c)) break;
         a = b; fa = fb; b = c; fb = g(b);
       }
-      if (isFinite(b) && Math.abs(g(b)) < 1e-9 * (1 + Math.abs(b))) { if (b < 0 && Math.abs(g(-b)) < 1e-9 * (1 + Math.abs(b))) b = -b; if (b >= 0) return b; if (isNaN(neg)) neg = b; }
+      if (isFinite(b) && Math.abs(g(b)) < 1e-9 * (1 + Math.abs(b))) { if (b < 0 && Math.abs(g(-b)) < 1e-9 * (1 + Math.abs(b))) b = -b; if (b >= 0) return [b]; if (isNaN(neg)) neg = b; }
     }
-    return neg;
+    return isNaN(neg) ? [] : [neg];
   }
 
   // ---- the PDF: each equation drawn by MathJax as an SVG, made into a sharp picture, laid out in two columns on A4
@@ -522,7 +578,7 @@
         return h;
       }
       function draw() {
-        var shown = q ? ALL.filter(function (e) { return (e.name + ' ' + e.sec + ' ' + e.V._order.map(function (id) { return e.V[id].what; }).join(' ')).toLowerCase().indexOf(q) >= 0; }) : ALL.filter(function (e) { return e.sub === st.sub; });
+        var shown = q ? find(q) : ALL.filter(function (e) { return e.sub === st.sub; });
         var lastSec = '', sel = null;
         var names = shown.map(function (e) {
           var on = open === e.id; if (on) sel = e;
@@ -545,7 +601,7 @@
         var out = [];
         $$('.katex-html span, .katex-html svg', f).forEach(function (n) {
           var k = null;
-          if (n.tagName === 'svg' || n.tagName === 'SVG') k = 'svg';
+          if (n.tagName === 'svg' || n.tagName === 'SVG') { k = 'svg'; if (n.parentNode.classList.contains('hide-tail')) { n = n.parentNode; } }
           else if (n.classList.contains('frac-line')) k = 'line';
           else if (!n.firstElementChild && n.textContent.replace(/\u200b/g, '').trim()) k = 't' + n.textContent;
           if (!k || n.closest('.eq-res')) return;
@@ -623,7 +679,7 @@
         var b = $('.eq-b', out), el = b && $('.fx-e', b); if (!el) return;
         var key = 'r:' + e.id + ':' + k; if (key === lastKey) return;
         lastKey = key; CUR = Tex(e.V);
-        var steps = un(e.L).o === 'v' && un(e.L).n === k ? [] : isolate(e.L, e.R, k);
+        var steps = un(e.L).o === 'v' && un(e.L).n === k ? [] : isolate(e.L, e.R, k, !!e.more.pm && e.more.pm.indexOf(k) >= 0);
         if (!steps) { el.classList.remove('eq-no'); el.offsetWidth; el.classList.add('eq-no'); lastKey = ''; return; }
         TAP = true;
         var frames = steps.map(function (s) { return [CUR(s.L) + ' = ' + CUR(s.R)]; });
@@ -635,18 +691,18 @@
       function work(e, quiet) {
         var b = $('.eq-b', out), a = b && $('.eq-a', b); if (!a || !e.L) return;
         if (!st.solver) { a.innerHTML = ''; if (target) about(e, target, quiet); else plain(e); return; }
-        var known = {}, empty = [], bad = false;
+        var known = {}, empty = [], bad = '';
         e.V._order.forEach(function (id) {
           if (e.more.only === id) { empty.push(id); return; }
           var raw = (vals[id] || '').trim();
           if (!raw) { empty.push(id); return; }
-          var x = read(raw); if (isNaN(x)) bad = true; known[id] = x;
+          var x = read(raw, e.V[id]); if (!isFinite(x) && !bad) bad = 'Can’t read “' + esc(raw) + '” for ' + esc(e.V[id].what) + '. Type a number' + (e.V[id].unit ? ' in ' + tex(unit(e.V[id].unit).replace(/^\\ /, '')) : '') + '.'; known[id] = x;
         });
-        if (bad) { plain(e); a.innerHTML = '<p class="soft">One of those isn’t a number.</p>'; lastKey = ''; return; }
+        if (bad) { plain(e); a.innerHTML = '<p class="soft">' + bad + '</p>'; lastKey = ''; return; }
         if (empty.length !== 1 && target && empty.indexOf(target) >= 0) { a.innerHTML = ''; about(e, target, quiet); return; }
         if (empty.length !== 1) { plain(e); a.innerHTML = '<p class="soft">' + (empty.length ? 'Fill in all but one: the empty one is worked out.' : 'Leave one empty to work it out.') + '</p>'; lastKey = ''; return; }
         CUR = Tex(e.V);
-        var k = empty[0], v = e.V[k], steps = isolate(e.L, e.R, k);
+        var k = empty[0], v = e.V[k], pm = !!e.more.pm && e.more.pm.indexOf(k) >= 0, steps = isolate(e.L, e.R, k, pm);
         var key = e.id + ':' + k, again = key !== lastKey, shown = lastKey === 'r:' + e.id + ':' + k; lastKey = key;
         // already rearranged for it (tapped): only the numbers go in
         var frames = steps && !shown ? steps.map(function (s) { return [CUR(s.L) + ' = ' + CUR(s.R)]; }) : [];
@@ -654,11 +710,19 @@
         var ans = [], lines = [];
         [[e.L, e.R], e.L2 ? [e.L2, e.R2] : null].forEach(function (pair) {
           if (!pair) return;
-          var st2 = steps ? (pair === null ? null : isolate(pair[0], pair[1], k)) : null, x, expr = null;
-          if (st2 && st2.length) { var last = st2[st2.length - 1]; expr = strip(last.R); x = value(expr, known, e.more.deg); }
-          else if (count(pair[0], k) === 1 && un(pair[0]).o === 'v') { expr = pair[1]; x = value(expr, known, e.more.deg); }
-          else x = numeric(e, known, k);
-          var is = '\\htmlClass{eq-res}{' + (isFinite(x) ? texNum(x) + unit(v.unit) : '\\text{no answer}') + '}';
+          var st2 = steps ? isolate(pair[0], pair[1], k, pm) : null, xs, expr = null;
+          if (st2 && st2.length) expr = strip(st2[st2.length - 1].R);
+          else if (count(pair[0], k) === 1 && un(pair[0]).o === 'v') expr = pair[1];
+          if (!expr) xs = numeric(e, known, k);
+          else {
+            xs = [value(expr, known, e.more.deg)];
+            if (pm) { known._pm = -1; var other = value(expr, known, e.more.deg); delete known._pm; if (other !== xs[0]) xs.push(other); }
+            // inverse sine only gives the acute angle: the obtuse one is shown too when it makes a triangle
+            var ob = e.more.obtuse && e.more.obtuse[k];
+            if (ob && xs[0] > 0 && xs[0] < 89.9999 && (ob === true || 180 - xs[0] + known[ob] < 180)) xs.push(180 - xs[0]);
+          }
+          var x = xs.length && xs.every(isFinite) ? xs[0] : NaN;
+          var is = '\\htmlClass{eq-res}{' + (isFinite(x) ? xs.map(function (y) { return texNum(y) + unit(v.unit); }).join('\\text{ or }') : '\\text{no answer}') + '}';
           if (expr && un(expr).o !== 'v') lines.push(CUR({ o: 'v', n: k }) + ' = ' + Tex(e.V)(put(expr, known)) + ' \\htmlClass{eq-res}{=} ' + is);
           else lines.push(CUR({ o: 'v', n: k }) + ' = ' + is);
           ans.push(x);
@@ -670,6 +734,18 @@
         stage(el, frames, again && !quiet);
       }
       box.querySelector('.tl-search').addEventListener('input', function (ev) { q = ev.target.value.trim().toLowerCase(); draw(); });
+      box.querySelector('.tl-search').addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' || !q) return;
+        ev.preventDefault();
+        var first = $('.fx-n', out); if (first && open !== first.dataset.o) first.click();
+      });
+      out.addEventListener('keydown', function (ev) {
+        var i = ev.key === 'Enter' && ev.target.closest('.eq-s input'); if (!i) return;
+        ev.preventDefault();
+        var all = $$('.eq-s input', out), n = all.indexOf(i), rest = all.slice(n + 1).concat(all.slice(0, n)).filter(function (x) { return !x.value.trim(); });
+        // one box is left empty to be worked out, so only go on while more than one is
+        if (rest.length > 1) rest[0].focus(); else i.blur();
+      });
       T.onSeg(box, function (k, v) { st.sub = v; T.save('eq', st); open = null; draw(); });
       out.addEventListener('click', function (ev) {
         // a tapped letter: by where the tap is, as KaTeX's fraction parts lie over each other
@@ -696,7 +772,10 @@
         }
         var n = ev.target.closest('.fx-n'); if (!n) return;
         open = open === n.dataset.o ? null : n.dataset.o; vals = {}; target = null; lastKey = ''; draw();
-        var f = $('.eq-s input', out); if (f && !matchMedia('(hover: none)').matches) f.focus({ preventScroll: true });
+        var f = $('.eq-s input', out); if (f && st.solver && !matchMedia('(hover: none)').matches) f.focus({ preventScroll: true });
+        // on a phone, one opened above closing moves this one: keep its name in view
+        var row = !SIDE.matches && open && $('.fx-r.on', out);
+        if (row && row.getBoundingClientRect().top < 60) window.scrollBy(0, row.getBoundingClientRect().top - 70);
       });
       out.addEventListener('input', function (ev) {
         var i = ev.target.closest('.eq-s input'); if (!i) return;
@@ -746,5 +825,5 @@
   T.eqSteps = function (name, k) { var e = ALL.filter(function (x) { return x.name === name; })[0]; CUR = Tex(e.V); var s = isolate(e.L, e.R, k); return s && s.map(function (x) { return x.say.replace(/\$([^$]*)\$/g, '[$1]') + ' :: ' + CUR(x.L) + ' = ' + CUR(x.R); }); };
   T.eqAll = ALL;
   T.eqValue = value; T.eqIsolate = isolate; T.eqStrip = strip;
-  T.eqShow = { load: katex, tex: tex, eq: texEq, solve: function (e, x) { CUR = Tex(e.V); return isolate(e.L, e.R, x); } };   // for Equation recall
+  T.eqShow = { load: katex, tex: tex, eq: texEq, solve: function (e, x) { CUR = Tex(e.V); return isolate(e.L, e.R, x, !!e.more.pm && e.more.pm.indexOf(x) >= 0); } };   // for Equation recall
 })(window.JBR_TOOLS);
