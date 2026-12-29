@@ -11,14 +11,27 @@ window.JBR_TOOLS = (function () {
     ['pomodoro', 'Pomodoro timer', 'time', '25 minutes of work, then a 5 minute break'],
     ['calculator', 'Scientific calculator', 'maths', 'Desmos’s scientific calculator'],
     ['graph', 'Graph plotter', 'maths', 'Draw y = f(x), drag and zoom'],
+    ['sketch', 'Graph sketcher', 'maths', 'Type y = …: the curve draws itself, then its roots, turning points and intercepts'],
+    ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
+    ['balancer', 'Reaction balancer', 'chem', 'Balance a chemical equation, or work out a nuclear one'],
+    ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
     ['molecules', 'Molecules', null, 'Draw a molecule or type its name: formulas and a 3D model', '/apps/molecules/'],
     ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
     ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
     ['words', 'Word counter', 'words', 'Words, characters and reading time'],
-    ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs, in the main tenses'],
+    ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs in the main tenses, with a test'],
     ['vocab', 'Vocab tester', 'words', 'French and Spanish words, or your own list'],
     ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
+  ];
+  // the groups the apps page shows first; each opens its apps
+  var CATS = [
+    ['equations', 'Equations', ['equations', 'balancer', 'sketch', 'graph', 'calculator']],
+    ['science', 'Science', ['periodic-table', 'molecules']],
+    ['languages', 'Languages', ['conjugator', 'vocab']],
+    ['drills', 'Drills', ['drill', 'map']],
+    ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
+    ['tools', 'Tools', ['grade', 'words']]
   ];
   var defs = {}, loading = {}, stop = null;
 
@@ -280,20 +293,28 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=12'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=13'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
     return loading[file];
   }
   function current() { var h = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/')[0]; return LIST.filter(function (x) { return x[0] === h; })[0]; }
-  // Apps, Progress and Settings at the top right, as on the rest of the site
-  var SITE = '<a class="step" href="/apps/" aria-current="page">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
+  // a site of its own: nothing here leads back to the revision site, and no account is needed
+  var SITE = ' ', FOOTS = ' ';
   var ROOT = { t: 'Apps', href: '/apps/' };
+  function catOf(id) { return CATS.filter(function (c) { return c[2].indexOf(id) >= 0; })[0]; }
+  function cat() { var m = /^#\/c\/([\w-]+)/.exec(location.hash); return m ? CATS.filter(function (c) { return c[0] === m[1]; })[0] : null; }
+  function own() { var l = $('#logo', app); if (l) { l.href = '/apps/'; l.setAttribute('aria-label', 'Apps'); } }
+  function names(list) {
+    return el('<div class="body">' + list.map(function (x, i) {
+      return '<a class="row" href="' + x[1] + '"><span class="t" data-f="' + esc(x[0]) + '">' + esc(x[0]) + '</span>' + (i < list.length - 1 ? ',' : '') + '</a>';
+    }).join(' ') + '</div>');
+  }
   // as soon as an app is picked, the names go back to plain (as on the home page)
   app.addEventListener('click', function (e) {
     var a = e.target.closest('a[href]'), names = app.querySelector('.main.names');
@@ -352,16 +373,25 @@ window.JBR_TOOLS = (function () {
     var on = current();
     if (on && on[4]) { location.replace(on[4]); return; }   // an app with a page of its own
     document.title = on ? on[1] + ' · Apps' : 'Apps · JB Revision';
+    var c = !on && cat();
+    if (c) {
+      // one group: its apps in one running line, the groups in a column at the side
+      document.title = c[1] + ' · Apps';
+      PL.frame({ app: app, key: 'apps:c:' + c[0], name: c[1], root: ROOT, up: ROOT, site: SITE, foots: FOOTS, mainCls: 'names list',
+        cols: [{ name: 'Groups', rows: CATS.map(function (x) { return { t: x[1], href: '#/c/' + x[0], on: x === c }; }) }],
+        main: [el('<h1 class="sr">' + esc(c[1]) + '</h1>'), names(c[2].map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0]]; }))] });
+      own(); return;
+    }
     if (!on) {
-      // every app by name in one running line, the way the home page shows the subjects
-      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'names list', site: SITE, main: [el('<h1 class="sr">Apps</h1>'), el('<div class="body">' + LIST.map(function (x, i) {
-        return '<a class="row" href="' + (x[4] || '#/' + x[0]) + '"><span class="t" data-f="' + esc(x[1]) + '">' + esc(x[1]) + '</span>' + (i < LIST.length - 1 ? ',' : '') + '</a>';
-      }).join(' ') + '</div>')] });
-      return;
+      // the groups by name in one running line, the way the home page shows the subjects
+      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'names list', site: SITE, foots: FOOTS, main: [el('<h1 class="sr">Apps</h1>'), names(CATS.map(function (x) { return [x[1], '#/c/' + x[0]]; }))] });
+      own(); return;
     }
     // one app, as a page of its own
     var box = el('<div class="tl"><h1 class="big"><span class="t" data-f="' + esc(on[1]) + '">' + esc(on[1]) + '</span></h1><div class="tl-in"><p class="soft">Loading…</p></div></div>');
-    PL.frame({ app: app, key: 'apps:' + on[0], ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, mainCls: 'W' });
+    var oc = catOf(on[0]), up = oc ? { t: oc[1], href: '#/c/' + oc[0] } : ROOT;
+    PL.frame({ app: app, key: 'apps:' + on[0], ownTitle: true, main: [box], root: ROOT, up: up, path: oc ? [up] : [], site: SITE, foots: FOOTS, mainCls: 'W' });
+    own();
     var inner = $('.tl-in', box);
     need(GROUP[on[2]]).then(function () {
       if (current() !== on) return;

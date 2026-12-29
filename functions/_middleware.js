@@ -26,6 +26,10 @@ const SHEET = p => p.startsWith('/deploys/');
 const PRINT = p => /^\/print\/[0-9a-f]{32}(\.pdf)?$/.test(p);
 // a subject site's static files (served through functions/[[path]].js): its question and mark-scheme pictures, scripts and data
 const SUBJECT_FILE = p => /^\/(?!api\/|papers\/|vendor\/|v\/)[A-Za-z0-9_-]+\/(img|data|assets|ms)\/[^?]*\.(webp|png|jpe?g|svg|js|css|json|woff2?|ttf|mp3)$/.test(p);
+// the apps (/apps): a site of their own that anyone can use without an account, with what they load (the shared look and
+// script, the maths libraries in vendor/, the subject list and each subject's grade boundaries for the grade calculator)
+const APPS = p => p === '/apps' || p.startsWith('/apps/') || p === '/tools' || p.startsWith('/tools/') || p.startsWith('/vendor/') || p === '/plain.js' ||
+  p === '/hub.json' || /^\/[a-z0-9_-]+\/data\/boundaries\.js$/.test(p);
 // all a new account can reach until it has checked its email address (the page that does it, and leaving)
 const UNCHECKED = p => ['/verify', '/verify.html', '/verify.js', '/api/me', '/api/logout'].includes(p) || p.startsWith('/api/email/');
 
@@ -79,6 +83,7 @@ export async function onRequest(ctx) {
     if (adminLogin) return ctx.next();
   }
   if (PRINT(path)) return ctx.next();
+  if (APPS(path)) return path.startsWith('/vendor/') || path.endsWith('/boundaries.js') ? ctx.next() : fresh(ctx, path);
   if (OPEN.has(path) || path.startsWith('/fonts/') || SHEET(path)) {
     if (session && isLogin) return Response.redirect(url.origin + safeNext(url), 302);  // (a key's cookie is set on its next page)
     const open = await fresh(ctx, path);
