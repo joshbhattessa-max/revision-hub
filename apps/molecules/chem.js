@@ -235,6 +235,7 @@ window.JBR_CHEM = (function () {
   function fromCondensed(s) {
     s = s.replace(/\s+/g, '').replace(/[₀-₉]/g, function (d) { return String(d.charCodeAt(0) - 8320); }).replace(/–|−/g, '-').replace(/≡/g, '#');
     if (!/^[A-Z(]/.test(s) || /[^A-Za-z0-9()=#\-]/.test(s)) return null;
+    s = s.replace(/\(CH2\)(\d+)/g, function (w, k) { if (+k > 100) throw new Error('That chain is too long: 100 carbons is the most'); return new Array(+k + 1).join('CH2'); });   // CH3(CH2)8CH3
     var m = mol(), i = 0;
     function free(k) { var v = VALENCE[m.atoms[k].el]; return v ? v[0] - bondSum(m, k) - m.atoms[k].fixH : 0; }
     // one chain: returns its first atom; atoms bond onto the last one that still has room
@@ -309,9 +310,16 @@ window.JBR_CHEM = (function () {
   }
 
   // ------------------------------------------------------------------ names
-  var STEM = ['meth', 'eth', 'prop', 'but', 'pent', 'hex', 'hept', 'oct', 'non', 'dec'];
+  // the start of the name for a chain of 1 to 100 carbons: meth ... dec, undec, icos, henicos, docos, triacont ... hect
+  var STEM = (function () {
+    var s = ['meth', 'eth', 'prop', 'but', 'pent', 'hex', 'hept', 'oct', 'non', 'dec', 'undec', 'dodec', 'tridec', 'tetradec', 'pentadec', 'hexadec', 'heptadec', 'octadec', 'nonadec'];
+    var one = ['', 'hen', 'do', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'nona'];
+    for (var n = 20; n < 100; n++) s.push(n === 21 ? 'henicos' : n < 30 ? (one[n % 10] ? one[n % 10] + 'cos' : 'icos') : one[n % 10] + ['tria', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'nona'][Math.floor(n / 10) - 3] + 'cont');
+    return s.concat('hect');
+  })();
+  var STEMS = STEM.slice().sort(function (a, b) { return b.length - a.length; }).join('|');   // longest first, so hexadec isn't read as hex
   var MULT = { di: 2, tri: 3, tetra: 4, penta: 5, hexa: 6 };
-  var SUB = { methyl: 1, ethyl: 2, propyl: 3, butyl: 4, chloro: 'Cl', bromo: 'Br', iodo: 'I', fluoro: 'F', hydroxy: 'O', amino: 'N' };
+  var SUB = { methyl: 1, ethyl: 2, propyl: 3, butyl: 4, pentyl: 5, hexyl: 6, heptyl: 7, octyl: 8, nonyl: 9, decyl: 10, chloro: 'Cl', bromo: 'Br', iodo: 'I', fluoro: 'F', hydroxy: 'O', amino: 'N' };
   function locs(s) { return s ? s.split(',').map(Number) : null; }
   function alkyl(m, n) { var first = -1, prev = -1; for (var k = 0; k < n; k++) { var c = add(m, 'C'); if (prev >= 0) bond(m, prev, c); else first = c; prev = c; } return first; }
   function fromName(raw) {
@@ -319,7 +327,7 @@ window.JBR_CHEM = (function () {
       .replace(/^(poly)?\((.*)\)$/, '$2').replace(/\s*-\s*/g, '-').replace(/ acid$/, ' acid');
     if (!s) return null;
     // esters: "ethyl ethanoate"
-    var es = /^(meth|eth|prop|but|pent|hex)yl ([a-z0-9,\-]+?)anoate$/.exec(s);
+    var es = new RegExp('^(' + STEMS + ')yl ([a-z0-9,\\-]+?)anoate$').exec(s);
     if (es) {
       var acid = fromName(es[2] + 'anoic acid'); if (!acid) return null;
       var m0 = acid, oh = -1;
@@ -331,13 +339,13 @@ window.JBR_CHEM = (function () {
     function take(re) { var r = re.exec(s.slice(i)); if (r) i += r[0].length; return r; }
     // substituents in front: 2-methyl, 2,2-dimethyl, chloro, 1,2-dibromo, 3-ethyl ...
     for (;;) {
-      var r = take(/^(?:(\d+(?:,\d+)*)-)?(di|tri|tetra|penta|hexa)?(methyl|ethyl|propyl|butyl|chloro|bromo|iodo|fluoro|hydroxy|amino)(?!an|en|yn|ane|ene)-?/);
+      var r = take(/^(?:(\d+(?:,\d+)*)-)?(di|tri|tetra|penta|hexa)?(methyl|ethyl|propyl|butyl|pentyl|hexyl|heptyl|octyl|nonyl|decyl|chloro|bromo|iodo|fluoro|hydroxy|amino)(?!an|en|yn|ane|ene)-?/);
       if (!r) break;
       var L = locs(r[1]), k = r[2] ? MULT[r[2]] : 1;
       if (L && L.length !== k) return null;
       subs.push({ g: r[3], at: L, k: k });
     }
-    var cy = take(/^cyclo/), st = take(/^(meth|eth|prop|but|pent|hex|hept|oct|non|dec)/);
+    var cy = take(/^cyclo/), st = take(new RegExp('^(' + STEMS + ')'));
     if (!st) return null;
     var n = STEM.indexOf(st[1]) + 1;
     // the bonds in the chain: -an-, -2-en-, -a-1,3-dien-, -yn-
@@ -479,6 +487,8 @@ window.JBR_CHEM = (function () {
     for (var x = 1; x <= 5; x++) for (var y = 1; y <= 5; y++) put(S[x - 1] + 'yl ' + S[y - 1] + 'anoate', fromName(S[x - 1] + 'yl ' + S[y - 1] + 'anoate'), sc(y, 0, 0) + 500);
     put('buta-1,3-diene', fromName('buta-1,3-diene'), 4001);
     put('propane-1,2,3-triol', fromName('propane-1,2,3-triol'), 3001);
+    // branched names counted from the wrong end (2-methylpent-3-ene is 4-methylpent-2-ene)
+    Object.keys(LIB).forEach(function (k) { var e = LIB[k]; if (/methyl.*(ene|ol)$/.test(e.name) && !/prop/.test(e.name)) e.name = chainName(tidy(e.m)) || e.name; });
     COMMON.forEach(function (c, k) { try { put(c[0], fromSmiles(c[1]), 1e6 - k); } catch (e) { /* skip */ } });
     // the IUPAC name wins over an everyday one where both exist
     ['methane', 'ethene', 'propene', 'ethyne', 'ethanoic acid', 'propanone', 'methanal', 'ethanal', 'methanoic acid', 'ethanol', 'propan-2-ol', 'ethyl ethanoate', 'ethane-1,2-diol', 'propane-1,2,3-triol',
@@ -493,7 +503,7 @@ window.JBR_CHEM = (function () {
   function key(m0) {
     var m = tidy(m0), n = nbrs(m);
     var lab = m.atoms.map(function (a, i) { return a.el + hOf(m, i) + '.' + n[i].length + (a.q ? 'q' + a.q : ''); });
-    for (var it = 0; it < 6; it++) {
+    for (var it = 0, far = Math.max(6, Math.ceil(m.atoms.length / 2)); it < far; it++) {   // far enough for the middle of a long chain to know its ends
       lab = lab.map(function (l, i) { return hash(l + '|' + n[i].map(function (x) { return x.o + lab[x.to]; }).sort().join(',')); });
     }
     return text(counts(m)) + ':' + lab.slice().sort().join('');
@@ -550,6 +560,7 @@ window.JBR_CHEM = (function () {
     .forEach(function (x) { INFO[x[0]] = note(cap1(x[0]), x[1], 'A metal: a giant lattice of positive ions in a sea of delocalised electrons. There’s no molecule to draw.'); });
   // everyday names: what they stand for
   var ALIAS = {
+    'stearic acid': 'octadecanoic acid', 'palmitic acid': 'hexadecanoic acid', 'oleic acid': 'octadec-9-enoic acid', 'lauric acid': 'dodecanoic acid', 'myristic acid': 'tetradecanoic acid', 'linoleic acid': 'octadeca-9,12-dienoic acid',
     salt: 'sodium chloride', 'table salt': 'sodium chloride', 'common salt': 'sodium chloride', limestone: 'calcium carbonate', chalk: 'calcium carbonate', marble: 'calcium carbonate',
     quicklime: 'calcium oxide', 'slaked lime': 'calcium hydroxide', limewater: 'calcium hydroxide', 'baking soda': 'sodium hydrogencarbonate', 'bicarbonate of soda': 'sodium hydrogencarbonate',
     'caustic soda': 'sodium hydroxide', 'iron oxide': 'iron(III) oxide|iron(II) oxide', 'copper oxide': 'copper(II) oxide|copper(I) oxide', 'iron chloride': 'iron(III) chloride|iron(II) chloride',
@@ -573,10 +584,11 @@ window.JBR_CHEM = (function () {
       .replace(/sulph/g, 'sulf').replace(/aluminum/g, 'aluminium').replace(/ (gas|molecule|compound)$/, '').replace(/^(the|a) /, '')
       .replace(/^(n|cis|trans|e|z)-(?=[a-z0-9])/, '').replace(/hydrogen ?carbonate/g, 'hydrogencarbonate').replace(/bicarbonate$/, 'hydrogencarbonate')
       .replace(/(iron|copper|lead) \(/g, '$1(');
-    s = s.replace(/(\d) (?=[a-z])/g, '$1-').replace(/(meth|eth|prop|but|pent|hex|hept|oct|non|dec|an|en|yn|a)[ -]?(?=\d)/g, '$1-').replace(/(\d)-?(ol|ene|one|yne)\b/g, '$1-$2')
-      .replace(/(methyl|chloro|bromo|fluoro|iodo)[ -](?=(meth|eth|prop|but|pent|hex|hept|oct)(an|en|yn|yl))/g, '$1');
-    s = s.replace(/^(.*?)(\d)-((?:meth)?)(prop|but|pent|hex|hept|oct)(anol|ene|yne)$/, function (w, pre, n, me, st, end) { return pre + me + st + (end === 'anol' ? 'an-' + n + '-ol' : '-' + n + '-' + end); });
-    return s.replace(/^(meth|eth|prop|but|pent|hex)yl-?(?=[a-z]+anoate$)/, '$1yl ');
+    s = s.replace(/eicos/g, 'icos').replace(/unicos/g, 'henicos');
+    s = s.replace(/(\d) (?=[a-z])/g, '$1-').replace(/(meth|eth|prop|but|pent|hex|hept|oct|non|dec|cos|cont|hect|an|en|yn|a)[ -]?(?=\d)/g, '$1-').replace(/(\d)-?(ol|ene|one|yne)\b/g, '$1-$2')
+      .replace(new RegExp('(methyl|chloro|bromo|fluoro|iodo)[ -](?=(' + STEMS + ')(an|en|yn|yl))', 'g'), '$1');
+    s = s.replace(new RegExp('^(.*?)(\\d+)-((?:meth)?)(' + STEMS + ')(anol|ene|yne)$'), function (w, pre, n, me, st, end) { return pre + me + st + (end === 'anol' ? 'an-' + n + '-ol' : '-' + n + '-' + end); });
+    return s.replace(new RegExp('^(' + STEMS + ')yl-?(?=[a-z]+anoate$)'), '$1yl ');
   }
   // letters to change to get from a to b (a swap counts once)
   function dist(a, b) {
@@ -594,6 +606,7 @@ window.JBR_CHEM = (function () {
     var max = q.length < 6 ? 1 : q.length < 11 ? 2 : 3, lib = library(), names = {}, got = [];
     Object.keys(lib).forEach(function (k) { names[lib[k].name] = 1; if (lib[k].other) names[lib[k].other] = 1; });
     IONIC.forEach(function (x) { names[x.name] = 1; });
+    STEM.forEach(function (st) { names[st + 'ane'] = 1; });
     [INFO, ALIAS, FAMILIES].forEach(function (o) { Object.keys(o).forEach(function (n) { names[n] = 1; }); });
     COMMON.forEach(function (c) { names[c[0]] = 1; });
     var digits = q.replace(/\D/g, '');
@@ -633,7 +646,7 @@ window.JBR_CHEM = (function () {
     for (i = 0; i < all.length; i++) if (all[i][0].toLowerCase() === ion) return ionInfo(all[i], i < CATIONS.length ? 1 : -1);
     var mn = /[a-z]{3}/.test(s) ? fromName(s) : null;
     var com = lookupCommon(s), m = com || mn;
-    if (m) return { kind: 'one', m: m, name: (library()[key(m)] || {}).name || s };
+    if (m) return { kind: 'one', m: m, name: nameOf(m) || s };
     return null;
   }
   function ionInfo(i, sign) {
@@ -708,7 +721,7 @@ window.JBR_CHEM = (function () {
     }
     var ic = ionicFormula(raw); if (ic) return ic;
     // C2H5COOH, CH3COOC2H5: spell the alkyl group out
-    if (/COO|CHO/.test(raw)) raw = raw.replace(/C([2-4])H([579])/g, function (w, n, h, at) { return +h !== 2 * n + 1 ? w : at === 0 ? 'CH3' + new Array(+n).join('CH2') : new Array(+n).join('CH2') + 'CH3'; });
+    if (/COO|CHO/.test(raw)) raw = raw.replace(/C(\d+)H(\d+)/g, function (w, n, h, at) { return +h !== 2 * n + 1 || n < 2 || n > 100 ? w : at === 0 ? 'CH3' + new Array(+n).join('CH2') : new Array(+n).join('CH2') + 'CH3'; });
     var r = findMolecule(raw);
     if (r && r.kind !== 'none') return r;
     var near = closeNames(s);
@@ -729,20 +742,135 @@ window.JBR_CHEM = (function () {
     // a molecular formula: list what fits
     var f = /^[A-Z]/.test(raw) ? readFormula(raw) : null;
     if (f) {
-      var ft = text(f), fits = Object.keys(lib).map(function (k2) { return lib[k2]; }).filter(function (e) { return e.f === ft; })
+      var ft = text(f), fits = Object.keys(lib).map(function (k2) { return lib[k2]; }).filter(function (e) { return e.f === ft; }).concat(straight(f, ft))
         .sort(function (a, b) { return a.name.length - b.name.length || (a.name < b.name ? -1 : 1); });
       var digitsOnAtoms = /[A-Z][a-z]?\d/.test(raw.replace(/H\d+/g, '')) || /^[A-Z][a-z]?\d*$/.test(raw);
       if (fits.length && (digitsOnAtoms || !condensedOk(raw))) return fits.length === 1 ? { kind: 'one', m: fits[0].m, name: fits[0].name, typed: raw } : { kind: 'many', list: fits, why: 'formula', f: f };
     }
     // a condensed structural formula
-    try { var mc = fromCondensed(raw); if (mc) return { kind: 'one', m: mc, name: (lib[key(mc)] || {}).name || null, typed: raw }; } catch (e) { var cerr = e; }
+    try { var mc = fromCondensed(raw); if (mc) return { kind: 'one', m: mc, name: nameOf(mc), typed: raw }; } catch (e) { var cerr = e; }
     if (f) return { kind: 'formula', f: f, typed: raw };
     // SMILES
-    try { var ms = fromSmiles(raw); if (ms.atoms.length) return { kind: 'one', m: ms, name: (lib[key(ms)] || {}).name || null, typed: raw }; } catch (e) { /* not SMILES */ }
+    try { var ms = fromSmiles(raw); if (ms.atoms.length) return { kind: 'one', m: ms, name: nameOf(ms), typed: raw }; } catch (e) { /* not SMILES */ }
     return { kind: 'none', why: cerr && /^[A-Z(]/.test(raw) && /[CHO]/.test(raw) && !/[a-z]{3}/.test(raw) ? cerr.message : null };
   }
   function condensedOk(s) { try { return !!fromCondensed(s); } catch (e) { return false; } }
-  function nameOf(m) { var e = library()[key(m)]; return e ? e.name : null; }
+  function nameOf(m) {
+    var k = key(m), e = library()[k]; if (e) return e.name;
+    try { var s = chainName(tidy(m)), back = s && fromName(s); return back && key(back) === k ? s : null; } catch (x) { return null; }   // only a name that leads back to the same molecule
+  }
+  // the simplest long molecules with this formula, past the ones in the list
+  function straight(f, ft) {
+    var n = f.C || 0, out = []; if (n < 9 || n > 100) return out;
+    var s = STEM[n - 1];
+    [s + 'ane', '2-methyl' + STEM[n - 2] + 'ane', s + '-1-ene', s + '-1-yne', s + 'an-1-ol', s + 'anal', s + 'an-2-one', s + 'anoic acid', s + 'an-1-amine', '1-chloro' + s + 'ane', '1-bromo' + s + 'ane', '1-iodo' + s + 'ane', '1-fluoro' + s + 'ane',
+      'ethyl ' + STEM[n - 3] + 'anoate', 'methyl ' + STEM[n - 2] + 'anoate'].forEach(function (x) {
+      var m = fromName(x); if (m && text(counts(m)) === ft && !library()[key(m)]) out.push({ name: x, m: m, f: ft });
+    });
+    return out;
+  }
+  // the systematic name of an open chain, worked out: the chain with the main group, then any double bond, then the longest
+  var GROUPS = ['acid', 'acyl', 'amide', 'nitrile', 'al', 'one', 'ol', 'amine'];
+  function chainName(m) {
+    var n = nbrs(m), A = m.atoms;
+    if (!A.length || parts(m).length > 1 || cyclic(m) || A.some(function (a) { return a.q || !/^(C|O|N|F|Cl|Br|I)$/.test(a.el); })) return null;
+    function isC(i) { return A[i].el === 'C'; }
+    function end(i) { return n[i].length === 1; }
+    var grp = {}, side = {}, cs = [], bad = false, esterAt = null, i;
+    A.forEach(function (a, i2) { if (isC(i2)) cs.push(i2); });
+    if (!cs.length) return null;
+    cs.forEach(function (c) {
+      var dO = 0, oh = 0, nh = 0, cl = 0, cn = 0, hal = [];
+      n[c].forEach(function (x) {
+        var e = A[x.to].el; if (e === 'C') return;
+        if (!end(x.to)) { if (e === 'O' && x.o === 1 && n[x.to].length === 2) esterAt = esterAt || []; if (esterAt) esterAt.push([c, x.to]); else bad = true; return; }
+        if (e === 'O' && x.o === 2) dO++; else if (e === 'O') oh++; else if (e === 'N' && x.o === 1) nh++; else if (e === 'N' && x.o === 3) cn++; else if (x.o === 1 && e !== 'N') hal.push(e); else bad = true;
+      });
+      cl = hal.filter(function (h) { return h === 'Cl'; }).length;
+      side[c] = hal; grp[c] = [];
+      var tail = n[c].filter(function (x) { return isC(x.to); }).length <= 1;
+      if (dO > 1 || (dO && !tail && (oh || nh || cl))) { bad = true; return; }
+      if (dO && oh === 1) grp[c].push('acid'); else if (dO && cl === 1 && hal.length === 1) { grp[c].push('acyl'); side[c] = []; } else if (dO && nh === 1) grp[c].push('amide');
+      else if (dO && (oh || nh || hal.length)) bad = true;
+      else if (dO) grp[c].push(tail ? 'al' : 'one');
+      else { while (oh--) grp[c].push('ol'); while (nh--) grp[c].push('amine'); if (cn) grp[c].push('nitrile'); }
+    });
+    if (bad) return null;
+    if (esterAt) {   // an ester: name its acid, and the plain chain on its oxygen
+      var os = esterAt.map(function (x) { return x[1]; }); if (os.length !== 2 || os[0] !== os[1]) return null;
+      var o = os[0], acidC = esterAt.map(function (x) { return x[0]; }).filter(function (c) { return n[c].some(function (x) { return x.o === 2 && A[x.to].el === 'O'; }); });
+      if (acidC.length !== 1) return null;
+      var alk = esterAt.filter(function (x) { return x[0] !== acidC[0]; })[0][0], k = plain(alk, o); if (!k || k > 100) return null;
+      var gone = {}, stack = [[alk, o]]; while (stack.length) { var u = stack.pop(); gone[u[0]] = 1; n[u[0]].forEach(function (x) { if (x.to !== u[1]) stack.push([x.to, u[0]]); }); }
+      var half = mol(), map = {}; A.forEach(function (a, j) { if (!gone[j]) map[j] = add(half, a.el); });
+      m.bonds.forEach(function (b) { if (!gone[b.a] && !gone[b.b]) bond(half, map[b.a], map[b.b], b.o); });
+      var acid = nameOf(half); return acid && /oic acid$/.test(acid) && !/dioic acid$/.test(acid) ? STEM[k - 1] + 'yl ' + acid.replace(/oic acid$/, 'oate') : null;
+    }
+    // carbons in an unbranched alkyl group reached from 'from', or 0
+    function plain(c, from) {
+      var len = 0, p = from;
+      for (;;) {
+        len++; var next = n[c].filter(function (x) { return x.to !== p; });
+        if (!next.length) return len;
+        if (next.length > 1 || next[0].o !== 1 || !isC(next[0].to)) return 0;
+        p = c; c = next[0].to;
+      }
+    }
+    var all = {}; cs.forEach(function (c) { grp[c].forEach(function (g) { all[g] = 1; }); });
+    var main = GROUPS.filter(function (g) { return all[g]; })[0] || null;
+    if (GROUPS.some(function (g) { return all[g] && g !== main && g !== 'ol' && g !== 'amine'; })) return null;
+    var ends = cs.filter(function (c) { return n[c].filter(function (x) { return isC(x.to); }).length <= 1; });
+    if (ends.length > 24) return null;
+    var total = m.bonds.filter(function (b) { return isC(b.a) && isC(b.b) && b.o > 1; }).length, need = 0, best = null;
+    cs.forEach(function (c) { grp[c].forEach(function (g) { if (g === main) need++; }); });
+    function walk(from) {
+      var par = {}, st = [from]; par[from] = -1;
+      while (st.length) { var u = st.pop(); n[u].forEach(function (x) { if (isC(x.to) && par[x.to] == null) { par[x.to] = u; st.push(x.to); } }); }
+      ends.forEach(function (e) { if (e === from && cs.length > 1) return; var p = []; for (var v = e; v !== -1; v = par[v]) p.push(v); consider(p); });
+    }
+    function low(a, b) { for (var q = 0; q < Math.min(a.length, b.length); q++) if (a[q] !== b[q]) return a[q] - b[q]; return 0; }
+    function num(a, b) { return a - b; }
+    function consider(p) {
+      var at = {}, L = [], en = [], yn = [], pre = {}, ok = true; p.forEach(function (c, q) { at[c] = q + 1; });
+      p.forEach(function (c, q) {
+        grp[c].forEach(function (g) { if (g === main) L.push(q + 1); else put(g === 'ol' ? 'hydroxy' : 'amino', q + 1); });
+        side[c].forEach(function (h) { put({ F: 'fluoro', Cl: 'chloro', Br: 'bromo', I: 'iodo' }[h], q + 1); });
+        n[c].forEach(function (x) {
+          if (!isC(x.to)) return;
+          if (at[x.to]) { if (at[x.to] === q + 2 && x.o > 1) (x.o === 2 ? en : yn).push(q + 1); return; }
+          var k2 = x.o === 1 ? plain(x.to, c) : 0; if (!k2 || k2 > 10) ok = false; else put(STEM[k2 - 1] + 'yl', q + 1);
+        });
+      });
+      function put(g, q) { (pre[g] = pre[g] || []).push(q); }
+      var locs2 = []; Object.keys(pre).forEach(function (g) { locs2 = locs2.concat(pre[g]); }); locs2.sort(num);
+      var c2 = { p: p, L: L, en: en, yn: yn, pre: pre, ok: ok, all: locs2, first: Object.keys(pre).sort().map(function (g) { return pre[g]; }).reduce(function (a, b) { return a.concat(b); }, []) };
+      if (!best || better(c2, best)) best = c2;
+    }
+    function better(a, b) {
+      var d = b.L.length - a.L.length || (b.en.length + b.yn.length) - (a.en.length + a.yn.length) || b.p.length - a.p.length || b.all.length - a.all.length ||
+        low(a.L, b.L) || low(a.en.concat(a.yn).sort(num), b.en.concat(b.yn).sort(num)) || low(a.all, b.all) || low(a.first, b.first);
+      return d < 0;
+    }
+    ends.forEach(walk);
+    var b0 = best, N = b0.p.length;
+    if (!b0.ok || N > 100 || b0.L.length !== need || b0.en.length + b0.yn.length !== total || (b0.en.length && b0.yn.length)) return null;
+    var times = ['', '', 'di', 'tri', 'tetra', 'penta', 'hexa'], over = false;
+    function many(c3) { if (c3 > 6) over = true; return times[c3]; }
+    var pres = Object.keys(b0.pre).sort().map(function (g) { var l = b0.pre[g]; return (N === 1 || (N === 2 && b0.all.length === 1 && !main && !total) ? '' : l.join(',') + '-') + many(l.length) + g; }).join(N === 1 ? '' : '-');
+    var un = b0.en.length ? b0.en : b0.yn, kind = b0.en.length ? 'en' : b0.yn.length ? 'yn' : 'an', c4 = un.length;
+    if (c4 > 3 || need > 3) return null;
+    var s2 = pres + STEM[N - 1] + (kind === 'an' ? 'an' : N < 4 && c4 === 1 && (N === 2 || !main) ? kind : (c4 > 1 ? 'a' : '') + '-' + un.join(',') + '-' + many(c4) + kind), l2 = b0.L;
+    if (over) return null;
+    if (!main) return s2 + 'e';
+    var mult = many(l2.length), glue = mult ? 'e' : '';
+    if (main === 'acid') return s2 + glue + mult + 'oic acid';
+    if (main === 'al') return s2 + glue + mult + 'al';
+    if (l2.length > 1 && !/^(ol|one|amine)$/.test(main)) return null;
+    if (main === 'acyl') return s2 + 'oyl chloride';
+    if (main === 'amide') return s2 + 'amide';
+    if (main === 'nitrile') return s2 + 'enitrile';
+    return N < 3 && l2.length === 1 ? s2 + main : s2 + glue + '-' + l2.join(',') + '-' + mult + main;
+  }
 
   // ------------------------------------------------------------------ what family it's in
   function family(m0) {
@@ -914,6 +1042,8 @@ window.JBR_CHEM = (function () {
       return s;
     }
     var out = esterText() || line(path, -1).replace(/^OH/, 'HO');
+    // a long run of CH2 is counted: CH3(CH2)8CH3
+    out = out.replace(/(?:CH2){7,}(?![\d])/g, function (w, at, whole) { var k = w.length / 3, last = /^[A-Z]/.test(whole.slice(at + w.length)) && !/^CH3|^COO|^CHO|^CN|^C[HO≡=]/.test(whole.slice(at + w.length)) ? 1 : 0; return '(CH2)' + (k - last) + (last ? 'CH2' : ''); });
     return { HOCHO: 'HCOOH', OCHO: 'HCOO', CH2O: 'HCHO' }[out] || out;
   }
 
@@ -924,6 +1054,7 @@ window.JBR_CHEM = (function () {
     if (!N) return m;
     var rs = rings(m);
     if (rs.some(function (r) { return r.fused; })) return forceLayout(m, withH);
+    if (!rs.length && N > 20) { var fold = foldLayout(m, n); if (fold) return fold; }
     var ringOf = {}; rs.forEach(function (r, k) { r.forEach(function (a) { ringOf[a] = k; }); });
     var placedRing = {};
     function rot(d, ang) { var c = Math.cos(ang), s = Math.sin(ang); return [d[0] * c - d[1] * s, d[0] * s + d[1] * c]; }
@@ -991,6 +1122,40 @@ window.JBR_CHEM = (function () {
     m.atoms.forEach(function (a, i) { a.x = P[i][0]; a.y = P[i][1]; });
     // overlaps: nudge apart a little
     relax2d(m, 60);
+    return m;
+  }
+  // a chain too long for one line goes back and forth in rows, every corner still 120°, so it can be read
+  function foldLayout(m, n) {
+    if (parts(m).length > 1) return null;
+    var nodes = {}; m.atoms.forEach(function (a, i) { nodes[i] = 1; });
+    var path = longestPath(m, n, nodes), L = path.length; if (L <= 20) return null;
+    var row = Math.max(14, Math.round(Math.sqrt(L * 3.5))), P = [], on = {}, u = Math.PI / 6, dirs = [], right = true;
+    path.forEach(function (a) { on[a] = 1; });
+    while (dirs.length < L - 1) {
+      for (var k = 0; k < row; k++) dirs.push(right ? (k % 2 ? 1 : -1) : (k % 2 ? 5 : 7));   // along: steps of 30° either side of flat
+      if (row % 2) dirs.push(right ? 1 : 5);
+      // down to the next row; the last step already points down, so this alternates and then turns back
+      dirs = dirs.concat(right ? [3, 1, 3, 5] : [3, 5, 3, 1]);
+      right = !right;
+    }
+    P[path[0]] = [0, 0];
+    path.forEach(function (a, k) { if (k) { var p = P[path[k - 1]], d = dirs[k - 1] * u; P[a] = [p[0] + Math.cos(d), p[1] + Math.sin(d)]; } });
+    function out(a, from, ang, turn) {
+      var kids = n[a].filter(function (x) { return x.to !== from && !on[x.to]; });
+      kids.forEach(function (x, k) {
+        var d = kids.length === 1 ? ang + turn * Math.PI / 3 : ang + (k ? 1 : -1) * Math.PI / 3 * (k > 1 ? 0 : 1);
+        P[x.to] = [P[a][0] + Math.cos(d), P[a][1] + Math.sin(d)]; out(x.to, a, d, -turn);
+      });
+    }
+    path.forEach(function (a, k) {
+      var kids = n[a].filter(function (x) { return !on[x.to]; }); if (!kids.length) return;
+      var sx = 0, sy = 0; [path[k - 1], path[k + 1]].forEach(function (b) { if (b != null) { sx += P[a][0] - P[b][0]; sy += P[a][1] - P[b][1]; } });
+      var ang = Math.atan2(sy, sx), spread = kids.length === 1 ? [0] : kids.length === 2 ? [-u, u] : [-1, 0, 1];
+      kids.forEach(function (x, q) { var d = ang + (spread[q] || 0); P[x.to] = [P[a][0] + Math.cos(d), P[a][1] + Math.sin(d)]; out(x.to, a, d, 1); });
+    });
+    m.atoms.forEach(function (a, i) { a.x = P[i][0]; a.y = P[i][1]; });
+    relax2d(m, 30);
+    m.folded = true;
     return m;
   }
   function forceLayout(m, withH) {
@@ -1114,10 +1279,26 @@ window.JBR_CHEM = (function () {
 
   // ------------------------------------------------------------------ 3D
   // starts from the flat layout, then pulls every bond to its length and every angle to its VSEPR shape
+  // a long chain is folded back and forth, as in a crystal of poly(ethene); stretched out it would be too thin to see
+  function foldedModel(t) {
+    if (t.atoms.length <= 20 || cyclic(t)) return null;
+    var m = layout(t); if (!m.folded) return null;
+    var n = nbrs(m), N = m.atoms.length;
+    for (var i = 0; i < N; i++) {
+      var h = hOf(m, i), a = m.atoms[i], sx = 0, sy = 0; a.fixH = 0; a.z = (Math.sin(i * 12.9898) * 43758.5453 % 1) * .2;
+      n[i].forEach(function (x) { sx += a.x - m.atoms[x.to].x; sy += a.y - m.atoms[x.to].y; });
+      var l = Math.hypot(sx, sy) || 1; sx /= l; sy /= l;
+      for (var k = 0; k < h; k++) {
+        var side = h === 1 ? (n[i].length > 2 ? 1 : 0) : k === 0 ? 1 : k === 1 ? -1 : 0, r = side ? .35 : .75;
+        var id = add(m, 'H', { x: a.x + sx * r, y: a.y + sy * r }); m.atoms[id].z = side * .9; m.atoms[id].fixH = 0; bond(m, i, id, 1);
+      }
+    }
+    return m;
+  }
   function build3d(m0) {
-    var m = displayed(m0), n = nbrs(m), A = m.atoms, N = A.length;
+    var m = foldedModel(tidy(m0)) || displayed(m0), n = nbrs(m), A = m.atoms, N = A.length;
     if (!N) return { atoms: [], bonds: [] };
-    var P = A.map(function (a, i) { return [a.x * 1.4, a.y * 1.4, (Math.sin(i * 12.9898) * 43758.5453 % 1) * .4]; });
+    var P = A.map(function (a, i) { return [a.x * 1.4, a.y * 1.4, a.z != null ? a.z : (Math.sin(i * 12.9898) * 43758.5453 % 1) * .4]; });
     function len(i, j, o) { var r = (COVR[A[i].el] || 1) + (COVR[A[j].el] || 1); return r * (o === 2 ? .87 : o === 3 ? .78 : 1); }
     var cons = [];
     m.bonds.forEach(function (b) { cons.push([b.a, b.b, len(b.a, b.b, b.o), 1]); });
@@ -1154,8 +1335,11 @@ window.JBR_CHEM = (function () {
     });
     var near = {}; cons.forEach(function (c) { near[c[0] + ',' + c[1]] = near[c[1] + ',' + c[0]] = 1; });
     var rep = [];
-    for (var i = 0; i < N; i++) for (var j = i + 1; j < N; j++) if (!near[i + ',' + j]) rep.push([i, j, (A[i].el === 'H' || A[j].el === 'H') ? (A[i].el === 'H' && A[j].el === 'H' ? 2.3 : 2.6) : 3.0]);
+    function list(far) { rep = [];
+    for (var i = 0; i < N; i++) for (var j = i + 1; j < N; j++) if (!(far && (Math.abs(P[i][0] - P[j][0]) > far || Math.abs(P[i][1] - P[j][1]) > far || Math.abs(P[i][2] - P[j][2]) > far)) && !near[i + ',' + j]) rep.push([i, j, (A[i].el === 'H' || A[j].el === 'H') ? (A[i].el === 'H' && A[j].el === 'H' ? 2.3 : 2.6) : 3.0]); }
+    list(0);
     for (var it = 0; it < 500; it++) {
+      if (N > 120 && it % 25 === 0) list(5);   // big ones: only the atoms close enough to touch
       var k = it < 60 ? .3 : .5;
       cons.forEach(function (c) { pull(c[0], c[1], c[2], c[3] * k, false); });
       rep.forEach(function (c) { pull(c[0], c[1], c[2], .08, true); });
@@ -1178,7 +1362,7 @@ window.JBR_CHEM = (function () {
     mol: mol, add: add, bond: bond, clone: clone, nbrs: nbrs, hOf: hOf, overfull: overfull, tidy: tidy, parts: parts,
     counts: counts, order: order, empirical: empirical, text: text, mr: mr, share: share,
     readFormula: readFormula, fromSmiles: fromSmiles, fromCondensed: fromCondensed, fromName: fromName,
-    find: find, nameOf: nameOf, key: key, library: library, family: family, fitsGeneral: fitsGeneral, condensed: condensed,
+    find: find, nameOf: nameOf, key: key, library: library, chainName: chainName, family: family, fitsGeneral: fitsGeneral, condensed: condensed,
     layout: layout, displayed: displayed, build3d: build3d, rings: rings, isNonmetal: isNonmetal
   };
 })();

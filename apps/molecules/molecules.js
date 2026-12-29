@@ -16,10 +16,17 @@
   var ELS = ['C', 'H', 'O', 'N', 'Cl', 'Br', 'I', 'F', 'S', 'P'];
   var EXAMPLES = ['ethanol', 'ethanoic acid', 'ethyl ethanoate', 'but-2-ene', '2-methylpropane', 'C4H10', 'CH3COCH3', 'glucose', 'benzene', 'water'];
 
+  // the corner button that makes a viewer fill the screen, and puts it back
+  function fullBtn(what) {
+    return '<button type="button" class="mo-fs" data-full aria-label="Full screen: ' + what + '" title="Full screen"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="in" d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/><path class="ex" d="M7.5 3v4.5H3M17 7.5h-4.5V3M12.5 17v-4.5H17M3 12.5h4.5V17"/></svg></button>';
+  }
+  var DICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.5"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></svg>';
+
   var box = el('<div class="mo">' +
     '<div class="mo-head"><h1 class="big"><span class="t" data-f="Molecules">Molecules</span></h1>' +
     '<form class="mo-q" autocomplete="off"><label class="sr" for="mo-in">Name or formula</label>' +
       '<input id="mo-in" type="text" spellcheck="false" autocapitalize="off" placeholder="A name or formula: ethanol, C2H6O, CH3CH2OH">' +
+      '<button type="button" class="mo-dice" data-dice aria-label="Random molecule" title="Random molecule">' + DICE + '</button>' +
       '<button type="submit" class="mo-go">Show</button></form></div>' +
     '<p class="mo-ex">Try ' + EXAMPLES.map(function (x) { return '<button type="button" class="mo-w" data-q="' + esc(x) + '">' + (/^[A-Z]/.test(x) ? sub(x) : esc(x)) + '</button>'; }).join(', ') + '</p>' +
     '<div class="mo-msg" role="status" aria-live="polite"></div>' +
@@ -34,13 +41,13 @@
             '<button type="button" role="radio" data-v="draw" aria-checked="true">Draw</button><button type="button" role="radio" data-v="ring" aria-checked="false">Ring</button><button type="button" role="radio" data-v="benzene" aria-checked="false">Benzene</button><button type="button" role="radio" data-v="erase" aria-checked="false">Erase</button></div>' +
           '<div class="mo-acts"><button type="button" class="mo-w" data-a="undo">Undo</button><button type="button" class="mo-w" data-a="tidy">Tidy</button><button type="button" class="mo-w" data-a="clear">Clear</button></div>' +
         '</div>' +
-        '<div class="mo-board"><svg class="mo-svgb" role="img" aria-label="Your molecule"></svg><p class="mo-warn" role="status"></p><p class="mo-hint">Tap to add an atom. Drag from an atom to bond a new one. Tap an atom to add to it, or to change it to the chosen element. Tap a bond to make it double.</p></div>' +
+        '<div class="mo-board"><svg class="mo-svgb" role="img" aria-label="Your molecule"></svg><p class="mo-warn" role="status"></p><p class="mo-hint">Tap to add an atom. Drag from an atom to bond a new one. Tap an atom to add to it, or to change it to the chosen element. Tap a bond to make it double.</p>' + fullBtn('drawing') + '</div>' +
         '<p class="mo-now"></p>' +
       '</section>' +
       '<section class="mo-3d" aria-label="3D model">' +
         '<div class="mo-bar"><div class="mo-seg" data-g="look" role="radiogroup" aria-label="Model"><button type="button" role="radio" data-v="ball" aria-checked="true">Ball and stick</button><button type="button" role="radio" data-v="space" aria-checked="false">Space filling</button></div>' +
         '<div class="mo-seg" data-g="spin" role="radiogroup" aria-label="Spin"><button type="button" role="radio" data-v="1" aria-checked="true">Spin</button><button type="button" role="radio" data-v="0" aria-checked="false">Still</button></div></div>' +
-        '<div class="mo-stage"><canvas class="mo-cv" aria-label="3D model: drag to turn it, pinch or scroll to zoom"></canvas></div>' +
+        '<div class="mo-stage"><canvas class="mo-cv" aria-label="3D model: drag to turn it, pinch or scroll to zoom"></canvas>' + fullBtn('3D model') + '</div>' +
         '<p class="mo-key"></p>' +
       '</section>' +
       '<div class="mo-out" aria-live="polite"></div>' +
@@ -55,6 +62,9 @@
 
   // ------------------------------------------------------------------ the bars of choices
   box.addEventListener('click', function (e) {
+    var fs = e.target.closest('[data-full]');
+    if (fs) { var part = fs.closest('.mo-draw, .mo-3d, figure'); setFull(part === full ? null : part); return; }
+    if (e.target.closest('[data-dice]')) { roll(); return; }
     var b = e.target.closest('.mo-seg button');
     if (b) {
       var g = b.parentNode, k = g.getAttribute('data-g'), v = b.getAttribute('data-v');
@@ -82,6 +92,34 @@
       answers();
     }
   });
+  // full screen: the part covers the page, and the browser's own bars go too where it allows that (an iPhone doesn't)
+  var full = null;
+  function native() { return document.fullscreenElement || document.webkitFullscreenElement; }
+  function setFull(part) {
+    if (full) full.classList.remove('mo-full');
+    full = part;
+    document.documentElement.classList.toggle('mo-fulled', !!full);
+    $$('[data-full]', box).forEach(function (b) { b.title = full && full.contains(b) ? 'Exit full screen' : 'Full screen'; });
+    if (full) {
+      full.classList.add('mo-full');
+      var ask = full.requestFullscreen || full.webkitRequestFullscreen;
+      if (ask) try { var p = ask.call(full); if (p && p.catch) p.catch(function () {}); } catch (e) { /* covering the page is enough */ }
+    } else if (native()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    window.dispatchEvent(new Event('resize'));
+  }
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) {
+    document.addEventListener(n, function () { if (!native() && full) setFull(null); else window.dispatchEvent(new Event('resize')); });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && full) setFull(null); });
+
+  // the dice: any molecule from the library but the one on show
+  var bag = null;
+  function roll() {
+    if (!bag) { var lib = CH.library(); bag = Object.keys(lib).map(function (k) { return lib[k].name; }); }
+    var n, easy = Math.random() < .5; do {   // half the time a simple one, as most of the list is not
+      n = bag[Math.floor(Math.random() * bag.length)]; } while (n === input.value || (easy && (n.length > 15 || /di|\d,/.test(n))));
+    input.value = n; show(n);
+  }
   function open(it) { if (it.m) load(it.m, it.name, true); else { var r = CH.find(it.name); if (r && r.kind === 'info') noStructure(r); } }
   function address(q) { history.replaceState(null, '', '#' + encodeURIComponent(q)); remember({ q: q }); }
   function remember(v) { try { localStorage.setItem('mo-last', JSON.stringify(v)); } catch (e) { /* private mode */ } }
@@ -140,7 +178,8 @@
     if (!m.atoms.length) return m;
     var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     m.atoms.forEach(function (a) { x0 = Math.min(x0, a.x); x1 = Math.max(x1, a.x); y0 = Math.min(y0, a.y); y1 = Math.max(y1, a.y); });
-    U = Math.max(22, Math.min(62, (W - 80) / Math.max(1, x1 - x0), (Hh - 80) / Math.max(1, y1 - y0)));
+    var pad = m.folded ? 40 : 80;
+    U = Math.max(m.folded ? 8 : 14, Math.min(full ? 110 : 62, (W - pad) / Math.max(1, x1 - x0), (Hh - pad) / Math.max(1, y1 - y0)));
     ox = W / 2 - (x0 + x1) / 2 * U; oy = Hh / 2 - (y0 + y1) / 2 * U;
     return m;
   }
@@ -367,8 +406,8 @@
     h += table(rows);
     if (!bad.length) {
       var heavy = t.atoms.length;
-      h += '<div class="mo-pics"><figure><figcaption>Displayed formula <button type="button" class="mo-w" data-a="save">Save picture</button></figcaption>' + picture(CH.displayed(t), 'displayed') + '</figure>' +
-        (heavy > 1 && c.C ? '<figure><figcaption>Skeletal formula <button type="button" class="mo-w" data-a="save">Save picture</button></figcaption>' + picture(CH.layout(t), 'skeletal') + '</figure>' : '') + '</div>';
+      h += '<div class="mo-pics"><figure><figcaption>Displayed formula <button type="button" class="mo-w" data-a="save">Save picture</button>' + fullBtn('displayed formula') + '</figcaption>' + picture(CH.displayed(t), 'displayed') + '</figure>' +
+        (heavy > 1 && c.C ? '<figure><figcaption>Skeletal formula <button type="button" class="mo-w" data-a="save">Save picture</button>' + fullBtn('skeletal formula') + '</figcaption>' + picture(CH.layout(t), 'skeletal') + '</figure>' : '') + '</div>';
     }
     h += table([['Relative formula mass, M<sub>r</sub>', mr == null ? 'Not known' : fmt(mr)], ['By mass', bymass(c)]]);
     out.innerHTML = h;
@@ -396,17 +435,19 @@
       s += bondSvg(P(m.atoms[b.a]), P(m.atoms[b.b]), b.o, show[b.a] ? 12 : 0, show[b.b] ? 12 : 0, 3, '', inner);
     });
     m.atoms.forEach(function (a, i) { if (show[i]) s += label(P(a), a.el, kind === 'displayed' ? 0 : CH.hOf(m, i), 17, '', leftH(m, i)); });
-    return '<svg class="mo-pic" viewBox="0 0 ' + w + ' ' + hh + '" width="' + w + '" height="' + hh + '" role="img" aria-label="' + kind + ' formula">' + s + '</svg>';
+    // a long one keeps a size you can read, and scrolls sideways in its own box
+    var wide = kind === 'displayed' && w > 760;
+    return (wide ? '<div class="mo-wide" tabindex="0" role="group" aria-label="Displayed formula, scrolls sideways">' : '') + '<svg class="mo-pic" viewBox="0 0 ' + w + ' ' + hh + '" width="' + w + '" height="' + hh + '" role="img" aria-label="' + kind + ' formula">' + s + '</svg>' + (wide ? '</div>' : '');
   }
 
   // the picture as a PNG file: black on white whatever the theme, at three times the size
   function savePicture(btn) {
-    var fig = btn.closest('figure'), svg0 = $('svg', fig), w = +svg0.getAttribute('width'), h = +svg0.getAttribute('height');
+    var fig = btn.closest('figure'), svg0 = $('.mo-pic', fig), w = +svg0.getAttribute('width'), h = +svg0.getAttribute('height');
     var xml = new XMLSerializer().serializeToString(svg0).replace('<svg', '<svg style="font:500 17px Arial,sans-serif"')
       .replace(/<line /g, '<line stroke="#000" stroke-width="1.8" stroke-linecap="round" ');
     var img = new Image();
     img.onload = function () {
-      var c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * 3; c.height = h * 3;
+      var c = document.createElement('canvas'), x = c.getContext('2d'), k = Math.min(3, 16000 / w); c.width = Math.round(w * k); c.height = Math.round(h * k);
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
       var a = document.createElement('a'), name = ($('.mo-name', out).textContent || 'molecule').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       a.href = c.toDataURL('image/png'); a.download = name + '-' + (/Skeletal/.test(fig.textContent) ? 'skeletal' : 'displayed') + '.png';
