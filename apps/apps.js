@@ -10,10 +10,9 @@ window.JBR_TOOLS = (function () {
     ['exam-timer', 'Exam timer', 'time', 'A paper’s real time, with 25% extra if you get it'],
     ['pomodoro', 'Pomodoro timer', 'time', '25 minutes of work, then a 5 minute break'],
     ['calculator', 'Scientific calculator', 'maths', 'Desmos’s scientific calculator'],
-    ['graph', 'Graph plotter', 'maths', 'Draw y = f(x), drag and zoom'],
-    ['sketch', 'Graph sketcher', 'maths', 'Type y = …: the curve draws itself, then its roots, turning points and intercepts'],
+    ['graph', 'Graphs', 'maths', 'Draw lines, curves, points and shading; sliders, roots, turning points and crossings'],
     ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
-    ['balancer', 'Reaction balancer', 'chem', 'Balance a chemical equation, or work out a nuclear one'],
+    ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
     ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
     ['molecules', 'Molecules', null, 'Draw a molecule or type its name: formulas and a 3D model', '/apps/molecules/'],
@@ -26,10 +25,10 @@ window.JBR_TOOLS = (function () {
   ];
   // the groups the apps page shows first; each opens its apps
   var CATS = [
-    ['equations', 'Equations', ['equations', 'balancer', 'sketch', 'graph', 'calculator']],
+    ['equations', 'Equations', ['equations', 'graph', 'calculator']],
     ['science', 'Science', ['periodic-table', 'molecules']],
     ['languages', 'Languages', ['conjugator', 'vocab']],
-    ['drills', 'Drills', ['drill', 'map']],
+    ['drills', 'Drills', ['drill', 'balancer', 'map']],
     ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
     ['tools', 'Tools', ['grade', 'words']]
   ];
@@ -100,7 +99,7 @@ window.JBR_TOOLS = (function () {
     sin: 1, cos: 1, tan: 1, asin: 1, acos: 1, atan: 1, arcsin: 1, arccos: 1, arctan: 1, sinh: 1, cosh: 1, tanh: 1,
     sqrt: 1, cbrt: 1, ln: 1, log: 1, log2: 1, abs: 1, exp: 1, floor: 1, ceil: 1, round: 1, sec: 1, csc: 1, cot: 1
   };
-  function tokens(s) {
+  function tokens(s, extra) {
     s = String(s).replace(/\*\*/g, '^').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, ' pi ').replace(/²/g, '^2').replace(/³/g, '^3').replace(/√/g, ' √ ');
     var out = [], i = 0, m;
     while (i < s.length) {
@@ -114,7 +113,7 @@ window.JBR_TOOLS = (function () {
           var d = /^\d+/.exec(w);
           if (d) { out.push({ k: 'n', v: +d[0] }); w = w.slice(d[0].length); continue; }
           var hit = null;
-          Object.keys(FN).concat(['pi', 'ans', 'e', 'x']).forEach(function (f) { if (w.indexOf(f) === 0 && (!hit || f.length > hit.length)) hit = f; });
+          Object.keys(FN).concat(['pi', 'ans', 'e', 'x'], extra || []).forEach(function (f) { if (w.indexOf(f) === 0 && (!hit || f.length > hit.length)) hit = f; });
           if (!hit) throw new Error('I don’t know “' + w + '”');
           out.push(FN[hit] ? { k: 'f', v: hit } : { k: 'v', v: hit }); w = w.slice(hit.length);
         }
@@ -143,8 +142,9 @@ window.JBR_TOOLS = (function () {
       op === '*' ? function (s) { return l(s) * r(s); } : function (s) { return l(s) / r(s); };
   }
   function post1(k, l) { return k === '!' ? function (s) { return fact(l(s)); } : function (s) { return l(s) / 100; }; }
-  function compile(src) {
-    var t = tokens(src), p = 0;
+  // extra: more letters that may stand for numbers (the graph's sliders); the result's .vars lists the letters used
+  function compile(src, extra) {
+    var t = tokens(src, extra), p = 0, used = {};
     if (!t.length) throw new Error('Type a sum');
     function peek() { return t[p]; }
     function eat(k) { var x = t[p]; if (!x || x.k !== k) throw new Error(k === ')' ? 'A bracket isn’t closed' : 'Something’s missing'); p++; return x; }
@@ -194,7 +194,8 @@ window.JBR_TOOLS = (function () {
         if (x.v === 'pi') return function () { return Math.PI; };
         if (x.v === 'e') return function () { return Math.E; };
         if (x.v === 'ans') return function (s) { return s.ans || 0; };
-        return function (s) { return s.x; };
+        var nm = x.v; used[nm] = 1;
+        return nm === 'x' ? function (s) { return s.x; } : function (s) { return s[nm]; };
       }
       if (x.k === '(') { var a = expr(); eat(')'); return a; }
       if (x.k === '|') { var b = expr(); eat('|'); return function (s) { return Math.abs(b(s)); }; }
@@ -234,7 +235,7 @@ window.JBR_TOOLS = (function () {
     }
     var fn = expr();
     if (p < t.length) throw new Error(t[p].k === ')' ? 'There’s an extra bracket' : 'I can’t follow that');
-    return fn;
+    var out = function (s) { return fn(s); }; out.vars = Object.keys(used); return out;
   }
   // a number as people write it: up to 10 significant figures, standard form when very big or small
   function num(v, sf) {
@@ -297,19 +298,25 @@ window.JBR_TOOLS = (function () {
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=13'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=14'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
     return loading[file];
   }
-  function current() { var h = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/')[0]; return LIST.filter(function (x) { return x[0] === h; })[0]; }
+  var ALIAS = { sketch: 'graph' };   // apps that became part of another
+  function current() { var h = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/')[0]; h = ALIAS[h] || h; return LIST.filter(function (x) { return x[0] === h; })[0]; }
   // a site of its own: nothing here leads back to the revision site, and no account is needed
   var SITE = ' ', FOOTS = ' ';
   var ROOT = { t: 'Apps', href: '/apps/' };
   function catOf(id) { return CATS.filter(function (c) { return c[2].indexOf(id) >= 0; })[0]; }
   function cat() { var m = /^#\/c\/([\w-]+)/.exec(location.hash); return m ? CATS.filter(function (c) { return c[0] === m[1]; })[0] : null; }
   function own() { var l = $('#logo', app); if (l) { l.href = '/apps/'; l.setAttribute('aria-label', 'Apps'); } }
+  function tiles(title, list) {   // [name, href, words under it]
+    return [el('<h1 class="big"><span class="t">' + esc(title) + '</span></h1>'), el('<div class="ax-tiles">' + list.map(function (x) {
+      return '<a class="ax-tile" href="' + x[1] + '"><span class="ax-n">' + esc(x[0]) + '</span><span class="ax-d">' + esc(x[2]) + '</span></a>';
+    }).join('') + '</div>')];
+  }
   function names(list) {
     return el('<div class="body">' + list.map(function (x, i) {
       return '<a class="row" href="' + x[1] + '"><span class="t" data-f="' + esc(x[0]) + '">' + esc(x[0]) + '</span>' + (i < list.length - 1 ? ',' : '') + '</a>';
@@ -377,14 +384,14 @@ window.JBR_TOOLS = (function () {
     if (c) {
       // one group: its apps in one running line, the groups in a column at the side
       document.title = c[1] + ' · Apps';
-      PL.frame({ app: app, key: 'apps:c:' + c[0], name: c[1], root: ROOT, up: ROOT, site: SITE, foots: FOOTS, mainCls: 'names list',
+      PL.frame({ app: app, key: 'apps:c:' + c[0], name: c[1], root: ROOT, up: ROOT, site: SITE, foots: FOOTS, mainCls: 'W ax-page',
         cols: [{ name: 'Groups', rows: CATS.map(function (x) { return { t: x[1], href: '#/c/' + x[0], on: x === c }; }) }],
-        main: [el('<h1 class="sr">' + esc(c[1]) + '</h1>'), names(c[2].map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0]]; }))] });
+        main: tiles(c[1], c[2].map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0], x[3]]; })) });
       own(); return;
     }
     if (!on) {
       // the groups by name in one running line, the way the home page shows the subjects
-      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'names list', site: SITE, foots: FOOTS, main: [el('<h1 class="sr">Apps</h1>'), names(CATS.map(function (x) { return [x[1], '#/c/' + x[0]]; }))] });
+      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'W ax-page', site: SITE, foots: FOOTS, main: tiles('Apps', CATS.map(function (x) { return [x[1], '#/c/' + x[0], x[2].map(function (id) { return LIST.filter(function (y) { return y[0] === id; })[0][1]; }).join(', ')]; })) });
       own(); return;
     }
     // one app, as a page of its own
