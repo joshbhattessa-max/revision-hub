@@ -323,7 +323,7 @@ window.JBR_TOOLS = (function () {
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=21'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=22'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
@@ -411,9 +411,6 @@ window.JBR_TOOLS = (function () {
       LIST.forEach(function (x) { if (order.indexOf(x[0]) < 0) order.push(x[0]); });
       PL.frame({ app: app, home: true, key: 'apps', mainCls: 'W ax-page', site: SITE, foots: FOOTS, main: tiles('Apps', order.map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0], x[3]]; })) });
       own();
-      // the translator needs Cloudflare's AI switched on for the site: no tile until it is
-      var tr = $('.ax-tile[href="#/translate"]', app);
-      if (tr) { tr.hidden = true; fetch('/api/translate').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.on) tr.hidden = false; }).catch(function () {}); }
       return;
     }
     // one app, as a page of its own

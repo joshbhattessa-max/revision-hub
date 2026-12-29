@@ -44,74 +44,77 @@
     fr: ['être', 'avoir', 'aller', 'faire', 'parler', 'finir', 'vendre', 'pouvoir', 'vouloir', 'devoir', 'venir', 'prendre', 'voir', 'dire', 'mettre', 'sortir', 'se lever', 'manger', 'acheter', 'boire'],
     es: ['ser', 'estar', 'tener', 'ir', 'hacer', 'hablar', 'comer', 'vivir', 'poder', 'querer', 'decir', 'jugar', 'salir', 'venir', 'ver', 'dormir', 'pedir', 'levantarse', 'gustar', 'llevar']
   };
-  // ------------------------------------------------------------------ sentence translator: short sentences, English to and from French and Spanish
+  // ------------------------------------------------------------------ sentence translator: a sentence is shown, you translate it
+  // (English to or from French and Spanish), and it is marked against the model answer. Sentences: listening.js plus these.
+  var MORE = {
+    fr: [
+      ['Je me lève à sept heures et je prends mon petit-déjeuner.', 'I get up at seven and have my breakfast.'],
+      ['Il fait très chaud en été dans le sud de la France.', 'It is very hot in summer in the south of France.'],
+      ['Mes parents m’ont offert un nouveau téléphone pour Noël.', 'My parents gave me a new phone for Christmas.'],
+      ['Je suis fatigué parce que je me suis couché tard hier soir.', 'I am tired because I went to bed late last night.'],
+      ['Nous mangeons souvent au restaurant le dimanche.', 'We often eat at a restaurant on Sundays.'],
+      ['Mon meilleur ami habite à côté de l’école.', 'My best friend lives next to the school.'],
+      ['Je dois faire mes devoirs avant de regarder la télé.', 'I have to do my homework before watching TV.'],
+      ['L’année prochaine, je vais étudier les sciences au lycée.', 'Next year I am going to study sciences at sixth form.'],
+      ['Elle porte une robe bleue et des chaussures noires.', 'She is wearing a blue dress and black shoes.'],
+      ['Il y a beaucoup de touristes en ville en août.', 'There are lots of tourists in town in August.'],
+      ['J’adore la musique, surtout le rock et le rap.', 'I love music, especially rock and rap.'],
+      ['Où est la boulangerie la plus proche, s’il vous plaît ?', 'Where is the nearest bakery, please?'],
+      ['Je me suis bien amusé à la fête hier soir.', 'I had a lot of fun at the party last night.'],
+      ['Mon cousin veut devenir ingénieur ou professeur.', 'My cousin wants to become an engineer or a teacher.'],
+      ['On pourrait aller à la piscine si tu veux.', 'We could go to the swimming pool if you want.'],
+      ['Le professeur nous a donné beaucoup de travail cette semaine.', 'The teacher gave us a lot of work this week.']
+    ],
+    es: [
+      ['Me levanto a las siete y desayuno en la cocina.', 'I get up at seven and have breakfast in the kitchen.'],
+      ['Hace mucho calor en verano en el sur de España.', 'It is very hot in summer in the south of Spain.'],
+      ['Mis padres me regalaron un móvil nuevo por Navidad.', 'My parents gave me a new phone for Christmas.'],
+      ['Estoy cansado porque me acosté tarde anoche.', 'I am tired because I went to bed late last night.'],
+      ['Comemos a menudo en un restaurante los domingos.', 'We often eat at a restaurant on Sundays.'],
+      ['Mi mejor amigo vive al lado del instituto.', 'My best friend lives next to the school.'],
+      ['Tengo que hacer los deberes antes de ver la tele.', 'I have to do my homework before watching TV.'],
+      ['El año que viene voy a estudiar ciencias en el bachillerato.', 'Next year I am going to study sciences at sixth form.'],
+      ['Ella lleva un vestido azul y zapatos negros.', 'She is wearing a blue dress and black shoes.'],
+      ['Hay muchos turistas en la ciudad en agosto.', 'There are lots of tourists in town in August.'],
+      ['Me encanta la música, sobre todo el rock y el rap.', 'I love music, especially rock and rap.'],
+      ['¿Dónde está la panadería más cercana, por favor?', 'Where is the nearest bakery, please?'],
+      ['Me divertí mucho en la fiesta anoche.', 'I had a lot of fun at the party last night.'],
+      ['Mi primo quiere ser ingeniero o profesor.', 'My cousin wants to be an engineer or a teacher.'],
+      ['Podríamos ir a la piscina si quieres.', 'We could go to the swimming pool if you want.'],
+      ['El profesor nos ha puesto mucho trabajo esta semana.', 'The teacher has given us a lot of work this week.']
+    ]
+  };
   T.def('translate', { open: function (box) {
-    var st = T.load('translate', { pair: 'en-fr', text: '', log: [], mode: 'tr' });
+    var st = T.load('translate', { pair: 'en-fr' }), cur = null, last = -1, ready = null;
     var PAIRS = [['en-fr', 'English → French'], ['fr-en', 'French → English'], ['en-es', 'English → Spanish'], ['es-en', 'Spanish → English']];
-    box.innerHTML = '<div class="tl-row">' + T.seg('mode', [['tr', 'Translate'], ['drill', 'Drill']], st.mode) + T.seg('pair', PAIRS, st.pair) + '</div><div class="tr-drill" hidden></div><div class="tr-main">' +
-      '<form class="tr"><textarea class="tr-in" rows="2" maxlength="240" spellcheck="false" aria-label="Sentence to translate"></textarea><p class="vb-keys tr-keys"></p>' +
-      '<div class="tl-acts"><button type="submit" class="tl-go">Translate</button><button type="button" class="tl-btn" data-a="swap">Swap</button></div></form>' +
-      '<p class="tr-out" aria-live="polite"></p><p class="soft tr-note">Machine translation: good for checking the gist and spotting words you don’t know, but check grammar with your teacher. Keep sentences short.</p><div class="tr-log"></div></div>';
-    var inp = $('.tr-in', box), out = $('.tr-out', box), busy = false;
+    box.innerHTML = '<div class="tl-row">' + T.seg('pair', PAIRS, st.pair) + '</div><div class="tr-drill"></div>';
+    var dr = $('.tr-drill', box);
     function langs() { var p = st.pair.split('-'); return { from: p[0], to: p[1] }; }
-    function keys() {
-      var f = langs().from;
-      $('.tr-keys', box).innerHTML = f === 'en' ? '' : (f === 'fr' ? 'é è ê à â ç ô î ù û ë ï œ' : 'á é í ó ú ñ ü ¿ ¡').split(' ').map(function (k) { return '<button type="button" class="tl-word" data-k="' + k + '">' + k + '</button>'; }).join('');
-      inp.placeholder = f === 'en' ? 'e.g. I went to the cinema with my friends' : f === 'fr' ? 'e.g. Je suis allé au cinéma avec mes amis' : 'e.g. Fui al cine con mis amigos';
-    }
-    function log() {
-      $('.tr-log', box).innerHTML = st.log.length ? '<h2 class="g">Recent</h2><ul>' + st.log.map(function (l) { return '<li><span class="soft">' + esc(l[0]) + '</span> ' + esc(l[1]) + '</li>'; }).join('') + '</ul>' : '';
-    }
-    function go() {
-      var text = inp.value.trim(); if (!text || busy) return;
-      busy = true; out.classList.add('soft'); out.textContent = 'Translating…';
-      var l = langs();
-      fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, from: l.from, to: l.to }) })
-        .then(function (r) { return r.json().catch(function () { return { error: 'The translator didn’t answer.' }; }); })
-        .then(function (j) {
-          busy = false;
-          if (!j || !j.text) { out.textContent = j && j.off ? 'The translator isn’t working yet. Try again later.' : (j && j.error) || 'Something went wrong. Try again.'; return; }
-          out.classList.remove('soft'); out.textContent = j.text;
-          st.log = [[text, j.text]].concat(st.log.filter(function (x) { return x[0] !== text; })).slice(0, 4); T.save('translate', st); log();
-        }, function () { busy = false; out.textContent = 'You need to be online to translate.'; });
-    }
-    $('.tr', box).addEventListener('submit', function (e) { e.preventDefault(); go(); });
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
-    inp.addEventListener('input', function () { st.text = inp.value; T.save('translate', st); });
-    box.addEventListener('click', function (e) {
-      var k = e.target.closest('[data-k]');
-      if (k) { var p = inp.selectionStart || inp.value.length; inp.value = inp.value.slice(0, p) + k.dataset.k + inp.value.slice(inp.selectionEnd || p); inp.focus(); inp.setSelectionRange(p + 1, p + 1); return; }
-      if (e.target.closest('[data-a=swap]')) {
-        var l = langs(); st.pair = l.to + '-' + l.from;
-        if (out.textContent && !out.classList.contains('soft')) { inp.value = st.text = out.textContent; out.textContent = ''; }
-        $$('[data-v]', $('.tl-row', box)).forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.v === st.pair)); });
-        T.save('translate', st); keys();
-      }
-    });
-    // drill: a sentence is shown, type its translation, it is marked against the model answer (sentences from listening.js)
-    var dr = $('.tr-drill', box), main = $('.tr-main', box), cur = null, last = -1, ready = null;
     function drill() {
       var l = langs(), lg = l.from === 'en' ? l.to : l.from, list;
-      if (!T.SENT) { dr.innerHTML = '<p class="soft">Loading…</p>'; (ready = ready || T.need('listening.js')).then(drill, function () { dr.innerHTML = '<p class="soft">Couldn’t load the drill. Check your connection.</p>'; }); return; }
-      list = T.SENT[lg][1];
+      if (!T.SENT) { dr.innerHTML = '<p class="soft">Loading…</p>'; (ready = ready || T.need('listening.js')).then(drill, function () { ready = null; dr.innerHTML = '<p class="soft">Couldn’t load the sentences. Check your connection.</p>'; }); return; }
+      list = T.SENT[lg][1].concat(MORE[lg]);
       var i; do { i = Math.floor(Math.random() * list.length); } while (i === last && list.length > 1);
       last = i; cur = { q: l.from === 'en' ? list[i][1] : list[i][0], a: l.from === 'en' ? list[i][0] : list[i][1], to: l.to };
-      dr.innerHTML = '<p class="tr-out">' + esc(cur.q) + '</p><form class="pk-f tr-df" autocomplete="off"><input class="pk-a" type="text" lang="' + l.to + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your translation" placeholder="Type the ' + ({ en: 'English', fr: 'French', es: 'Spanish' })[l.to] + '"><button type="submit" class="tl-btn">Check</button></form><div class="tr-dres" aria-live="polite"></div>';
+      dr.innerHTML = '<p class="tr-out">' + esc(cur.q) + '</p><form class="pk-f tr-df" autocomplete="off"><input class="pk-a" type="text" lang="' + l.to + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your translation" placeholder="Type it in ' + ({ en: 'English', fr: 'French', es: 'Spanish' })[l.to] + '"><button type="submit" class="tl-btn">Check</button></form><p class="vb-keys tr-keys">' +
+        (l.to === 'en' ? '' : (l.to === 'fr' ? 'é è ê à â ç ô î ù û ë ï œ' : 'á é í ó ú ñ ü ¿ ¡').split(' ').map(function (k) { return '<button type="button" class="tl-word" data-k="' + k + '">' + k + '</button>'; }).join('')) + '</p><div class="tr-dres" aria-live="polite"></div>';
       var a = $('.pk-a', dr);
       $('.tr-df', dr).addEventListener('submit', function (e) {
         e.preventDefault(); if (!a.value.trim()) return;
         var m = T.markAns(a.value, cur.a, cur.to);
-        $('.tr-df', dr).remove();
+        $('.tr-df', dr).remove(); $('.tr-keys', dr).remove();
         $('.tr-dres', dr).innerHTML = '<p>' + (m.ok ? (m.exact || cur.to === 'en' ? 'Yes, you got it.' : 'Right, apart from accents or capital letters.') : 'Not quite. ' + (cur.to === 'en' ? 'The main words you missed' : 'The words you missed') + ' are underlined.') + '</p><p class="ls-s">' + m.html + '</p><p><button class="tl-btn" data-a="dnext">Next sentence</button></p>';
         var n = $('[data-a=dnext]', dr); if (n && !matchMedia('(hover: none)').matches) n.focus({ preventScroll: true });
       });
       if (!matchMedia('(hover: none)').matches) a.focus({ preventScroll: true });
     }
-    dr.addEventListener('click', function (e) { if (e.target.closest('[data-a=dnext]')) drill(); });
-    function show() { var d = st.mode === 'drill'; dr.hidden = !d; main.hidden = d; if (d) drill(); }
-    T.onSeg(box, function (k, v) { st[k] = v; T.save('translate', st); keys(); out.textContent = ''; if (k === 'mode' || st.mode === 'drill') show(); });
-    inp.value = st.text; keys(); log(); show();
-    if (st.mode !== 'drill' && !matchMedia('(hover: none)').matches) inp.focus();
+    dr.addEventListener('click', function (e) {
+      if (e.target.closest('[data-a=dnext]')) { drill(); return; }
+      var k = e.target.closest('[data-k]'), a = $('.pk-a', dr);
+      if (k && a) { var p = a.selectionStart || a.value.length; a.value = a.value.slice(0, p) + k.dataset.k + a.value.slice(a.selectionEnd || p); a.focus(); a.setSelectionRange(p + 1, p + 1); }
+    });
+    T.onSeg(box, function (k, v) { st[k] = v; T.save('translate', st); drill(); });
+    drill();
   } });
 
   // ---- the PDF of verb tables: each verb with its meaning, then its tenses four across, on A4
