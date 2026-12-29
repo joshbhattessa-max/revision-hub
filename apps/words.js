@@ -44,17 +44,67 @@
     fr: ['être', 'avoir', 'aller', 'faire', 'parler', 'finir', 'vendre', 'pouvoir', 'vouloir', 'devoir', 'venir', 'prendre', 'voir', 'dire', 'mettre', 'sortir', 'se lever', 'manger', 'acheter', 'boire'],
     es: ['ser', 'estar', 'tener', 'ir', 'hacer', 'hablar', 'comer', 'vivir', 'poder', 'querer', 'decir', 'jugar', 'salir', 'venir', 'ver', 'dormir', 'pedir', 'levantarse', 'gustar', 'llevar']
   };
+  // ---- the PDF of verb tables: each verb with its meaning, then its tenses four across, on A4
+  function loadJs(src, ready) {
+    if (ready()) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  function verbPdf(title, verbs, want, meaning) {
+    return Promise.all([
+      loadJs('/vendor/pdf-lib-1.17.1.min.js', function () { return !!window.PDFLib; }),
+      loadJs('/vendor/fontkit-1.1.1.min.js', function () { return !!window.fontkit; }),
+      fetch('/fonts/inter-tight-500.ttf').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    ]).then(function (got) {
+      var L = window.PDFLib;
+      return L.PDFDocument.create().then(function (doc) {
+        doc.registerFontkit(window.fontkit); doc.setTitle(title + ': verb tables');
+        return doc.embedFont(got[2], { subset: true }).then(function (font) {
+          var W = 595.28, H = 841.89, M = 40, COLS = 4, GAP = 14, CW = (W - 2 * M - GAP * (COLS - 1)) / COLS, ink = L.rgb(0, 0, 0), grey = L.rgb(.42, .42, .42), rule = L.rgb(.85, .85, .85);
+          var page, y;
+          function newPage() { page = doc.addPage([W, H]); y = H - M; }
+          function fit(t, size, width) { var s = size; while (s > 5.5 && font.widthOfTextAtSize(t, s) > width) s -= .25; return s; }
+          newPage();
+          if (verbs.length > 1) { page.drawText(title, { x: M, y: y - 24, size: 24, font: font, color: ink }); y -= 46; }
+          verbs.forEach(function (r) {
+            var ts = r.tenses.filter(function (t) { return want.indexOf(t[0]) >= 0; }), rows = Math.ceil(ts.length / COLS);
+            var rowH = 14 + 6 * 11.5 + 10, h = 30 + rows * rowH + 8;
+            if (y - h < M) newPage();
+            var en = meaning(r.inf);
+            page.drawText(r.inf, { x: M, y: y - 16, size: 16, font: font, color: ink });
+            if (en) page.drawText('to ' + en, { x: M + font.widthOfTextAtSize(r.inf, 16) + 10, y: y - 16, size: 9.5, font: font, color: grey });
+            var pp = 'Past participle ' + r.pp + (r.aux ? ', perfect with ' + r.aux : '');
+            page.drawText(pp, { x: W - M - font.widthOfTextAtSize(pp, 8), y: y - 15, size: 8, font: font, color: grey });
+            y -= 30;
+            ts.forEach(function (t, i) {
+              var c = i % COLS, x = M + c * (CW + GAP), yy = y - Math.floor(i / COLS) * rowH;
+              page.drawText(t[0], { x: x, y: yy - 9, size: fit(t[0], 8.5, CW), font: font, color: grey });
+              t[1].forEach(function (f, k) { if (f) page.drawText(f, { x: x, y: yy - 24 - k * 11.5, size: fit(f, 9, CW), font: font, color: ink }); });
+            });
+            y -= rows * rowH;
+            page.drawLine({ start: { x: M, y: y }, end: { x: W - M, y: y }, thickness: .5, color: rule });
+            y -= 14;
+          });
+          var n = doc.getPageCount();
+          doc.getPages().forEach(function (p, i) { p.drawText((i + 1) + ' / ' + n, { x: W - M - 30, y: 22, size: 8, font: font, color: grey }); p.drawText('JB Revision', { x: M, y: 22, size: 8, font: font, color: grey }); });
+          return doc.save();
+        }).then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
+      });
+    });
+  }
   T.def('conjugator', { open: function (box) {
     var st = T.load('conj', { lang: 'fr', v: { fr: 'aller', es: 'ir' } });
+    if (!st.mode) st.mode = 'look'; if (!st.tense) st.tense = 'all';
     box.innerHTML = '<p class="soft">Loading…</p>';
     Promise.all([T.script('/apps/conj.js?v=2'), T.script('/apps/verbs.js?v=1')]).then(function () {
-      box.innerHTML = '<div class="tl-row">' + T.seg('lang', [['fr', 'French'], ['es', 'Spanish']], st.lang) + '</div>' +
-        '<input class="tl-search cj-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Verb"><p class="cj-common soft"></p><div class="cj-out" aria-live="polite"></div>';
+      box.innerHTML = '<div class="tl-row">' + T.seg('lang', [['fr', 'French'], ['es', 'Spanish']], st.lang) + T.seg('mode', [['look', 'Look up'], ['test', 'Test me']], st.mode) + '<button type="button" class="tl-btn cj-print" data-a="print">Print</button></div>' +
+        '<div class="cj-look"><input class="tl-search cj-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Verb"><p class="cj-common soft"></p><div class="cj-out" aria-live="polite"></div></div>' +
+        '<div class="cj-test"><div class="tl-row tl-wrap cj-tns"></div><div class="vb cj-q"></div></div>';
       var inp = $('.cj-in', box), out = $('.cj-out', box), asTyped = null, V = window.JBR_VERBS, tn = 0;
-      // the tenses in one row, as many as the width holds (one on a phone); the names above pick which are shown
-      function per() { return window.innerWidth >= 1200 ? 4 : window.innerWidth >= 960 ? 3 : 1; }
+      // every tense at once where the screen has room for them (a desktop); otherwise as many as the width holds, the names above picking which
+      function per() { return window.innerWidth >= 1200 && window.innerHeight >= 800 ? 99 : window.innerWidth >= 1200 ? 4 : window.innerWidth >= 960 ? 3 : 1; }
       function tenses() {
         var ts = $$('.cj-t', out), n = per(), from = Math.floor(Math.min(tn, ts.length - 1) / n) * n;
+        out.classList.toggle('all', n >= ts.length);
         ts.forEach(function (x, j) { x.classList.toggle('on', j >= from && j < from + n); });
         $$('.cj-tab', out).forEach(function (x, j) { x.setAttribute('aria-selected', String(j >= from && j < from + n)); });
       }
@@ -85,10 +135,112 @@
         }).join('') + '</div><p class="soft tl-note">' + (meaning ? '' : 'This verb isn’t in the list of meanings, so there’s no English. ') + 'Worked out from the rules and a list of irregular verbs. Check unusual verbs in a dictionary.</p>';
         tenses();
       }
-      T.onSeg(box, function (k, v) { st.v[st.lang] = inp.value; st.lang = v; inp.value = st.v[v] || ''; T.save('conj', st); draw(); });
+      // ---- Print: pick the verbs and tenses, then a PDF of their tables opens (as Equations does)
+      box.addEventListener('click', function (ev) {
+        if (!ev.target.closest('[data-a=print]')) return;
+        var shown = $('.cj-head', out) ? inp.value.trim() : '', r0 = shown && window.JBR_CONJ(st.lang, (V.find(st.lang, shown) || {}).verb || shown);
+        var names = (r0 || window.JBR_CONJ(st.lang, COMMON[st.lang][5])).tenses.map(function (t) { return t[0]; });
+        var d = document.createElement('dialog'); d.className = 'eq-dlg';
+        d.innerHTML = '<form method="dialog"><h2>Print verb tables</h2><p class="soft">Which verbs?</p>' +
+          (r0 ? '<label class="eq-pick"><input type="radio" name="w" value="one" checked> Just ' + esc(r0.inf) + '</label>' : '') +
+          '<label class="eq-pick"><input type="radio" name="w" value="common"' + (r0 ? '' : ' checked') + '> The ' + COMMON[st.lang].length + ' most used ' + (st.lang === 'fr' ? 'French' : 'Spanish') + ' verbs</label>' +
+          '<p class="soft">Which tenses?</p><div class="cj-picks">' + names.map(function (n) { return '<label class="eq-pick"><input type="checkbox" name="t" value="' + esc(n) + '" checked> ' + esc(n) + '</label>'; }).join('') + '</div>' +
+          '<p class="eq-dlg-b"><button type="submit" class="tl-btn" value="go">Open the PDF</button><button type="submit" class="tl-btn soft" value="">Cancel</button></p><p class="soft eq-dlg-m" aria-live="polite"></p></form>';
+        document.body.appendChild(d); d.showModal();
+        d.addEventListener('close', function () { d.remove(); });
+        d.querySelector('form').addEventListener('submit', function (sev) {
+          if (!sev.submitter || sev.submitter.value !== 'go') return;
+          sev.preventDefault();
+          var want = $$('input[name=t]:checked', d).map(function (i) { return i.value; }), msg = $('.eq-dlg-m', d), which = ($('input[name=w]:checked', d) || {}).value;
+          if (!want.length) { msg.textContent = 'Tick at least one tense.'; return; }
+          var verbs = which === 'one' && r0 ? [r0] : COMMON[st.lang].map(function (v) { return window.JBR_CONJ(st.lang, v); }).filter(Boolean);
+          var phone = matchMedia('(hover: none)').matches, tab = null;
+          if (!phone) try { tab = window.open('', '_blank'); if (tab) { tab.document.write('<!doctype html><meta charset="utf-8"><title>Making the PDF…</title><body style="margin:0;height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;color:#333"><p>Making the PDF…</p></body>'); tab.document.close(); } } catch (err) { tab = null; }
+          msg.textContent = 'Making the PDF…'; sev.submitter.disabled = true;
+          var title = verbs.length === 1 ? verbs[0].inf : (st.lang === 'fr' ? 'French' : 'Spanish') + ' verbs';
+          verbPdf(title, verbs, want, function (inf) { var f = V.find(st.lang, inf); return f && !f.fixed ? f.en : ''; }).then(function (blob) {
+            return fetch('/api/print', { method: 'POST', credentials: 'same-origin', body: blob, headers: { 'content-type': 'application/pdf', 'x-name': bare(title).replace(/ /g, '-') + '-verb-tables.pdf' } })
+              .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (j) {
+                var url = j && j.url ? j.url : URL.createObjectURL(blob);
+                if (tab) tab.location.href = url; else location.href = url;
+                d.close();
+              });
+          }).catch(function () { if (tab) tab.close(); msg.textContent = 'The PDF couldn’t be made. Try again.'; sev.submitter.disabled = false; });
+        });
+      });
+      // ---- test me: ten forms of common verbs, in the tense picked (or any), typed in
+      var tq = $('.cj-q', box), deck = [], at = 0, right = 0, wrong = [], tries = 0;
+      var PRON = /^(je |j'|j’|tu |il\/elle\/on |il |elle |on |nous |vous |ils\/elles |ils |elles )/;
+      function tenseNames() { var r = window.JBR_CONJ(st.lang, COMMON[st.lang][5]); return r ? r.tenses.map(function (t) { return t[0]; }) : []; }
+      function mode() {
+        $('.cj-look', box).hidden = st.mode !== 'look'; $('.cj-test', box).hidden = st.mode !== 'test';
+        if (st.mode !== 'test') return;
+        var names = tenseNames(); if (st.tense !== 'all' && names.indexOf(st.tense) < 0) st.tense = 'all';
+        $('.cj-tns', box).innerHTML = T.seg('tense', [['all', 'Any tense']].concat(names.map(function (n) { return [n, n]; })), st.tense);
+        begin();
+      }
+      function begin(list) {
+        if (list) deck = shuffle(list.slice());
+        else {
+          deck = [];
+          var verbs = shuffle(COMMON[st.lang].slice());
+          for (var i = 0; deck.length < 10 && i < 60; i++) {
+            var r = window.JBR_CONJ(st.lang, verbs[i % verbs.length]); if (!r) continue;
+            var ts = r.tenses.filter(function (t) { return st.tense === 'all' || t[0] === st.tense; }); if (!ts.length) continue;
+            var t = ts[Math.floor(Math.random() * ts.length)], ps = [0, 1, 2, 3, 4, 5].filter(function (j) { return t[1][j]; });
+            var j = ps[Math.floor(Math.random() * ps.length)];
+            deck.push({ verb: r.inf, tense: t[0], who: r.people[j] || '', want: t[1][j] });
+          }
+        }
+        at = 0; right = 0; wrong = []; ask();
+      }
+      function forms(w) {   // what counts as right: with or without the subject, allé(e)s as allé, allée, allés or allées
+        var b = [w.replace(/\(e\)/g, ''), w.replace(/\(e\)/g, 'e'), w], out = [];
+        b.forEach(function (x) { out.push(x); out.push(x.replace(PRON, '')); });
+        return out;
+      }
+      function ask() {
+        if (at >= deck.length) {
+          tq.innerHTML = '<p class="vb-q">' + right + ' of ' + deck.length + ' right first time.</p>' + (wrong.length ? '<p class="soft">To practise: ' + wrong.map(function (c) { return esc(c.verb) + ', ' + esc(c.tense.toLowerCase()) + ', ' + esc(c.who) + ': <b>' + esc(c.want) + '</b>'; }).join('; ') + '</p>' : '') +
+            '<div class="tl-acts">' + (wrong.length ? '<button type="button" class="tl-go" data-t="wrong">Practise those</button>' : '') + '<button type="button" class="tl-btn" data-t="again">Ten more</button></div>';
+          return;
+        }
+        var c = deck[at]; tries = 0;
+        tq.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of ' + deck.length + ' · ' + esc(c.tense) + '</p><p class="vb-q">' + esc(c.verb) + '<span class="cj-who"> · ' + esc(c.who) + '</span></p>' +
+          '<form class="vb-f"><input class="vb-a" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="The form" placeholder="' + esc(c.who) + ' …"><div class="tl-acts"><button type="submit" class="tl-go">Check</button><button type="button" class="tl-btn" data-t="show">Show me</button></div><p class="vb-r" aria-live="polite"></p></form>' +
+          '<p class="vb-keys">' + (st.lang === 'fr' ? 'é è ê à â ç ô î ù û ë ï œ' : 'á é í ó ú ñ ü').split(' ').map(function (k) { return '<button type="button" class="tl-word" data-k="' + k + '">' + k + '</button>'; }).join(' ') + '</p>';
+        var a = $('.vb-a', tq); if (!matchMedia('(hover: none)').matches) a.focus();
+      }
+      function check() {
+        var c = deck[at], a = $('.vb-a', tq), got = a.value.trim().toLowerCase().replace(/’/g, '\''), r = $('.vb-r', tq), fs = forms(c.want.toLowerCase().replace(/’/g, '\''));
+        if (!got) return;
+        var exact = fs.indexOf(got) >= 0, near = !exact && fs.some(function (f) { return bare(f) === bare(got); });
+        if (exact || near) {
+          if (!tries) right++;
+          r.innerHTML = exact ? 'Right.' : 'Right, but it’s written <b>' + esc(c.want) + '</b>.';
+          at++; setTimeout(ask, exact ? 700 : 1800);
+        } else {
+          tries++; if (wrong.indexOf(c) < 0) wrong.push(c);
+          r.innerHTML = tries > 1 ? 'It’s <b>' + esc(c.want) + '</b>. Type it to carry on.' : 'Not quite. Try again.';
+          a.select();
+        }
+      }
+      tq.addEventListener('submit', function (e) { e.preventDefault(); check(); });
+      tq.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-t],[data-k]'); if (!b) return;
+        if (b.dataset.k) { var a = $('.vb-a', tq), p = a.selectionStart || a.value.length; a.value = a.value.slice(0, p) + b.dataset.k + a.value.slice(a.selectionEnd || p); a.focus(); a.setSelectionRange(p + 1, p + 1); return; }
+        if (b.dataset.t === 'show') { var c = deck[at]; tries = 2; if (wrong.indexOf(c) < 0) wrong.push(c); $('.vb-r', tq).innerHTML = 'It’s <b>' + esc(c.want) + '</b>. Type it to carry on.'; $('.vb-a', tq).focus(); }
+        if (b.dataset.t === 'again') begin();
+        if (b.dataset.t === 'wrong') begin(wrong);
+      });
+      T.onSeg(box, function (k, v) {
+        if (k === 'mode') { st.mode = v; T.save('conj', st); mode(); return; }
+        if (k === 'tense') { st.tense = v; T.save('conj', st); begin(); return; }
+        st.v[st.lang] = inp.value; st.lang = v; inp.value = st.v[v] || ''; T.save('conj', st); draw(); mode();
+      });
       inp.addEventListener('input', function () { st.v[st.lang] = inp.value; T.save('conj', st); draw(); });
-      box.addEventListener('click', function (e) { if (e.target.closest('[data-a="typed"]')) { asTyped = inp.value.trim(); draw(); return; } var b = e.target.closest('[data-v]'); if (!b) return; inp.value = b.dataset.v; st.v[st.lang] = b.dataset.v; T.save('conj', st); draw(); });
-      inp.value = st.v[st.lang] || ''; draw();
+      box.addEventListener('click', function (e) { if (e.target.closest('[data-a="typed"]')) { asTyped = inp.value.trim(); draw(); return; } var b = e.target.closest('.cj-look .tl-word[data-v]'); if (!b) return; inp.value = b.dataset.v; st.v[st.lang] = b.dataset.v; T.save('conj', st); draw(); });
+      inp.value = st.v[st.lang] || ''; draw(); mode();
     }, function (e) { box.innerHTML = '<p class="tl-err">' + esc(e.message) + '</p>'; });
   } });
 

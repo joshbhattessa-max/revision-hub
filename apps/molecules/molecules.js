@@ -11,7 +11,7 @@
   // C2H6O -> C<sub>2</sub>H<sub>6</sub>O
   function sub(s) { return esc(s).replace(/(\d+)/g, '<sub>$1</sub>'); }
 
-  var SITE = '<a class="step" href="/apps/" aria-current="page">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
+  var SITE = ' ';   // the apps are a site of their own: nothing leads back to the revision site
   var ROOT = { t: 'Apps', href: '/apps/' };
   var ELS = ['C', 'H', 'O', 'N', 'Cl', 'Br', 'I', 'F', 'S', 'P'];
   var EXAMPLES = ['ethanol', 'ethanoic acid', 'ethyl ethanoate', 'but-2-ene', '2-methylpropane', 'C4H10', 'CH3COCH3', 'glucose', 'benzene', 'water'];
@@ -46,7 +46,9 @@
     '</div>' +
   '</div>');
   document.title = 'Molecules · Apps';
-  PL.frame({ app: app, key: 'apps:molecules', ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, mainCls: 'W' });
+  var UP = { t: 'Science', href: '/apps/#/c/science' };
+  PL.frame({ app: app, key: 'apps:molecules', ownTitle: true, main: [box], root: ROOT, up: UP, path: [UP], site: SITE, foots: ' ', mainCls: 'W' });
+  var logo = document.querySelector('#logo'); if (logo) { logo.href = '/apps/'; logo.setAttribute('aria-label', 'Apps'); }
 
   var input = $('#mo-in', box), msg = $('.mo-msg', box), out = $('.mo-out', box), svg = $('.mo-svgb', box), boardEl = $('.mo-board', box), hint = $('.mo-hint', box);
   var tool = { el: 'C', o: 1, mode: 'draw' }, M = CH.mol(), undo = [], typedName = null;
