@@ -10,6 +10,8 @@ window.JBR_TOOLS = (function () {
     ['exam-timer', 'Exam timer', 'time', 'A paper’s real time, with 25% extra if you get it'],
     ['pomodoro', 'Pomodoro timer', 'time', '25 minutes of work, then a 5 minute break'],
     ['calculator', 'Scientific calculator', 'maths', 'Desmos’s scientific calculator'],
+    ['practice', 'Graph practice', 'practice', 'Draw the graphs exams ask for, then check against the answer'],
+    ['paper', 'Paper templates', 'practice', 'Graph paper, squared, lined, dotted and more, ready to print'],
     ['graph', 'Graphs', 'maths', 'Draw lines, curves, points and shading; sliders, roots, turning points and crossings'],
     ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
     ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
@@ -25,7 +27,8 @@ window.JBR_TOOLS = (function () {
   ];
   // the groups the apps page shows first; each opens its apps
   var CATS = [
-    ['equations', 'Equations', ['equations', 'graph', 'calculator']],
+    ['equations', 'Equations', ['equations', 'calculator']],
+    ['graphs', 'Graphs and diagrams', ['graph', 'practice', 'paper']],
     ['science', 'Science', ['periodic-table', 'molecules']],
     ['languages', 'Languages', ['conjugator', 'vocab']],
     ['drills', 'Drills', ['drill', 'balancer', 'map']],
@@ -294,11 +297,11 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=14'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=15'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });

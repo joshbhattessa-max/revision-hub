@@ -161,7 +161,7 @@
     function done(ok, html) {
       var res = $('.vb-r', stage); if (ok) right++;
       res.innerHTML = html + '<div class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></div>';
-      $$('.rb-f .tl-acts button', stage).forEach(function (b) { b.disabled = true; });
+      $$('.rb-f > .tl-acts button', stage).forEach(function (b) { b.disabled = true; });
       var n = $('[data-a=next]', stage); if (n && !matchMedia('(hover: none)').matches) n.focus();
     }
     function check() {
