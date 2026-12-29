@@ -46,12 +46,12 @@
   };
   // ------------------------------------------------------------------ sentence translator: short sentences, English to and from French and Spanish
   T.def('translate', { open: function (box) {
-    var st = T.load('translate', { pair: 'en-fr', text: '', log: [] });
+    var st = T.load('translate', { pair: 'en-fr', text: '', log: [], mode: 'tr' });
     var PAIRS = [['en-fr', 'English → French'], ['fr-en', 'French → English'], ['en-es', 'English → Spanish'], ['es-en', 'Spanish → English']];
-    box.innerHTML = '<div class="tl-row">' + T.seg('pair', PAIRS, st.pair) + '</div>' +
+    box.innerHTML = '<div class="tl-row">' + T.seg('mode', [['tr', 'Translate'], ['drill', 'Drill']], st.mode) + T.seg('pair', PAIRS, st.pair) + '</div><div class="tr-drill" hidden></div><div class="tr-main">' +
       '<form class="tr"><textarea class="tr-in" rows="2" maxlength="240" spellcheck="false" aria-label="Sentence to translate"></textarea><p class="vb-keys tr-keys"></p>' +
       '<div class="tl-acts"><button type="submit" class="tl-go">Translate</button><button type="button" class="tl-btn" data-a="swap">Swap</button></div></form>' +
-      '<p class="tr-out" aria-live="polite"></p><p class="soft tr-note">Machine translation: good for checking the gist and spotting words you don’t know, but check grammar with your teacher. Keep sentences short.</p><div class="tr-log"></div>';
+      '<p class="tr-out" aria-live="polite"></p><p class="soft tr-note">Machine translation: good for checking the gist and spotting words you don’t know, but check grammar with your teacher. Keep sentences short.</p><div class="tr-log"></div></div>';
     var inp = $('.tr-in', box), out = $('.tr-out', box), busy = false;
     function langs() { var p = st.pair.split('-'); return { from: p[0], to: p[1] }; }
     function keys() {
@@ -88,9 +88,30 @@
         T.save('translate', st); keys();
       }
     });
-    T.onSeg(box, function (k, v) { st[k] = v; T.save('translate', st); keys(); out.textContent = ''; });
-    inp.value = st.text; keys(); log();
-    if (!matchMedia('(hover: none)').matches) inp.focus();
+    // drill: a sentence is shown, type its translation, it is marked against the model answer (sentences from listening.js)
+    var dr = $('.tr-drill', box), main = $('.tr-main', box), cur = null, last = -1, ready = null;
+    function drill() {
+      var l = langs(), lg = l.from === 'en' ? l.to : l.from, list;
+      if (!T.SENT) { dr.innerHTML = '<p class="soft">Loading…</p>'; (ready = ready || T.need('listening.js')).then(drill, function () { dr.innerHTML = '<p class="soft">Couldn’t load the drill. Check your connection.</p>'; }); return; }
+      list = T.SENT[lg][1];
+      var i; do { i = Math.floor(Math.random() * list.length); } while (i === last && list.length > 1);
+      last = i; cur = { q: l.from === 'en' ? list[i][1] : list[i][0], a: l.from === 'en' ? list[i][0] : list[i][1], to: l.to };
+      dr.innerHTML = '<p class="tr-out">' + esc(cur.q) + '</p><form class="pk-f tr-df" autocomplete="off"><input class="pk-a" type="text" lang="' + l.to + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your translation" placeholder="Type the ' + ({ en: 'English', fr: 'French', es: 'Spanish' })[l.to] + '"><button type="submit" class="tl-btn">Check</button></form><div class="tr-dres" aria-live="polite"></div>';
+      var a = $('.pk-a', dr);
+      $('.tr-df', dr).addEventListener('submit', function (e) {
+        e.preventDefault(); if (!a.value.trim()) return;
+        var m = T.markAns(a.value, cur.a, cur.to);
+        $('.tr-df', dr).remove();
+        $('.tr-dres', dr).innerHTML = '<p>' + (m.ok ? (m.exact || cur.to === 'en' ? 'Yes, you got it.' : 'Right, apart from accents or capital letters.') : 'Not quite. ' + (cur.to === 'en' ? 'The main words you missed' : 'The words you missed') + ' are underlined.') + '</p><p class="ls-s">' + m.html + '</p><p><button class="tl-btn" data-a="dnext">Next sentence</button></p>';
+        var n = $('[data-a=dnext]', dr); if (n && !matchMedia('(hover: none)').matches) n.focus({ preventScroll: true });
+      });
+      if (!matchMedia('(hover: none)').matches) a.focus({ preventScroll: true });
+    }
+    dr.addEventListener('click', function (e) { if (e.target.closest('[data-a=dnext]')) drill(); });
+    function show() { var d = st.mode === 'drill'; dr.hidden = !d; main.hidden = d; if (d) drill(); }
+    T.onSeg(box, function (k, v) { st[k] = v; T.save('translate', st); keys(); out.textContent = ''; if (k === 'mode' || st.mode === 'drill') show(); });
+    inp.value = st.text; keys(); log(); show();
+    if (st.mode !== 'drill' && !matchMedia('(hover: none)').matches) inp.focus();
   } });
 
   // ---- the PDF of verb tables: each verb with its meaning, then its tenses four across, on A4

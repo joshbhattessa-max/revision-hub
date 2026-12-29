@@ -16,7 +16,7 @@ window.JBR_TOOLS = (function () {
     ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
     ['namer', 'Molecule namer', 'chem', 'Name the displayed formula, or find the one with that name'],
     ['circuits', 'Circuit symbols', 'circuits', 'Name the symbol, or find the one with that name'],
-    ['translate', 'Sentence translator', 'words', 'Short sentences to and from French and Spanish'],
+    ['translate', 'Sentence translator', 'words', 'Short sentences to and from French and Spanish, or a drill of them'],
     ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
     ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
@@ -27,7 +27,7 @@ window.JBR_TOOLS = (function () {
     ['glossary', 'Mark scheme glossary', 'glossary', 'What ORA, ECF, OWTTE, M1, A1 and B1 mean in a mark scheme'],
     ['words', 'Word counter', 'words', 'Words, characters and reading time'],
     ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs in the main tenses, with a test'],
-    ['listening', 'Listening practice', 'listening', 'A French or Spanish sentence is read out: type what you hear'],
+    ['listening', 'Listening practice', 'listening', 'A French or Spanish sentence is read out: type what it means in English'],
     ['vocab', 'Vocab tester', 'words', 'French and Spanish words, or your own list'],
     ['logic', 'Logic gates', 'cs', 'Fill in truth tables for gates and circuits, or type an expression to see it drawn'],
     ['trace', 'Trace tables', 'cs', 'Fill in the trace table for a short program'],
@@ -350,7 +350,7 @@ window.JBR_TOOLS = (function () {
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=20'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=21'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
