@@ -1,5 +1,6 @@
-/* Listening practice: a short French or Spanish sentence is read out (by the browser's own voice); type what you hear.
-   Spelling and accents are marked leniently first, then shown exactly. Nothing is kept except the language and speed. */
+/* Listening practice: a short French or Spanish sentence is read out (by the browser's own voice); type what it means in English.
+   Also holds the sentences and the answer marking shared with the sentence translator's drill (T.SENT, T.markAns).
+   Nothing is kept except the language and speed. */
 (function (T) {
   'use strict';
   var esc = T.esc, $ = T.$;
@@ -67,6 +68,26 @@
     return vs.filter(function (v) { return v.lang === lang; })[0] || vs.filter(function (v) { return v.lang.slice(0, 2) === p; })[0] || null;
   }
 
+  var STOP = 'the a an to of is are was were be been am do does did it its i my me we us our you your he she they them their his her and or but so in on at for with by from as that this there'.split(' ');
+  function stem(w) { return w.replace(/(ing|ed|es|s)$/, ''); }
+  function mw(s) { return plain(s).replace(/ (\w)(?= )/g, ' $1').split(' ').filter(Boolean); }
+  // typed against the model answer. lang 'en': enough of its main words (any wording); otherwise word by word, accents forgiven.
+  // returns { ok, exact, html } where html shows the model answer with the missed words underlined
+  T.markAns = function (typed, ref, lang) {
+    var got = mw(typed), want = ref.replace(/[.,!?¿¡]/g, '').replace(/\s+/g, ' ').trim().split(' ');
+    if (lang !== 'en') {
+      var ok = plain(typed) === plain(ref), exact = want.join(' ') === typed.replace(/[.,!?¿¡]/g, '').replace(/\s+/g, ' ').trim();
+      return { ok: ok, exact: exact, html: want.map(function (w, i) { return '<span class="' + (plain(got[i] || '') === plain(w) ? '' : 'ls-x') + '">' + esc(w) + '</span>'; }).join(' ') };
+    }
+    var gs = got.map(stem), hit = 0, need = 0;
+    var html = want.map(function (w) {
+      var p = mw(w)[0] || '', main = p && STOP.indexOf(p) < 0, r = true;
+      if (main) { need++; r = gs.indexOf(stem(p)) >= 0; if (r) hit++; }
+      return '<span class="' + (r ? '' : 'ls-x') + '">' + esc(w) + '</span>';
+    }).join(' ');
+    return { ok: need ? hit / need >= .7 : false, exact: plain(typed) === plain(ref), html: html };
+  };
+  T.SENT = S;
   T.def('listening', { open: function (el) {
     var st = T.load('listening', { l: 'fr', slow: 0 }), cur = null, last = -1;
     if (!window.speechSynthesis) { el.innerHTML = '<p class="soft">This browser can’t read sentences aloud, so this app can’t run here. Try Chrome, Edge or Safari.</p>'; return; }
@@ -84,7 +105,7 @@
     }
     function draw() {
       body.innerHTML = '<p><button class="tl-btn" data-a="play">▶ Play it again</button></p>' +
-        '<form class="pk-f ls-f" autocomplete="off"><input class="pk-a ls-a" type="text" lang="' + st.l + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type what you hear" placeholder="Type what you hear"><button type="submit" class="tl-btn">Check</button></form>' +
+        '<form class="pk-f ls-f" autocomplete="off"><input class="pk-a ls-a" type="text" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type what it means in English" placeholder="Type what it means in English"><button type="submit" class="tl-btn">Check</button></form>' +
         '<div class="ls-res" aria-live="polite"></div>';
       var f = $('.ls-f', body), a = $('.ls-a', body);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (a.value.trim()) check(a.value); });
@@ -92,11 +113,10 @@
       if (speechSynthesis.getVoices().length && !voiceFor(S[st.l][0])) $('.ls-res', body).innerHTML = '<p class="soft">No ' + (st.l === 'fr' ? 'French' : 'Spanish') + ' voice is installed on this device, so it may sound off.</p>';
     }
     function check(typed) {
-      var want = words(cur[0]), got = words(typed), ok = plain(typed) === plain(cur[0]), exact = typed.trim().replace(/\s+/g, ' ') === cur[0] || words(typed).join(' ') === want.join(' ');
-      var marked = want.map(function (w, i) { var r = plain(got[i] || '') === plain(w); return '<span class="' + (r ? '' : 'ls-x') + '">' + esc(w) + '</span>'; }).join(' ');
+      var m = T.markAns(typed, cur[1], 'en');
       $('.ls-f', body).remove();
-      $('.ls-res', body).innerHTML = '<p>' + (ok ? (exact ? 'Spot on.' : 'Right, apart from accents or capital letters.') : 'Not quite. The words you missed are underlined.') + '</p>' +
-        '<p class="ls-s">' + marked + '</p><p class="soft">' + esc(cur[1]) + '</p>' +
+      $('.ls-res', body).innerHTML = '<p>' + (m.ok ? 'Yes, you got it.' : 'Not quite. The main words you missed are underlined.') + '</p>' +
+        '<p class="ls-s">' + m.html + '</p><p class="soft">' + esc(cur[0]) + '</p>' +
         '<p><button class="tl-btn" data-a="play">▶ Hear it</button> <button class="tl-btn" data-a="next">Next sentence</button></p>';
       var n = $('[data-a=next]', body); if (n && !matchMedia('(hover: none)').matches) n.focus({ preventScroll: true });
     }
