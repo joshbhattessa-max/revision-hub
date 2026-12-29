@@ -66,7 +66,7 @@
     }
     // /settings: the parts, large; /settings#<part>: the parts in a small column, that part beside them
     var on = secs.filter(function (x) { return '#' + x.id === location.hash; })[0], PL = window.JBR_PLAIN;
-    var site = '<a class="step" href="/apps/">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings" aria-current="page">Settings</a>';
+    var site = '<a class="step" href="/progress">Progress</a><a class="step" href="/settings" aria-current="page">Settings</a>';
     function rowsOf(cur) { return secs.map(function (x) { return { t: x.name, href: '#' + x.id, on: x === cur }; }); }
     document.title = (on ? on.name + ' · ' : '') + 'Settings · JB Revision';
     if (!on) {
