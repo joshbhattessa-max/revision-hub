@@ -11,9 +11,10 @@ window.JBR_TOOLS = (function () {
     ['equations', 'Equations', ['equations', 'calculator']],
     ['graphs', 'Graphs and diagrams', ['graph', 'practice', 'paper']],
     ['science', 'Science', ['periodic-table', 'molecules', 'namer']],
-    ['languages', 'Languages', ['conjugator', 'vocab', 'translate']],
+    ['languages', 'Languages', ['conjugator', 'vocab', 'translate', 'listening']],
     ['drills', 'Drills', ['drill', 'balancer', 'map', 'circuits', 'recall']],
     ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
+    ['cs', 'Computer science', ['logic', 'trace', 'tracer']],
     ['tools', 'Tools', ['grade', 'words', 'glossary']]
   ];
   var CATS_ALL = CATS.map(function (c) { return [c[0], c[1], c[2].slice()]; });
@@ -318,11 +319,11 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', glossary: 'glossary.js', recall: 'recall.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', glossary: 'glossary.js', cs: 'cs.js', recall: 'recall.js', listening: 'listening.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=18'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=21'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
