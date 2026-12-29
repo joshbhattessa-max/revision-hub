@@ -97,10 +97,10 @@ window.JBR_VERBS = (function () {
   // verbs not usually put in -ing: the imperfect of these reads as the simple past (I was, I had, I knew)
   var STATE = /^(be|have|know|like|love|hate|want|need|prefer|believe|understand|remember|seem|belong|own|cost|mean|contain|matter|appear|deserve|depend|exist|fit|please|delight|interest|suppose|look|usually)$/;
 
-  function past(b) { return IRR[b] ? IRR[b][0] : DBL.test(b) ? b + b.slice(-1) + 'ed' : /e$/.test(b) ? b + 'd' : /[^aeiou]y$/.test(b) ? b.slice(0, -1) + 'ied' : b + 'ed'; }
+  function past(b) { return b === 'panic' ? 'panicked' : IRR[b] ? IRR[b][0] : DBL.test(b) ? b + b.slice(-1) + 'ed' : /e$/.test(b) ? b + 'd' : /[^aeiou]y$/.test(b) ? b.slice(0, -1) + 'ied' : b + 'ed'; }
   function part(b) { return IRR[b] ? IRR[b][1] : past(b); }
   function third(b) { return b === 'have' ? 'has' : b === 'do' ? 'does' : b === 'go' ? 'goes' : /(s|x|z|ch|sh|o)$/.test(b) ? b + 'es' : /[^aeiou]y$/.test(b) ? b.slice(0, -1) + 'ies' : b + 's'; }
-  function ing(b) { return /ie$/.test(b) ? b.slice(0, -2) + 'ying' : /(ee|ye|oe)$/.test(b) || b === 'be' ? b + 'ing' : /[^e]e$/.test(b) ? b.slice(0, -1) + 'ing' : DBL.test(b) ? b + b.slice(-1) + 'ing' : b + 'ing'; }
+  function ing(b) { return b === 'panic' ? 'panicking' : /ie$/.test(b) ? b.slice(0, -2) + 'ying' : /(ee|ye|oe)$/.test(b) || b === 'be' ? b + 'ing' : /[^e]e$/.test(b) ? b.slice(0, -1) + 'ing' : DBL.test(b) ? b + b.slice(-1) + 'ing' : b + 'ing'; }
 
   // the first meaning, ready to inflect: 'get up (early)' -> ['get', ' up (early)']
   function head(meaning) {
@@ -112,6 +112,7 @@ window.JBR_VERBS = (function () {
   var KIND = { 'Present': 'pr', 'Perfect (passé composé)': 'pa', 'Preterite': 'pa', 'Imperfect': 'im', 'Near future': 'nf', 'Future': 'fu', 'Conditional': 'co', 'Pluperfect': 'pl', 'Perfect': 'pe', 'Present continuous': 'pc' };
   function en(meaning, tense, i, only3) {
     var h = head(meaning), b = h[0], rest = h[1], who = only3 ? 'it' : WHO[i], s3 = i === 2 || only3, k = KIND[tense], w;
+    if (b === 'usually') w = k === 'im' ? 'used to' : 'usually';   // soler
     if (b === 'be') w = k === 'pr' ? (s3 ? 'is' : AM[i]) : k === 'pa' || k === 'im' ? (s3 ? 'was' : WAS[i]) : null;
     if (!w) w = {
       pr: function () { return s3 ? third(b) : b; },
@@ -124,7 +125,6 @@ window.JBR_VERBS = (function () {
       pe: function () { return (s3 ? 'has' : 'have') + ' ' + part(b); },
       pc: function () { return (s3 ? 'is' : AM[i]) + ' ' + ing(b); }
     }[k]();
-    if (who === 'I' && w === 'am') w = 'am';
     return who + ' ' + w + rest;
   }
 

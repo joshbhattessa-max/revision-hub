@@ -53,10 +53,10 @@
       pts: [[0, 800], [2, 400], [4, 200], [6, 100], [8, 50]], ans: [{ f: function (x) { return 800 * Math.pow(.5, x / 2); }, a: 0, b: 8 }], mark: true,
       notes: ['Halve it every half-life: 800, 400, 200, 100, 50.', 'A smooth curve that gets flatter, never reaching zero.'] },
     { s: 'Physics', n: 'Heating curve', q: 'Ice at −20 °C is heated steadily until it is steam at 120 °C. Sketch a graph of temperature against time.', ax: { x: [0, 10, 1, 5, 'Time'], y: [-40, 140, 20, 4, 'Temperature (°C)'], xbare: true },
-      ans: [{ line: [[0, -20], [1, 0], [3, 0], [6, 100], [8.5, 100], [9.5, 120]] }], mark: true,
+      ans: [{ line: [[0, -20], [1, 0], [3, 0], [6, 100], [8.5, 100], [9.5, 120]] }], mark: false,
       notes: ['Two flat parts: melting at 0 °C and boiling at 100 °C.', 'While it’s flat, the energy breaks bonds instead of raising the temperature.', 'Boiling takes longer than melting.'] },
     { s: 'Chemistry', n: 'Rate of reaction', q: 'Magnesium reacts with acid. Sketch how the volume of gas collected changes with time, if 60 cm³ is made in total.', ax: { x: [0, 6, 1, 5, 'Time (minutes)'], y: [0, 70, 10, 5, 'Volume of gas (cm³)'] },
-      ans: [{ f: function (x) { return 60 * (1 - Math.exp(-x / .9)); }, a: 0, b: 6 }], mark: true,
+      ans: [{ f: function (x) { return 60 * (1 - Math.exp(-x / .9)); }, a: 0, b: 6 }], mark: false,
       notes: ['Starts at 0 and is steepest at the start: the reaction is fastest then.', 'It levels off at 60 cm³ when one reactant runs out.', 'A faster reaction (hotter, more concentrated) is steeper but levels at the same height.'] },
     { s: 'Chemistry', n: 'Energy profile: exothermic', q: 'Draw the reaction profile for an exothermic reaction. Show the activation energy.', ax: { x: [0, 10, 2, 5, 'Progress of reaction'], y: [0, 10, 2, 5, 'Energy'], bare: true },
       ans: [sm([[0, 6], [2, 6], [3.5, 7.6], [5, 8.6], [6.5, 7.2], [8, 2.6], [10, 2.5]])], mark: false,
@@ -95,19 +95,19 @@
     var SUBJ = ['Maths', 'Physics', 'Chemistry', 'Biology'];
     box.innerHTML = '<div class="gp"><div class="gp-side"><div class="tl-row">' + T.seg('s', SUBJ.map(function (s) { return [s, s]; }), st.s) + '</div>' +
       '<div class="gp-pick tl-row"></div><p class="gp-q"></p><div class="gp-t"></div>' +
-      '<div class="gp-tools"><span class="gp-mode">' + T.seg('mode', [['draw', 'Draw'], ['plot', 'Plot points']], st.mode) + '</span><button type="button" class="tl-btn" data-a="undo">Undo</button><button type="button" class="tl-btn" data-a="clear">Clear</button></div>' +
+      '<div class="gp-tools"><span class="gp-mode">' + T.seg('mode', [['draw', 'Draw'], ['ruler', 'Ruler'], ['plot', 'Plot points']], st.mode) + '</span><button type="button" class="tl-btn" data-a="undo">Undo</button><button type="button" class="tl-btn" data-a="clear">Clear</button></div>' +
       '<div class="tl-acts"><button type="button" class="tl-go" data-a="check">Check</button><button type="button" class="tl-btn" data-a="next">Another</button></div><div class="gp-r" aria-live="polite"></div></div>' +
       '<div class="gp-main"><div class="gr-wrap gp-wrap"><canvas class="gp-c" data-fill="260" aria-label="Graph paper to draw on"></canvas></div></div></div>';
     var cv = $('.gp-c', box), wrap = $('.gp-wrap', box), ctx = cv.getContext('2d'), res = $('.gp-r', box);
-    var task, strokes = [], dots = [], shown = 0, raf = 0, W = 0, H = 0, PAD = { l: 52, r: 14, t: 14, b: 44 };
+    var task, strokes = [], dots = [], done = [], at = null, shown = 0, raf = 0, W = 0, H = 0, PAD = { l: 52, r: 14, t: 14, b: 44 };
     function list() { return TASKS.filter(function (t) { return t.s === st.s; }); }
     function choose(i) {
       var l = list(); st.i = ((i % l.length) + l.length) % l.length; task = l[st.i]; T.save('practice', st);
-      strokes = []; dots = []; shown = 0; res.innerHTML = '';
+      strokes = []; dots = []; done = []; at = null; shown = 0; res.innerHTML = '';
       $('.gp-pick', box).innerHTML = '<label class="gp-sel"><span class="sr">Which graph</span><select>' + l.map(function (t, j) { return '<option value="' + j + '"' + (j === st.i ? ' selected' : '') + '>' + esc(t.n) + '</option>'; }).join('') + '</select></label>';
       $('.gp-q', box).textContent = task.q;
       $('.gp-t', box).innerHTML = task.table ? '<table class="tl-table gp-tab"><tbody>' + [task.table.h, task.table.r].map(function (r) { return '<tr>' + r.map(function (c, k) { return (k ? '<td>' : '<th>') + esc(typeof c === 'number' ? String(c).replace('-', '−') : c) + (k ? '</td>' : '</th>'); }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '';
-      if (task.plot && st.mode !== 'plot') setMode('plot'); else if (!task.plot && !task.pts && st.mode !== 'draw') setMode('draw');
+      if (task.plot && st.mode !== 'plot') setMode('plot'); else if (!task.plot && !task.pts && st.mode === 'plot') setMode('draw');
       draw();
     }
     function setMode(m) { st.mode = m; $$('.gp-mode [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.v === m)); }); }
@@ -118,7 +118,7 @@
     function UY(py) { var a = task.ax.y; return a[0] + (H - PAD.b - py) / (H - PAD.t - PAD.b) * (a[1] - a[0]); }
     function sq() { var a = task.ax.x, b = task.ax.y; return { x: (X(a[2] / a[3]) - X(0)), y: (Y(0) - Y(b[2] / b[3])) }; }   // a small square in pixels
     function draw(prog) {
-      var r = wrap.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; W = r.width; H = +cv.dataset.fillH || 360;
+      var dpr = window.devicePixelRatio || 1; W = wrap.clientWidth; H = +cv.dataset.fillH || 360;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
       var ax = task.ax, fg = getComputedStyle(box).getPropertyValue('--fg').trim() || '#000', mid = getComputedStyle(box).getPropertyValue('--mid').trim() || '#777', green = '#8fbf9f';
       var x0 = ax.x[0], x1 = ax.x[1], y0 = ax.y[0], y1 = ax.y[1], v, n;
@@ -141,6 +141,13 @@
       ctx.strokeStyle = fg; ctx.lineWidth = 2.2; ctx.lineJoin = ctx.lineCap = 'round';
       strokes.forEach(function (s) { ctx.beginPath(); s.forEach(function (p, i) { if (i) ctx.lineTo(X(p[0]), Y(p[1])); else ctx.moveTo(X(p[0]), Y(p[1])); }); if (s.length === 1) ctx.lineTo(X(s[0][0]) + .1, Y(s[0][1])); ctx.stroke(); });
       ctx.lineWidth = 1.8; dots.forEach(function (p) { var a = X(p[0]), b = Y(p[1]); ctx.beginPath(); ctx.moveTo(a - 5, b - 5); ctx.lineTo(a + 5, b + 5); ctx.moveTo(a + 5, b - 5); ctx.lineTo(a - 5, b + 5); ctx.stroke(); });
+      if (at) {   // the cross being placed, and where it is, so a finger doesn't hide it
+        var ax2 = X(at[0]), ay2 = Y(at[1]), say = '(' + +at[0].toFixed(3) + ', ' + +at[1].toFixed(3) + ')';
+        if (task.ax.bare || task.ax.xbare || task.ax.ybare) say = '';
+        ctx.lineWidth = 1; ctx.globalAlpha = .4; ctx.beginPath(); ctx.moveTo(ax2, PAD.t); ctx.lineTo(ax2, H - PAD.b); ctx.moveTo(PAD.l, ay2); ctx.lineTo(W - PAD.r, ay2); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.font = '500 13px "Inter Tight", sans-serif'; ctx.textAlign = ax2 > W / 2 ? 'right' : 'left'; ctx.textBaseline = 'bottom'; ctx.fillStyle = fg;
+        if (say) ctx.fillText(say.replace(/-/g, '−'), ax2 + (ax2 > W / 2 ? -12 : 12), ay2 > 60 ? ay2 - 26 : ay2 + 40);
+      }
       // the answer, drawn in red over the top
       if (shown) {
         var p = prog == null ? 1 : prog, red = '#d6336c';
@@ -158,43 +165,83 @@
       lines.forEach(function (l) { for (var i = 0; i < l.length - 1; i++) for (var k = 0; k < 10; k++) { var u = k / 10; samples.push([l[i][0] + (l[i + 1][0] - l[i][0]) * u, l[i][1] + (l[i + 1][1] - l[i][1]) * u]); } });
       samples = samples.filter(function (q) { return q[1] >= task.ax.y[0] && q[1] <= task.ax.y[1]; });
       function d(a, b) { return Math.hypot((X(a[0]) - X(b[0])) / s.x, (Y(a[1]) - Y(b[1])) / s.y); }
-      var mine = []; strokes.forEach(function (st2) { mine = mine.concat(st2); });
+      // every stroke filled in every quarter square, so a fast or ruled line counts all the way along
+      var mine = []; strokes.forEach(function (st2) {
+        st2.forEach(function (p, i) {
+          if (i) { var q = st2[i - 1], n = Math.ceil(d(q, p) * 4); for (var k = 1; k < n; k++) mine.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); }
+          mine.push(p);
+        });
+      });
       var html = '';
-      if (task.pts && task.plot) {
-        var ok = task.pts.filter(function (q) { return dots.some(function (p) { return d(p, q) < .8; }); }).length;
-        html += '<p><b>' + ok + ' of ' + task.pts.length + '</b> points plotted right' + (ok < task.pts.length ? ': the red crosses show where they go.' : '.') + '</p>';
+      if (task.pts && (task.plot || dots.length)) {
+        // half a small square, or a little more where the squares are tiny on screen
+        var near = Math.max(.8, 8 / Math.min(s.x, s.y));
+        var ok = task.pts.filter(function (q) { return dots.some(function (p) { return d(p, q) < near; }); }).length;
+        var extra = dots.filter(function (p) { return !task.pts.some(function (q) { return d(p, q) < near; }); }).length;
+        html += '<p><b>' + ok + ' of ' + task.pts.length + '</b> points plotted right' + (ok < task.pts.length ? ': the red crosses show where they go' : '') + (extra ? '. ' + extra + (extra === 1 ? ' cross is' : ' crosses are') + ' in the wrong place' : '') + '.</p>';
       }
       if (mine.length) {
         var avg = mine.reduce(function (a, p) { var best = 1e9; samples.forEach(function (q) { var e = d(p, q); if (e < best) best = e; }); return a + best; }, 0) / mine.length;
         var cover = samples.filter(function (q) { return mine.some(function (p) { return d(p, q) < 1.6; }); }).length / (samples.length || 1);
-        if (task.mark) html += '<p>' + (cover < .7 ? 'Draw it across the whole range the question asks for.' : avg < .6 ? '<b>Spot on</b>: within about half a small square.' : avg < 1.3 ? '<b>Close</b>: about ' + avg.toFixed(1) + ' small squares out on average.' : '<b>Some way off</b>: compare it with the answer in red.') + '</p>';
+        var slack = Math.max(1, 9 / Math.min(s.x, s.y));   // a finger on a small screen gets a little more room
+        if (task.mark) html += '<p>' + (avg >= 1.6 * slack ? '<b>Some way off</b>: compare it with the answer in red.' : cover < .7 ? (task.plot ? 'Draw the line all the way through your points.' : 'Draw it across the whole range the question asks for.') : avg < .6 * slack ? '<b>Spot on</b>.' : avg < 1.3 * slack ? '<b>Close</b>: about ' + avg.toFixed(1) + ' small squares out on average.' : '<b>Some way off</b>: compare it with the answer in red.') + '</p>';
         else html += '<p>' + (cover > .6 && avg < 2.5 ? '<b>Good shape.</b> ' : '') + 'Compare yours with the red sketch: the shape matters, not the exact numbers.</p>';
-      } else if (!(task.pts && task.plot)) html += '<p>Draw on the paper first, then check. Here’s the answer anyway.</p>';
+      } else if (task.plot) html += '<p>Now pick Ruler or Draw and add the ' + (task.ans[0].fit ? 'line of best fit' : 'curve') + '.</p>';
+      else if (!dots.length) html += '<p>Draw on the paper first, then check. Here’s the answer anyway.</p>';
+      else html += '<p>Now join them up: the answer is in red.</p>';
       res.innerHTML = html + '<ul class="gp-notes">' + task.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
       cancelAnimationFrame(raf);
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(); return; }
       var t0 = performance.now();
       (function tick(now) { var p = Math.min(1, (now - t0) / 1100); draw(p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2); if (p < 1) raf = requestAnimationFrame(tick); })(t0);
     }
-    // ---- pencil and crosses
-    var cur = null;
+    // ---- pencil, ruler and crosses
+    var cur = null, held = null;
+    function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }   // right even when the app is drawn smaller
+    function unit(px) { return [UX(px[0]), UY(px[1])]; }
+    // crosses and ruler ends go to the nearest half small square, as exact as an exam asks
+    function snap(px) {
+      var a = task.ax.x, b = task.ax.y, hx = a[2] / a[3] / 2, hy = b[2] / b[3] / 2, p = unit(px);
+      return [Math.min(a[1], Math.max(a[0], a[0] + Math.round((p[0] - a[0]) / hx) * hx)), Math.min(b[1], Math.max(b[0], b[0] + Math.round((p[1] - b[0]) / hy) * hy))];
+    }
     cv.addEventListener('pointerdown', function (e) {
-      if (e.button > 0) return; cv.setPointerCapture(e.pointerId);
-      var p = [UX(e.offsetX), UY(e.offsetY)];
-      if (st.mode === 'plot') { dots.push(p); draw(); return; }
-      cur = [p]; strokes.push(cur); draw();
+      if (e.button > 0 || !e.isPrimary) return; cv.setPointerCapture(e.pointerId);
+      var px = pos(e);
+      if (st.mode === 'plot') {   // press on a cross to move it
+        var hit = -1, best = e.pointerType === 'mouse' ? 8 : 18;
+        dots.forEach(function (p, i) { var m = Math.hypot(X(p[0]) - px[0], Y(p[1]) - px[1]); if (m < best) { best = m; hit = i; } });
+        held = { i: hit, was: hit < 0 ? null : dots[hit], from: px, moved: false };
+        if (hit >= 0) dots.splice(hit, 1);
+        at = hit >= 0 ? held.was : snap(px); draw(); return;
+      }
+      cur = [st.mode === 'ruler' ? snap(px) : unit(px)]; strokes.push(cur); done.push('s'); draw();
     });
     cv.addEventListener('pointermove', function (e) {
+      if (held) { var px = pos(e); if (Math.hypot(px[0] - held.from[0], px[1] - held.from[1]) > 3) held.moved = true; if (held.moved) at = snap(px); draw(); return; }
       if (!cur) return;
-      (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(function (c) { cur.push([UX(c.offsetX), UY(c.offsetY)]); });
+      if (st.mode === 'ruler') { at = snap(pos(e)); cur[1] = at; }
+      else (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(function (c) { cur.push(unit(pos(c))); });
       draw();
     });
-    function end() { cur = null; }
+    function end(e) {
+      if (held) {
+        if (e.type === 'pointercancel') { if (held.was) dots.splice(held.i, 0, held.was); }
+        else { dots.push(at); done.push(held.was ? { from: held.was, to: at } : 'd'); }
+      } else if (cur && st.mode === 'ruler' && (cur.length < 2 || e.type === 'pointercancel')) { strokes.pop(); done.pop(); }
+      cur = held = at = null; draw();
+    }
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    function undo() {
+      var last = done.pop(); if (!last) return;
+      if (last === 's') strokes.pop(); else if (last === 'd') dots.pop(); else { dots.splice(dots.indexOf(last.to), 1); dots.push(last.from); }
+      draw();
+    }
+    function keys(e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); } }
+    document.addEventListener('keydown', keys);
     box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b) return;
-      if (b.dataset.a === 'undo') { if (st.mode === 'plot' && dots.length) dots.pop(); else if (strokes.length) strokes.pop(); else dots.pop(); draw(); }
-      if (b.dataset.a === 'clear') { strokes = []; dots = []; shown = 0; res.innerHTML = ''; draw(); }
+      if (b.dataset.a === 'undo') undo();
+      if (b.dataset.a === 'clear') { strokes = []; dots = []; done = []; shown = 0; res.innerHTML = ''; draw(); }
       if (b.dataset.a === 'check') check();
       if (b.dataset.a === 'next') choose(st.i + 1);
     });
@@ -203,7 +250,8 @@
     function again() { draw(); }
     window.addEventListener('resize', again); cv.addEventListener('fill', again);
     choose(st.i || 0);
-    return function () { window.removeEventListener('resize', again); cancelAnimationFrame(raf); };
+    var mo = new MutationObserver(again); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return function () { mo.disconnect(); document.removeEventListener('keydown', keys); window.removeEventListener('resize', again); cancelAnimationFrame(raf); };
   } });
 
   // ------------------------------------------------------------------ paper templates: printable A4, drawn as lines in a PDF
@@ -269,7 +317,10 @@
   // the page as a list of lines and dots, in millimetres from the top left
   function layout(kind, w, h) {
     var L = [], D = [], m = 10, i, x, y;
-    function grid(step, wt, col) { for (x = m; x <= w - m + .01; x += step) L.push([x, m, x, h - m, wt, col]); for (y = m; y <= h - m + .01; y += step) L.push([m, y, w - m, y, wt, col]); }
+    function grid(step, wt, col) {   // whole squares only, in the middle of the page
+      var gw = Math.floor((w - 2 * m) / step) * step, gh = Math.floor((h - 2 * m) / step) * step, l = (w - gw) / 2, t = (h - gh) / 2;
+      for (x = l; x <= l + gw + .01; x += step) L.push([x, t, x, t + gh, wt, col]); for (y = t; y <= t + gh + .01; y += step) L.push([l, y, l + gw, y, wt, col]);
+    }
     var G = [.55, .72, .62], GL = [.75, .75, .75];
     var cw = Math.floor((w - 2 * m) / 10) * 10, ch = Math.floor((h - 2 * m) / 10) * 10, ox = (w - cw) / 2, oy = (h - ch) / 2;
     function graphPaper() {
@@ -278,7 +329,8 @@
     }
     switch (kind) {
       case 'graph': graphPaper(); break;
-      case 'axes': graphPaper(); var cx = ox + Math.round(cw / 20) * 10, cy = oy + Math.round(ch / 20) * 10; L.push([cx, oy, cx, oy + ch, 1.2, [0, 0, 0]]); L.push([ox, cy, ox + cw, cy, 1.2, [0, 0, 0]]); break;
+      case 'axes':   // an even number of centimetres each way, so the axes are truly in the middle
+        cw = Math.floor(cw / 20) * 20; ch = Math.floor(ch / 20) * 20; ox = (w - cw) / 2; oy = (h - ch) / 2; graphPaper(); var cx = w / 2, cy = h / 2; L.push([cx, oy, cx, oy + ch, 1.2, [0, 0, 0]]); L.push([ox, cy, ox + cw, cy, 1.2, [0, 0, 0]]); break;
       case 'squared5': grid(5, .4, GL); break;
       case 'squared10': grid(10, .5, GL); break;
       case 'lined': case 'wide': case 'cornell':
@@ -319,12 +371,12 @@
     var st = T.load('paper', { kind: 'graph', land: false, pages: 2 });
     box.innerHTML = '<div class="pp"><div class="pp-side"><div class="pp-kinds" role="list">' + PAPERS.map(function (p) { return '<button type="button" class="pp-k" data-k="' + p[0] + '"><span>' + esc(p[1]) + '</span><span class="soft">' + esc(p[2]) + '</span></button>'; }).join('') + '</div>' +
       '<div class="tl-row">' + T.seg('land', [['p', 'Portrait'], ['l', 'Landscape']], st.land ? 'l' : 'p') + '<label class="tl-mini">Pages<input class="pp-n" inputmode="numeric" value="' + st.pages + '"></label></div>' +
-      '<div class="tl-acts"><button type="button" class="tl-go" data-a="pdf">Open the PDF</button></div><p class="soft pp-m" aria-live="polite"></p></div><div class="pp-prev" data-fill="300"></div></div>';
+      '<div class="tl-acts"><button type="button" class="tl-go" data-a="pdf">Open the PDF</button></div><p class="soft pp-m" aria-live="polite"></p><p class="soft pp-h">Print at actual size (100%), not “fit to page”, so the measurements are true.</p></div><div class="pp-prev" data-fill="300"></div></div>';
     var prev = $('.pp-prev', box), msg = $('.pp-m', box);
     function show() {
       $$('.pp-k', box).forEach(function (b) { var on = b.dataset.k === st.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       var plain = st.kind !== 'ptable' && st.kind !== 'formulas';
-      $('.pp-side > .tl-row', box).hidden = !plain;
+      $('.pp-side > .tl-row', box).hidden = !plain; $('.pp-h', box).hidden = !plain; msg.textContent = '';
       if (st.kind === 'ptable') { prev.innerHTML = tableSvg(); if (!T.elements) T.need('ref.js').then(function () { if (st.kind === 'ptable') prev.innerHTML = tableSvg(); }); }
       else if (st.kind === 'formulas') {
         prev.innerHTML = '<p class="soft">Loading…</p>';
@@ -354,6 +406,11 @@
             if (tab) tab.location.href = url; else location.href = url; msg.textContent = '';
           });
       }).catch(function () { if (tab) tab.close(); msg.textContent = 'The PDF couldn’t be made. Try again.'; });
+    });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('pp-n')) $('[data-a=pdf]', box).click(); });
+    box.addEventListener('change', function (e) {
+      if (e.target.classList.contains('pp-n')) { st.pages = e.target.value = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); T.save('paper', st); }
+      if (e.target.name === 's') { st.sets = $$('.pp-sets input:checked', box).map(function (i) { return i.value; }); T.save('paper', st); }
     });
     T.onSeg(box, function (k, v) { if (k === 'land') { st.land = v === 'l'; show(); } });
     show();

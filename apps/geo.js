@@ -5,14 +5,14 @@
   var NAMES = ['Ashby Moor', 'Kelbrook', 'Thornley', 'Hallow End', 'Brindle', 'Westcott', 'Marlow Green', 'Fernside', 'Oakhurst', 'Little Haddon', 'Croxley', 'Saltmere'];
   var RIVERS = ['River Wend', 'River Esk', 'River Lune', 'River Calder', 'River Tove', 'River Brent', 'River Alne'];
   var FEAT = {
-    church: { name: 'place of worship', the: 'the place of worship' },
-    school: { name: 'school', the: 'the school' },
-    pub: { name: 'pub', the: 'the pub' },
+    church: { name: 'place of worship', the: 'the place of worship', also: ['church', 'chapel', 'worship'] },
+    school: { name: 'school', the: 'the school', also: ['Sch'] },
+    pub: { name: 'pub', the: 'the pub', also: ['PH', 'public house'] },
     po: { name: 'post office', the: 'the post office' },
-    parking: { name: 'car park', the: 'the car park' },
-    camp: { name: 'campsite', the: 'the campsite' },
+    parking: { name: 'car park', the: 'the car park', also: ['parking'] },
+    camp: { name: 'campsite', the: 'the campsite', also: ['camp site', 'camping'] },
     view: { name: 'viewpoint', the: 'the viewpoint' },
-    farm: { name: 'farm', the: 'the farm' }
+    farm: { name: 'farm', the: 'the farm', also: ['Fm'] }
   };
   var DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   var DIR_WORD = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' };
@@ -32,11 +32,12 @@
       hills.push({ x: hx, y: hy, h: rand(60, 150), s: rand(.9, 1.6) });
     }
     var north = rand(18, 30), south = rand(32, 55);   // one valley side steeper than the other
-    function dist(x, y) { var best = 1e9; for (var i = 0; i < river.length; i += 2) { var d = Math.hypot(river[i][0] - x, river[i][1] - y); if (d < best) best = d; } return best; }
+    function dist(x, y) { var best = 1e9; for (var i = 0; i < river.length; i++) { var d = Math.hypot(river[i][0] - x, river[i][1] - y); if (d < best) best = d; } return best; }
     function hc(x, y) {
       var d = dist(x, y), side = y > ry(x) ? north : south, bed = 25 + 3.2 * (10 - x);
       var h = bed + side * (1 - Math.exp(-d / 1.6)) * 1.6;
-      hills.forEach(function (k) { h += k.h * Math.exp(-(Math.pow(x - k.x, 2) + Math.pow(y - k.y, 2)) / (2 * k.s * k.s)); });
+      var clear = 1 - Math.exp(-d * d / 1.44);   // hills fade out by the river, so it runs downhill all the way
+      hills.forEach(function (k) { h += clear * k.h * Math.exp(-(Math.pow(x - k.x, 2) + Math.pow(y - k.y, 2)) / (2 * k.s * k.s)); });
       return h;
     }
     // turn and mirror so the river can run any of four ways
@@ -66,7 +67,7 @@
       for (var k = 0; k < 400; k++) {
         var x = near ? near[0] + rand(-spread, spread) : rand(.4, 9.6), y = near ? near[1] + rand(-spread, spread) : rand(.4, 9.6);
         var sq = Math.floor(x) + ',' + Math.floor(y), fx = x % 1, fy = y % 1;
-        if (x < .3 || y < .3 || x > 9.7 || y > 9.7 || used[sq] || fx < .15 || fx > .85 || fy < .15 || fy > .85 || m.nearRiver(x, y, .45) || onRoad(x, y)) continue;
+        if (x < .3 || y < .3 || x > 9.7 || y > 9.7 || used[sq] || (Math.abs(x - village[0]) < .9 && y - village[1] > .1 && y - village[1] < .5) || fx < .15 || fx > .85 || fy < .15 || fy > .85 || m.nearRiver(x, y, .45) || onRoad(x, y)) continue;
         used[sq] = 1; var f = { kind: kind, x: x, y: y }; feats.push(f); return f;
       }
     }
@@ -78,7 +79,8 @@
     ['parking', 'camp', 'farm', 'farm'].forEach(function (k) { place(k); });
     // the viewpoint on the highest hill
     var hi = hills.slice().sort(function (a, b) { return b.h - a.h; })[0];
-    if (hi) { var hp = fwd([hi.x, hi.y]); var sq = Math.floor(hp[0]) + ',' + Math.floor(hp[1]); if (!used[sq]) { used[sq] = 1; feats.push({ kind: 'view', x: hp[0] + .12, y: hp[1] + .12 }); } }
+    if (hi) { var hp = fwd([hi.x, hi.y]); hp = [hp[0] + .12, hp[1] + .12].map(function (v) { return Math.floor(v) + Math.max(.2, Math.min(.8, v - Math.floor(v))); });   // clear of the grid lines
+      var sq = Math.floor(hp[0]) + ',' + Math.floor(hp[1]); if (!used[sq]) { used[sq] = 1; feats.push({ kind: 'view', x: hp[0], y: hp[1] }); } }
     m.feats = feats.filter(Boolean);
     m.tops = hills.map(function (k) { var p = fwd([k.x, k.y]); return { x: p[0], y: p[1], h: Math.round(height(p[0], p[1])) }; }).filter(function (p) { return p.x > .3 && p.x < 9.7 && p.y > .3 && p.y < 9.7; });
     // woods: a few soft blobs away from the village
@@ -116,11 +118,11 @@
       if (lev % 50 === 0) {
         out.thick += d;
         // a height on a few of the thick lines, away from each other and from the symbols
-        for (var s = 0; s < segs.length && out.labels.length < 9; s += 37) {
+        for (var s = 0, mine = 0; s < segs.length && mine < 2 && out.labels.length < 14; s += 7) {
           var p = segs[s];
           if (p[0] < .5 || p[0] > 9.5 || p[1] < .5 || p[1] > 9.5) continue;
           if (taken.some(function (q) { return Math.hypot(q[0] - p[0], q[1] - p[1]) < 2.2; }) || m.feats.some(function (f) { return Math.hypot(f.x - p[0], f.y - p[1]) < .5; }) || m.nearRiver(p[0], p[1], .3)) continue;
-          taken.push(p); out.labels.push({ x: p[0], y: p[1], t: lev }); break;
+          taken.push(p); out.labels.push({ x: p[0], y: p[1], t: lev }); mine++;
         }
       } else out.thin += d;
     }
@@ -191,34 +193,43 @@
     named.forEach(function (a) { named.forEach(function (b) { if (a !== b) { var d = Math.hypot(a.x - b.x, a.y - b.y), br = bearing(a, b), off = Math.abs(((br + 22.5) % 45) - 22.5); if (d > 1.5) pairs.push({ a: a, b: b, d: d, off: off }); } }); });
     var p1 = pick(pairs);
     if (p1) q.push({ k: 'dist', q: 'How far is it in a straight line from ' + FEAT[p1.a.kind].the + ' to ' + FEAT[p1.b.kind].the + '? Answer in kilometres.', want: +p1.d.toFixed(1), hint: 'Each grid square is 1 km across. Measure against the side of a square, or use the scale bar.', mark: [] });
-    var good = pairs.filter(function (p) { return p.off > 8 && p !== p1; });
+    var good = pairs.filter(function (p) { return p.off <= 13 && p !== p1; });   // plainly one of the eight
     var p2 = pick(good.length ? good : pairs);
-    if (p2) q.push({ k: 'dir', q: 'Which direction is ' + FEAT[p2.b.kind].the + ' from ' + FEAT[p2.a.kind].the + '?', want: compass(bearing(p2.a, p2.b)), choices: DIRS.map(function (d) { return [d, d]; }), hint: 'North is the top of the map. Stand on ' + FEAT[p2.a.kind].the + ' and look towards ' + FEAT[p2.b.kind].the + '.', mark: [] });
+    if (p2) q.push({ k: 'dir', q: 'Which direction is ' + FEAT[p2.b.kind].the + ' from ' + FEAT[p2.a.kind].the + '?', want: compass(bearing(p2.a, p2.b)), deg: bearing(p2.a, p2.b), choices: DIRS.map(function (d) { return [d, d]; }), hint: 'North is the top of the map. Stand on ' + FEAT[p2.a.kind].the + ' and look towards ' + FEAT[p2.b.kind].the + '.', mark: [] });
     var hx, hy, tries = 0; do { hx = rand(1, 9); hy = rand(1, 9); } while ((m.nearRiver(hx, hy, .4) || m.feats.some(function (f) { return Math.hypot(f.x - hx, f.y - hy) < .4; })) && tries++ < 100);
     q.push({ k: 'height', q: 'Roughly how high is the land at point H, in metres?', want: Math.round(m.height(hx, hy)), hint: 'The brown contour lines are every 10 m, and the thick ones every 50 m are labelled. Count up or down from a labelled one.', mark: [{ t: 'H', x: hx, y: hy }] });
-    q.push({ k: 'flow', q: 'Which way does the ' + m.riverName + ' flow?', want: compass(bearing({ x: 0, y: 0 }, { x: m.flow[0], y: m.flow[1] })), choices: DIRS.map(function (d) { return [d, d]; }), hint: 'Rivers flow downhill: look at the heights of the contours the river crosses, and follow them down.', mark: [] });
-    // two slopes the same length: one plainly steeper
+    // the way the drawn river runs from end to end (it can sit between two compass points: either will do)
+    var down = bearing({ x: m.river[0][0], y: m.river[0][1] }, { x: m.river[m.river.length - 1][0], y: m.river[m.river.length - 1][1] });
+    q.push({ k: 'flow', q: 'Which way does the ' + m.riverName + ' flow?', want: compass(down), deg: down, choices: DIRS.map(function (d) { return [d, d]; }), hint: 'Rivers flow downhill. Where a contour crosses a river it makes a V that points uphill, so the river flows the other way.', mark: [] });
+    // two slopes the same length: one plainly steeper. No ridge or dip along either.
+    function even(a, b) {
+      var up = 0, down = 0, was = m.height(a.x, a.y);
+      for (var i = 1; i <= 8; i++) { var h = m.height(a.x + (b.x - a.x) * i / 8, a.y + (b.y - a.y) * i / 8); if (h > was + .5) up = 1; if (h < was - .5) down = 1; was = h; }
+      return !(up && down);
+    }
     var best = null;
     for (var t = 0; t < 300; t++) {
       var a = { x: rand(1, 9), y: rand(1, 9) }, ang = rand(0, 6.283), b = { x: a.x + Math.cos(ang) * .8, y: a.y + Math.sin(ang) * .8 };
       var c = { x: rand(1, 9), y: rand(1, 9) }; ang = rand(0, 6.283); var d = { x: c.x + Math.cos(ang) * .8, y: c.y + Math.sin(ang) * .8 };
       if ([a, b, c, d].some(function (p) { return p.x < .5 || p.x > 9.5 || p.y < .5 || p.y > 9.5; }) || Math.hypot(a.x - c.x, a.y - c.y) < 1.8) continue;
       var g1 = Math.abs(m.height(a.x, a.y) - m.height(b.x, b.y)), g2 = Math.abs(m.height(c.x, c.y) - m.height(d.x, d.y));
-      if (Math.min(g1, g2) < 6 || Math.max(g1, g2) / Math.min(g1, g2) < 2.2) continue;
+      if (Math.min(g1, g2) < 6 || Math.max(g1, g2) / Math.min(g1, g2) < 2.2 || !even(a, b) || !even(c, d)) continue;
       best = { a: a, b: b, c: c, d: d, want: g1 > g2 ? 'A' : 'B' }; break;
     }
     if (best) q.push({ k: 'steep', q: 'Which slope is steeper, A or B?', want: best.want, choices: [['A', 'A'], ['B', 'B']], hint: 'Where the contour lines are closer together, the land is steeper.', mark: [{ t: 'A', x: best.a.x, y: best.a.y, to: best.b }, { t: 'B', x: best.c.x, y: best.c.y, to: best.d }] });
     return q;
   }
   function check(q, raw) {
-    var s = String(raw).replace(/[\s,]/g, '');
+    var s = String(raw).replace(/^\s*(about|around|approx\.?|roughly|~)/i, '').replace(/(\d),(\d)(?!\d\d)/g, '$1.$2').replace(/[\s,]/g, '');
     if (q.k === 'four') return s === q.want;
     if (q.k === 'six') {
       if (!/^\d{6}$/.test(s)) return false;
       return Math.abs(+s.slice(0, 3) - +q.want.slice(0, 3)) <= 1 && Math.abs(+s.slice(3) - +q.want.slice(3)) <= 1;
     }
-    if (q.k === 'dist') { var v = parseFloat(s.replace(/km$/i, '')); return isFinite(v) && Math.abs(v - q.want) <= Math.max(.2, q.want * .1); }
-    if (q.k === 'height') { var h = parseFloat(s.replace(/m$/i, '')); return isFinite(h) && Math.abs(h - q.want) <= 10; }
+    if (q.k === 'dist') { s = s.replace(/(kilometres?|kms?)$/i, ''); var v = /(m|metres?)$/i.test(s) ? parseFloat(s) / 1000 : parseFloat(s); return isFinite(v) && Math.abs(v - q.want) <= Math.max(.2, q.want * .1); }
+    if (q.k === 'height') { var h = parseFloat(s.replace(/(m|metres?)$/i, '')); return isFinite(h) && Math.abs(h - q.want) <= 10; }
+    // a direction: one of the eight within 30 degrees of the true one
+    if ((q.k === 'dir' || q.k === 'flow') && DIRS.indexOf(s) >= 0) return s === q.want || Math.abs((DIRS.indexOf(s) * 45 - q.deg + 540) % 360 - 180) <= 30;
     return s === q.want;
   }
 
@@ -254,7 +265,7 @@
       stage.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of ' + qs.length + '</p><p class="vb-q mp-qq">' + esc(q.q) + '</p>' +
         (q.choices ? '<div class="mp-ch' + (q.choices.length === 8 ? ' mp-ch8' : '') + '">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + esc(c[0]) + '">' + (q.k === 'what' ? T.pickKey(i) : '') + esc(c[1]) + '</button>'; }).join('') + '</div>' + T.pickForm(q.k === 'what' ? 'Or type the name or letter' : q.k === 'steep' ? 'Or type A or B' : 'Or type it, like NE') + '<p class="vb-r" aria-live="polite"></p>'
           : '<form class="vb-f"><input class="vb-a" inputmode="' + (q.k === 'four' || q.k === 'six' ? 'numeric' : 'decimal') + '" autocomplete="off" spellcheck="false" aria-label="Your answer" placeholder="' + (q.k === 'dist' ? 'km' : q.k === 'height' ? 'metres' : q.k === 'four' ? '4 figures' : '6 figures') + '"><div class="tl-acts"><button type="submit" class="tl-go">Check</button><button type="button" class="tl-btn" data-a="show">Show me</button></div><p class="vb-r" aria-live="polite"></p></form>');
-      if (q.choices) T.onPick(stage, q.choices.map(function (c) { return q.choices.length === 8 ? [c[0], DIR_WORD[c[0]]] : c; }), { letters: q.k === 'what', near: q.k === 'what' }, function (i) { answer(q.choices[i][0]); });
+      if (q.choices) T.onPick(stage, q.choices.map(function (c) { return q.choices.length === 8 ? [c[0], DIR_WORD[c[0]]] : c.concat(q.k === 'what' ? FEAT[c[0]].also || [] : []); }), { letters: q.k === 'what', near: q.k === 'what' }, function (i) { answer(q.choices[i][0]); });
       var a = $('.vb-a', stage); if (a && !matchMedia('(hover: none)').matches) a.focus();
     }
     function said(q) { return q.k === 'dist' ? q.want + ' km' : q.k === 'height' ? 'about ' + q.want + ' m' : q.k === 'what' ? 'the ' + FEAT[q.want].name : q.choices && q.choices.length === 8 ? q.want + ' (' + DIR_WORD[q.want] + ')' : q.want; }
@@ -265,7 +276,7 @@
       res.dataset.done = 1; if (ok) right++;
       res.innerHTML = (ok ? 'Right' + (q.k === 'dist' || q.k === 'height' ? ': it’s ' + esc(said(q)) : '') + '.' : 'It’s <b>' + esc(said(q)) + '</b>.') + ' <span class="soft">' + esc(q.hint) + '</span>' +
         '<span class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></span>';
-      $$('[data-c], .vb-a, button[type=submit], [data-a=show]', stage).forEach(function (b) { b.disabled = true; if (b.dataset.c === q.want) b.classList.add('on'); });
+      $$('[data-c], .vb-a, button[type=submit], [data-a=show]', stage).forEach(function (b) { b.disabled = true; if (b.dataset.c === (ok ? String(v) : q.want)) b.classList.add('on'); });
       var row = $('.vb-f > .tl-acts', stage); if (row) row.remove(); // Next takes its place
       T.pickDone(stage);
     }

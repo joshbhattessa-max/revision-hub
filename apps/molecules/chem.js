@@ -407,7 +407,8 @@ window.JBR_CHEM = (function () {
     ['ozone', '[O-][O+]=O'], ['hydrogen chloride', 'Cl'], ['hydrochloric acid', 'Cl'], ['hydrogen bromide', 'Br'], ['hydrogen fluoride', 'F'], ['hydrogen iodide', 'I'],
     ['hydrogen sulfide', 'S'], ['sulfur dioxide', 'O=S=O'], ['sulfur trioxide', 'O=S(=O)=O'], ['hydrogen peroxide', 'OO'],
     ['nitric acid', 'O[N+](=O)[O-]'], ['sulfuric acid', 'OS(=O)(=O)O'], ['phosphoric acid', 'OP(=O)(O)O'], ['nitrogen monoxide', '[N]=O'],
-    ['silane', '[SiH4]'], ['phosphine', 'P'], ['boron trifluoride', 'FB(F)F'], ['carbon tetrachloride', 'ClC(Cl)(Cl)Cl'],
+    ['nitrogen dioxide', '[O-][N+]=O'], ['dinitrogen monoxide', 'N#[N+][O-]'], ['phosphorus trichloride', 'ClP(Cl)Cl'], ['phosphorus pentachloride', 'ClP(Cl)(Cl)(Cl)Cl'],
+    ['sulfur hexafluoride', 'FS(F)(F)(F)(F)F'], ['silicon tetrachloride', 'Cl[Si](Cl)(Cl)Cl'], ['carbon disulfide', 'S=C=S'], ['silane', '[SiH4]'], ['phosphine', 'P'], ['boron trifluoride', 'FB(F)F'], ['carbon tetrachloride', 'ClC(Cl)(Cl)Cl'],
     ['glucose', 'OCC1OC(O)C(O)C(O)C1O'], ['fructose', 'OCC1(O)OCC(O)C(O)C1O'], ['urea', 'NC(N)=O'],
     ['benzene', 'c1ccccc1'], ['phenol', 'Oc1ccccc1'], ['toluene', 'Cc1ccccc1'], ['methylbenzene', 'Cc1ccccc1'],
     ['aspirin', 'CC(=O)Oc1ccccc1C(=O)O'], ['paracetamol', 'CC(=O)Nc1ccc(O)cc1'], ['caffeine', 'Cn1cnc2c1C(=O)N(C)C(=O)N2C'], ['ibuprofen', 'CC(C)Cc1ccc(cc1)C(C)C(=O)O'],
@@ -498,17 +499,228 @@ window.JBR_CHEM = (function () {
     return text(counts(m)) + ':' + lab.slice().sort().join('');
   }
 
-  // what a typed thing is: a list of {name, m} (or a formula only)
+  // ------------------------------------------------------------------ ions and ionic compounds (no molecules to draw)
+  // name, symbol, charge
+  var CATIONS = [['lithium', 'Li', 1], ['sodium', 'Na', 1], ['potassium', 'K', 1], ['silver', 'Ag', 1], ['ammonium', 'NH4', 1], ['magnesium', 'Mg', 2], ['calcium', 'Ca', 2], ['barium', 'Ba', 2], ['zinc', 'Zn', 2],
+    ['copper(II)', 'Cu', 2], ['iron(III)', 'Fe', 3], ['iron(II)', 'Fe', 2], ['lead(II)', 'Pb', 2], ['aluminium', 'Al', 3], ['copper(I)', 'Cu', 1]];
+  var ANIONS = [['chloride', 'Cl', 1], ['bromide', 'Br', 1], ['iodide', 'I', 1], ['fluoride', 'F', 1], ['oxide', 'O', 2], ['sulfide', 'S', 2], ['hydroxide', 'OH', 1], ['nitrate', 'NO3', 1],
+    ['sulfate', 'SO4', 2], ['carbonate', 'CO3', 2], ['hydrogencarbonate', 'HCO3', 1], ['phosphate', 'PO4', 3], ['nitride', 'N', 3], ['manganate(VII)', 'MnO4', 1], ['sulfite', 'SO3', 2], ['nitrite', 'NO2', 1], ['ethanoate', 'CH3COO', 1], ['hydride', 'H', 1]];
+  var METAL = /^(Li|Be|Na|Mg|Al|K|Ca|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Rb|Sr|Y|Zr|Nb|Mo|Ag|Cd|In|Sn|Sb|Cs|Ba|La|W|Pt|Au|Hg|Pb|Bi|U)$/;
+  var SUPS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  function chargeText(n, sign) { return (n > 1 ? SUPS[n] : '') + (sign > 0 ? '⁺' : '⁻'); }
+  function ionic(c, a) {
+    var g = gcd(c[2], a[2]), nc = a[2] / g, na = c[2] / g;
+    function part(sym, n) { return n === 1 ? sym : (/^[A-Z][a-z]?$/.test(sym) ? sym : '(' + sym + ')') + n; }
+    var f = part(c[1], nc) + part(a[1], na);
+    if (a[1] === 'CH3COO') f = na > 1 ? '(CH3COO)' + na + c[1] : 'CH3COO' + c[1];
+    return { name: c[0] + ' ' + a[0], f: f, c: c, a: a, nc: nc, na: na };
+  }
+  var IONIC = [];
+  CATIONS.forEach(function (c) { ANIONS.forEach(function (a) { IONIC.push(ionic(c, a)); }); });
+  function ionicInfo(x, lead) {
+    var ions = [x.c, x.a].map(function (i, k) { var n = k ? x.na : x.nc; return (n > 1 ? n + ' ' : '') + i[1] + chargeText(i[2], k ? -1 : 1); });
+    return { kind: 'info', title: cap1(x.name), fText: x.f, f: readFormula(x.f), note: lead,
+      text: 'Ionic, so it isn’t a molecule and there’s nothing to draw. It’s a giant lattice of ions. The formula gives the ratio: ' + ions.join(' to ') + '.' };
+  }
+  function cap1(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+  function note(title, f, text) { return { kind: 'info', title: title, fText: f, f: f ? readFormula(f) : null, text: text }; }
+  var GIANT = 'Giant covalent, not a molecule: the covalent bonds carry on through the whole structure.';
+  var MIX = 'A mixture, so it has no single formula.';
+  var INFO = {
+    diamond: note('Diamond', 'C', GIANT + ' Each carbon atom bonds to four others.'),
+    graphite: note('Graphite', 'C', GIANT + ' Each carbon atom bonds to three others, in layers of hexagons.'),
+    graphene: note('Graphene', 'C', GIANT + ' It is a single layer of graphite.'),
+    carbon: note('Carbon', 'C', 'On its own, carbon forms giant covalent structures such as diamond and graphite.'),
+    silicon: note('Silicon', 'Si', GIANT),
+    'silicon dioxide': note('Silicon dioxide', 'SiO2', GIANT + ' Each silicon bonds to four oxygens, each oxygen to two silicons.'),
+    sulfur: note('Sulfur', 'S8', 'Sulfur exists as rings of eight atoms.'),
+    phosphorus: note('Phosphorus', 'P4', 'White phosphorus exists as molecules of four atoms.'),
+    air: note('Air', '', MIX + ' Mostly nitrogen (N2) and oxygen (O2).'),
+    petrol: note('Petrol', '', MIX + ' Mostly alkanes. Try octane.'),
+    'crude oil': note('Crude oil', '', MIX + ' Mostly alkanes.'),
+    paraffin: note('Paraffin', '', MIX + ' A mixture of alkanes.'),
+    starch: note('Starch', '', 'A natural polymer made from many glucose units. Try glucose.'),
+    cellulose: note('Cellulose', '', 'A natural polymer made from many glucose units. Try glucose.'),
+    protein: note('Protein', '', 'A natural polymer made from amino acids. Try glycine.'),
+    dna: note('DNA', '', 'A natural polymer made from nucleotides, too big to draw here.'),
+    rust: note('Rust', 'Fe2O3', 'Hydrated iron(III) oxide. It is ionic, so there’s no molecule to draw.')
+  };
+  [['helium', 'He'], ['neon', 'Ne'], ['argon', 'Ar'], ['krypton', 'Kr'], ['xenon', 'Xe']].forEach(function (x) { INFO[x[0]] = note(cap1(x[0]), x[1], 'A noble gas. It exists as single atoms, so there are no bonds to draw.'); });
+  [['lithium', 'Li'], ['sodium', 'Na'], ['potassium', 'K'], ['magnesium', 'Mg'], ['calcium', 'Ca'], ['aluminium', 'Al'], ['iron', 'Fe'], ['copper', 'Cu'], ['zinc', 'Zn'], ['silver', 'Ag'], ['gold', 'Au'], ['lead', 'Pb'], ['tin', 'Sn'], ['nickel', 'Ni']]
+    .forEach(function (x) { INFO[x[0]] = note(cap1(x[0]), x[1], 'A metal: a giant lattice of positive ions in a sea of delocalised electrons. There’s no molecule to draw.'); });
+  // everyday names: what they stand for
+  var ALIAS = {
+    salt: 'sodium chloride', 'table salt': 'sodium chloride', 'common salt': 'sodium chloride', limestone: 'calcium carbonate', chalk: 'calcium carbonate', marble: 'calcium carbonate',
+    quicklime: 'calcium oxide', 'slaked lime': 'calcium hydroxide', limewater: 'calcium hydroxide', 'baking soda': 'sodium hydrogencarbonate', 'bicarbonate of soda': 'sodium hydrogencarbonate',
+    'caustic soda': 'sodium hydroxide', 'iron oxide': 'iron(III) oxide|iron(II) oxide', 'copper oxide': 'copper(II) oxide|copper(I) oxide', 'iron chloride': 'iron(III) chloride|iron(II) chloride',
+    'potassium permanganate': 'potassium manganate(vii)', 'potassium manganate': 'potassium manganate(vii)',
+    sand: 'silicon dioxide', silica: 'silicon dioxide', 'marsh gas': 'methane', 'natural gas': 'methane', 'wood alcohol': 'methanol', 'grain alcohol': 'ethanol', antifreeze: 'ethane-1,2-diol',
+    'nail polish remover': 'propanone', sugar: 'sucrose', 'laughing gas': 'dinitrogen monoxide', 'nitrogen oxide': 'nitrogen monoxide', 'nitric oxide': 'nitrogen monoxide'
+  };
+  var POLY = {
+    'ethene': ['polyethene', 'polythene', 'polyethylene'], 'propene': ['polypropene', 'polypropylene'], 'chloroethene': ['pvc', 'polychloroethene', 'polyvinylchloride'],
+    'tetrafluoroethene': ['ptfe', 'teflon', 'polytetrafluoroethene'], 'styrene': ['polystyrene'], 'but-2-ene': ['polybut-2-ene'], 'but-1-ene': ['polybut-1-ene', 'polybutene']
+  };
+  var FAMILIES = {
+    alkane: ['methane', 'ethane', 'propane', 'butane'], alkene: ['ethene', 'propene', 'but-1-ene', 'but-2-ene'], alcohol: ['methanol', 'ethanol', 'propan-1-ol', 'butan-1-ol'],
+    'carboxylic acid': ['methanoic acid', 'ethanoic acid', 'propanoic acid', 'butanoic acid'], ester: ['ethyl ethanoate', 'methyl propanoate', 'propyl methanoate'],
+    haloalkane: ['chloromethane', 'bromoethane', '1-chloropropane'], alkyne: ['ethyne', 'propyne'], 'amino acid': ['glycine', 'alanine']
+  };
+
+  // British and American spellings, old-style numbering, missing hyphens
+  function spell(q) {
+    var s = q.toLowerCase().replace(/[‐–—−]/g, '-').replace(/\s+/g, ' ').replace(/[?.!]+$/, '').trim()
+      .replace(/sulph/g, 'sulf').replace(/aluminum/g, 'aluminium').replace(/ (gas|molecule|compound)$/, '').replace(/^(the|a) /, '')
+      .replace(/^(n|cis|trans|e|z)-(?=[a-z0-9])/, '').replace(/hydrogen ?carbonate/g, 'hydrogencarbonate').replace(/bicarbonate$/, 'hydrogencarbonate')
+      .replace(/(iron|copper|lead) \(/g, '$1(');
+    s = s.replace(/(\d) (?=[a-z])/g, '$1-').replace(/(meth|eth|prop|but|pent|hex|hept|oct|non|dec|an|en|yn|a)[ -]?(?=\d)/g, '$1-').replace(/(\d)-?(ol|ene|one|yne)\b/g, '$1-$2')
+      .replace(/(methyl|chloro|bromo|fluoro|iodo)[ -](?=(meth|eth|prop|but|pent|hex|hept|oct)(an|en|yn|yl))/g, '$1');
+    s = s.replace(/^(.*?)(\d)-((?:meth)?)(prop|but|pent|hex|hept|oct)(anol|ene|yne)$/, function (w, pre, n, me, st, end) { return pre + me + st + (end === 'anol' ? 'an-' + n + '-ol' : '-' + n + '-' + end); });
+    return s.replace(/^(meth|eth|prop|but|pent|hex)yl-?(?=[a-z]+anoate$)/, '$1yl ');
+  }
+  // letters to change to get from a to b (a swap counts once)
+  function dist(a, b) {
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  function closeNames(q) {
+    if (q.length < 4 || q.length > 40) return [];
+    var max = q.length < 6 ? 1 : q.length < 11 ? 2 : 3, lib = library(), names = {}, got = [];
+    Object.keys(lib).forEach(function (k) { names[lib[k].name] = 1; if (lib[k].other) names[lib[k].other] = 1; });
+    IONIC.forEach(function (x) { names[x.name] = 1; });
+    [INFO, ALIAS, FAMILIES].forEach(function (o) { Object.keys(o).forEach(function (n) { names[n] = 1; }); });
+    COMMON.forEach(function (c) { names[c[0]] = 1; });
+    var digits = q.replace(/\D/g, '');
+    Object.keys(names).forEach(function (n) {
+      if (Math.abs(n.length - q.length) > max || (digits && n.replace(/\D/g, '') !== digits)) return;
+      var d = dist(q, n); if (d <= max) got.push([d, n]);
+    });
+    got.sort(function (a, b) { return a[0] - b[0] || a[1].length - b[1].length || (a[1] < b[1] ? -1 : 1); });
+    var out = [], seen = {};
+    for (var i = 0; i < got.length && out.length < 4 && got[i][0] <= got[0][0]; i++) {
+      var r = byName(got[i][1]);
+      if (r && !seen[r.title || r.name]) { seen[r.title || r.name] = 1; out.push({ name: got[i][1], m: r.m || null }); }
+    }
+    return out;
+  }
+  // a tidied-up name: something that isn't a molecule, an everyday name, a polymer or a family
+  function byName(s) {
+    var i, x;
+    if (ALIAS[s]) {
+      var to = ALIAS[s].split('|');
+      if (to.length > 1) return { kind: 'many', why: 'which', list: to.map(function (n) { return { name: n, m: null }; }) };
+      var r = byName(to[0]); if (r) { r.note = cap1(s) + ' is ' + (/^(limestone|chalk|marble|sand|natural gas)$/.test(s) ? 'mainly ' : '') + to[0] + '.'; return r; }
+    }
+    if (INFO[s]) return Object.assign({}, INFO[s]);
+    var bare = s.replace(/\((?!i+\))|(\))$/g, '').replace(/^poly\s+/, 'poly');
+    for (var mono in POLY) if (POLY[mono].indexOf(bare) >= 0 || bare === 'poly' + mono) { var p = byName(mono); p.note = 'That’s a polymer, a very long chain. This is its monomer, ' + mono + '.'; return p; }
+    var fam = s.replace(/e?s$/, function (e) { return e === 'es' ? 'e' : ''; });
+    if (FAMILIES[fam]) return { kind: 'many', why: 'family', fam: fam, list: FAMILIES[fam].map(function (n) { var m = fromName(n) || lookupCommon(n); return { name: n, m: m }; }) };
+    for (i = 0; i < IONIC.length; i++) {
+      x = IONIC[i];
+      if (x.name.toLowerCase() === s) return ionicInfo(x);
+    }
+    var two = s.replace(/^(copper|iron|lead) /, '$1(ii) ');
+    for (i = 0; two !== s && i < IONIC.length; i++) if (IONIC[i].name.toLowerCase() === two) return ionicInfo(IONIC[i]);
+    // an ion by its name
+    var ion = s.replace(/ ion$/, ''), all = CATIONS.concat(ANIONS);
+    for (i = 0; i < all.length; i++) if (all[i][0].toLowerCase() === ion) return ionInfo(all[i], i < CATIONS.length ? 1 : -1);
+    var mn = /[a-z]{3}/.test(s) ? fromName(s) : null;
+    var com = lookupCommon(s), m = com || mn;
+    if (m) return { kind: 'one', m: m, name: (library()[key(m)] || {}).name || s };
+    return null;
+  }
+  function ionInfo(i, sign) {
+    var ex = IONIC.filter(function (x) { return (sign > 0 ? x.c : x.a) === i; })[0], pref = IONIC.filter(function (x) { return sign > 0 ? x.c === i && x.a[1] === 'Cl' : x.a === i && x.c[1] === 'Na'; })[0] || ex;
+    return { kind: 'info', title: cap1(i[0]) + ' ion', fText: i[1], charge: chargeText(i[2], sign), f: readFormula(i[1]),
+      text: 'An ion with a charge of ' + i[2] + (sign > 0 ? '+' : '−') + '. It joins ions of the opposite charge in ionic compounds, such as ' + pref.name + ', ' + pref.f + '.' };
+  }
+  // CO3 2-, CO32-, CO3^2-, SO₄²⁻, Na+, Mg2+
+  function readIon(raw) {
+    var t = raw.replace(/[₀-₉]/g, function (d) { return String(d.charCodeAt(0) - 8320); })
+      .replace(/[⁰¹²³⁴-⁹]/g, function (d) { return '^' + SUPS.indexOf(d); }).replace(/⁺/g, '+').replace(/[⁻−–]/g, '-').replace(/[\s^{}\[\]]|\)$|^\(/g, '').toLowerCase();
+    var m = /^([a-z0-9]+?)(?:(\d?)([+-])|([+-])(\d))?$/.exec(t); if (!m) return null;
+    var sign = (m[3] || m[4]) === '+' ? 1 : (m[3] || m[4]) === '-' ? -1 : 0, all = CATIONS.concat(ANIONS), i;
+    for (i = 0; i < all.length; i++) {
+      var a = all[i], s = i < CATIONS.length ? 1 : -1, sym = a[1].toLowerCase(), n = a[2] > 1 ? String(a[2]) : '';
+      if (!sign) { if (t === sym && /^(nh4|oh|so4|co3|no3|po4|hco3|mno4)$/.test(sym)) return ionInfo(a, s); continue; }
+      if (sign !== s) continue;
+      var bodies = [sym + n, sym + (m[5] ? '' : n)];
+      var whole = m[3] ? m[1] + m[2] : m[1];
+      if (m[5] ? m[1] === sym && m[5] === String(a[2]) : bodies.indexOf(whole) >= 0 || (a[2] === 1 && whole === sym)) return ionInfo(a, s);
+    }
+    return sign ? { kind: 'none', why: 'I only know the common ions, such as Na+, Cl- or SO4 2-' } : null;
+  }
+  // h2o, c2h5oh, nacl: put the capitals back
+  function recase(s) {
+    var two = ['cl', 'br', 'si'], one = 'chonspfikb', more = ['na', 'mg', 'al', 'ca', 'cu', 'fe', 'zn', 'li', 'ba', 'ag', 'pb', 'mn', 'he', 'ne', 'ar'];
+    function C(x) { return x[0].toUpperCase() + x.slice(1); }
+    function go(i) {
+      if (i >= s.length) return '';
+      var c = s[i], pair = s.substr(i, 2), r;
+      if (!/[a-z]/.test(c)) { r = go(i + 1); return r == null ? null : c + r; }
+      if (two.indexOf(pair) >= 0 && (r = go(i + 2)) != null) return C(pair) + r;
+      if (one.indexOf(c) >= 0 && (r = go(i + 1)) != null) return C(c) + r;
+      if (more.indexOf(pair) >= 0 && (r = go(i + 2)) != null) return C(pair) + r;
+      return null;
+    }
+    return go(0);
+  }
+  // a formula with a metal or ammonium in it is ionic
+  function ionicFormula(raw) {
+    var f = readFormula(raw); if (!f) return null;
+    var els = Object.keys(f), t = text(f), i;
+    var water = /[·.*]\s*(\d*)H2O$/.exec(raw);
+    var base = water ? readFormula(raw.slice(0, water.index)) : f;
+    if (!base) return null;
+    for (i = 0; i < IONIC.length; i++) if (text(readFormula(IONIC[i].f)) === text(base) && (els.some(function (e) { return METAL.test(e); }) || /NH4/.test(raw))) {
+      var x = ionicInfo(IONIC[i]);
+      if (water) { x.title = 'Hydrated ' + IONIC[i].name; x.f = f; x.fText = raw; x.text = 'Ionic, with water of crystallisation: ' + (water[1] || 1) + ' H2O for each ' + IONIC[i].f + '. There’s no molecule to draw.'; }
+      return x;
+    }
+    if (els.some(function (e) { return METAL.test(e); })) {
+      if (els.length === 1) { for (var n in INFO) if (INFO[n].fText === t) return Object.assign({}, INFO[n]); }
+      return { kind: 'info', title: els.length === 1 ? cap1(NAMES[t] || t) : '', fText: raw, f: f, text: 'This has a metal in it, so it’s ionic (or a metal compound), not a molecule. There’s nothing to draw.' };
+    }
+    return null;
+  }
+
+  // what a typed thing is: a molecule, a list to pick from, something that isn't a molecule, or a formula only
   function find(q) {
     var raw = String(q || '').trim(); if (!raw) return null;
+    raw = raw.replace(/[₀-₉]/g, function (d) { return String(d.charCodeAt(0) - 8320); });
+    var ion = /[+\-⁺⁻−–^⁰¹²³⁴-⁹]\s*\d?\)?$|^(nh4|oh|so4|co3|no3|po4|hco3|mno4)$/i.test(raw) ? readIon(raw) : null;
+    if (ion) return ion;
+    var el = { H: 'hydrogen', O: 'oxygen', N: 'nitrogen', F: 'fluorine', Cl: 'chlorine', Br: 'bromine', I: 'iodine', C: 'carbon', S: 'sulfur', P: 'phosphorus', Si: 'silicon', He: 'helium', Ne: 'neon', Ar: 'argon', Kr: 'krypton', Xe: 'xenon', SiO2: 'silicon dioxide' }[raw];
+    if (el) { var re = byName(el); if (re.kind === 'one') re.note = cap1(el) + ' goes round in pairs.'; return re; }
+    var low = raw.toLowerCase().replace(/\s+/g, ' '), s = spell(raw), named = byName(ALIAS[low] ? low : s);
+    if (named) { named.typed = raw; return named; }
+    // lower-case (or all-capital) formulas
+    if (/^[a-z0-9()·.]+$/.test(raw) || /^[A-Z0-9()]*(CL|NA|BR|MG|CA)[A-Z0-9()]*$/.test(raw)) {
+      var rc = recase(raw.toLowerCase());
+      if (rc && rc !== raw && (/\d/.test(rc) || ionicFormula(rc) || /^(HCl|HBr|CO|NO)$/.test(rc))) raw = rc;
+    }
+    var ic = ionicFormula(raw); if (ic) return ic;
+    // C2H5COOH, CH3COOC2H5: spell the alkyl group out
+    if (/COO|CHO/.test(raw)) raw = raw.replace(/C([2-4])H([579])/g, function (w, n, h, at) { return +h !== 2 * n + 1 ? w : at === 0 ? 'CH3' + new Array(+n).join('CH2') : new Array(+n).join('CH2') + 'CH3'; });
+    var r = findMolecule(raw);
+    if (r && r.kind !== 'none') return r;
+    var near = closeNames(s);
+    if (near.length) return { kind: 'many', why: 'typo', list: near };
+    return r;
+  }
+
+  // a name, formula, condensed formula or SMILES
+  function findMolecule(raw) {
     var low = raw.toLowerCase().replace(/\s+/g, ' ');
-    var lib = library(), hit = null;
-    // a common name
-    for (var k = 0; k < COMMON.length; k++) if (COMMON[k][0] === low) { var m1 = fromSmiles(COMMON[k][1]); return { kind: 'one', m: m1, name: (lib[key(m1)] || {}).name || COMMON[k][0], typed: raw }; }
-    // a systematic name
-    var mn = /[a-z]{3}/.test(raw) ? fromName(low) : null;
-    if (mn) return { kind: 'one', m: mn, name: (lib[key(mn)] || {}).name || low, typed: raw };
-    if (/^[a-z ,\-0-9()]+$/.test(low) && /[a-z]{4}/.test(low) && !/^[A-Z]/.test(raw)) {
+    var lib = library();
+    if (/^[a-z ,\-0-9()]+$/i.test(low) && /[a-z]{4}/.test(low) && !/[A-Z].*[A-Z]|\d[A-Z]/.test(raw)) {
       // close names in the list
       var near = Object.keys(lib).map(function (k2) { return lib[k2]; }).filter(function (e) { return e.name.indexOf(low) >= 0 || (e.other && e.other.indexOf(low) >= 0); }).slice(0, 12);
       if (near.length === 1) return { kind: 'one', m: near[0].m, name: near[0].name };
@@ -527,7 +739,7 @@ window.JBR_CHEM = (function () {
     if (f) return { kind: 'formula', f: f, typed: raw };
     // SMILES
     try { var ms = fromSmiles(raw); if (ms.atoms.length) return { kind: 'one', m: ms, name: (lib[key(ms)] || {}).name || null, typed: raw }; } catch (e) { /* not SMILES */ }
-    return { kind: 'none', why: cerr ? cerr.message : null };
+    return { kind: 'none', why: cerr && /^[A-Z(]/.test(raw) && /[CHO]/.test(raw) && !/[a-z]{3}/.test(raw) ? cerr.message : null };
   }
   function condensedOk(s) { try { return !!fromCondensed(s); } catch (e) { return false; } }
   function nameOf(m) { var e = library()[key(m)]; return e ? e.name : null; }
@@ -559,10 +771,10 @@ window.JBR_CHEM = (function () {
         else if (dO && n[i].some(function (x) { return /^(Cl|Br)$/.test(m.atoms[x.to].el); })) has('acyl chloride');
         else if (dO) has(hOf(m, i) >= 1 || n[i].filter(function (x) { return m.atoms[x.to].el === 'C'; }).length < 2 ? 'aldehyde' : 'ketone');
         else {
-          if (sO.some(function (o) { return hOf(m, o) === 1; })) has('alcohol');
+          if (sO.some(function (o) { return hOf(m, o) === 1; })) has(benzeneLike(m) && rings(m).some(function (r) { return r.indexOf(i) >= 0; }) ? 'phenol' : 'alcohol');
           if (sO.some(function (o) { return n[o].length === 2 && n[o].every(function (y) { return m.atoms[y.to].el === 'C' && !n[y.to].some(function (z) { return z.o === 2 && m.atoms[z.to].el === 'O'; }); }); })) has('ether');
           if (N1 && n[i].some(function (x) { return m.atoms[x.to].el === 'N' && n[x.to].every(function (y) { return m.atoms[y.to].el === 'C' && !n[y.to].some(function (z) { return m.atoms[z.to].el === 'O' && z.o === 2; }); }); })) has('amine');
-          if (hal) has('haloalkane');
+          if (hal && !n[i].some(function (x) { return x.o > 1; })) has('haloalkane');
           if (nTriple) has('nitrile');
         }
       }
@@ -574,6 +786,12 @@ window.JBR_CHEM = (function () {
     return out;
   }
   var GENERAL = { alkane: 'CₙH₂ₙ₊₂', alkene: 'CₙH₂ₙ', cycloalkane: 'CₙH₂ₙ', alkyne: 'CₙH₂ₙ₋₂', alcohol: 'CₙH₂ₙ₊₁OH', 'carboxylic acid': 'CₙH₂ₙ₊₁COOH', haloalkane: 'CₙH₂ₙ₊₁X', aldehyde: 'CₙH₂ₙ₊₁CHO', ketone: 'CₙH₂ₙO', ester: 'CₙH₂ₙO₂', amine: 'CₙH₂ₙ₊₁NH₂' };
+  // does the general formula hold for this one? (not for diols, dienes and the like)
+  function fitsGeneral(f, c) {
+    var n = c.C, H = c.H || 0, O = c.O || 0, X = (c.F || 0) + (c.Cl || 0) + (c.Br || 0) + (c.I || 0), N = c.N || 0;
+    var want = { alkane: [2 * n + 2, 0], alkene: [2 * n, 0], cycloalkane: [2 * n, 0], alkyne: [2 * n - 2, 0], alcohol: [2 * n + 2, 1], 'carboxylic acid': [2 * n, 2], haloalkane: [2 * n + 1, 0], aldehyde: [2 * n, 1], ketone: [2 * n, 1], ester: [2 * n, 2], amine: [2 * n + 3, 0] }[f];
+    return !!want && H === want[0] && O === want[1] && X === (f === 'haloalkane' ? 1 : 0) && N === (f === 'amine' ? 1 : 0);
+  }
   function benzeneLike(m) { var r = rings(m); return r.some(function (ring) { if (ring.length !== 6) return false; var d = 0; m.bonds.forEach(function (b) { if (b.o === 2 && ring.indexOf(b.a) >= 0 && ring.indexOf(b.b) >= 0) d++; }); return d === 3; }); }
   function cyclic(m) { return m.bonds.length >= m.atoms.length - parts(m).length + 1; }
 
@@ -653,6 +871,27 @@ window.JBR_CHEM = (function () {
       return line(p2, from, sideOn);
     }
     function group(i) { return m.atoms[i].el + H(i); }
+    // esters are written acid part first: CH3CH2COOCH3
+    function esterText() {
+      var found = null, count = 0;
+      m.atoms.forEach(function (a, c) {
+        if (a.el !== 'C') return;
+        var dO = n[c].filter(function (x) { return x.o === 2 && m.atoms[x.to].el === 'O'; }), sO = n[c].filter(function (x) { return x.o === 1 && m.atoms[x.to].el === 'O' && n[x.to].length === 2; });
+        if (dO.length === 1 && sO.length === 1) { count++; found = [c, sO[0].to, dO[0].to]; }
+      });
+      if (count !== 1) return '';
+      var c = found[0], o = found[1], rest = n[c].filter(function (x) { return x.to !== o && x.to !== found[2]; });
+      if (rest.length && m.atoms[rest[0].to].el !== 'C') return '';
+      var alc = n[o].filter(function (x) { return x.to !== c; })[0].to;
+      if (m.atoms[alc].el !== 'C') return '';
+      var acid = 'H';
+      if (rest.length) {   // the acid's chain reads towards the COO; leave branched ones alone
+        var out2 = sub(rest[0].to, c), bits = out2.match(/C(H\d?)?((Cl|Br|F|I)\d?)*/g);
+        if (!bits || bits.join('') !== out2) return '';
+        acid = bits.reverse().join('');
+      }
+      return acid + 'COO' + sub(alc, o);
+    }
     function line(p, before) {
       var s = '';
       p.forEach(function (u, k) {
@@ -674,8 +913,8 @@ window.JBR_CHEM = (function () {
       });
       return s;
     }
-    var out = line(path, -1);
-    return { OHCHO: 'HCOOH', OCHO: 'HCOO', CH2O: 'HCHO' }[out] || out.replace(/^OHCHO/, 'HCOO');
+    var out = esterText() || line(path, -1).replace(/^OH/, 'HO');
+    return { HOCHO: 'HCOOH', OCHO: 'HCOO', CH2O: 'HCHO' }[out] || out;
   }
 
   // ------------------------------------------------------------------ laying a molecule out flat
@@ -939,7 +1178,7 @@ window.JBR_CHEM = (function () {
     mol: mol, add: add, bond: bond, clone: clone, nbrs: nbrs, hOf: hOf, overfull: overfull, tidy: tidy, parts: parts,
     counts: counts, order: order, empirical: empirical, text: text, mr: mr, share: share,
     readFormula: readFormula, fromSmiles: fromSmiles, fromCondensed: fromCondensed, fromName: fromName,
-    find: find, nameOf: nameOf, key: key, library: library, family: family, condensed: condensed,
+    find: find, nameOf: nameOf, key: key, library: library, family: family, fitsGeneral: fitsGeneral, condensed: condensed,
     layout: layout, displayed: displayed, build3d: build3d, rings: rings, isNonmetal: isNonmetal
   };
 })();

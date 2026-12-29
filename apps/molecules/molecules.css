@@ -20,14 +20,17 @@
 /* the board, the model and the formulas side by side, filling the window without scrolling (desktop);
    stacked on narrow screens. --lay-h is set by molecules.js to the height left under the question. */
 .mo-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px clamp(24px, 2.6vw, 48px); padding-top: 18px; }
-.mo-tabs { display: none; }
+.mo-seg.mo-tabs, .mo-now { display: none; }
 /* phones and narrow windows: one part at a time (Draw, 3D model, Formulas), filling what's left of the screen */
 @media (max-width: 959px) {
   #page { padding-bottom: 8px !important; }
   .mo .big { display: none; }
   .mo-ex { display: none; }
   .mo-q input, .mo-go { font-size: var(--M) !important; min-height: 44px; }
-  .mo-tabs { display: flex; gap: 0 22px; padding-top: 4px; }
+  .mo-seg.mo-tabs { display: flex; gap: 0 22px; padding-top: 4px; }
+  .mo-now { display: block; font-size: var(--M); letter-spacing: -.03em; padding-top: 6px; }
+  .mo-now:empty { display: none; }
+  .mo-now sub { font-size: .7em; line-height: 0; }
   .mo-tabs button { min-height: 40px; font-size: var(--M); letter-spacing: -.03em; }
   .mo-lay { height: var(--lay-h, 480px); padding-top: 6px; grid-template-rows: minmax(0, 1fr); }
   .mo-lay[data-tab=draw] > :not(.mo-draw), .mo-lay[data-tab=model] > :not(.mo-3d), .mo-lay[data-tab=out] > :not(.mo-out) { display: none; }
@@ -66,6 +69,8 @@
 .mo-board, .mo-stage { position: relative; border: 2px solid var(--fg); height: clamp(280px, 46vh, 500px); }
 .mo-svgb { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .mo-hint { position: absolute; left: 18px; right: 18px; top: 50%; transform: translateY(-50%); text-align: center; color: var(--mid); pointer-events: none; font-size: var(--T); max-width: none !important; }
+.mo-warn { position: absolute; left: 12px; right: 12px; bottom: 8px; text-align: center; color: var(--red); font-size: var(--T); pointer-events: none; max-width: none !important; }
+.mo-warn:empty { display: none; }
 .mo-b { stroke: var(--fg); stroke-width: 2; stroke-linecap: round; }
 .mo-ghost { stroke: var(--mid); stroke-dasharray: 4 4; }
 .mo-l { fill: var(--fg); font-weight: 500; letter-spacing: -.01em; }
@@ -93,7 +98,7 @@
 .mo-eq { padding: 0 .04em; }
 .mo-pics { display: flex; flex-wrap: wrap; gap: 24px 48px; padding-top: 24px; }
 .mo-pics figure { margin: 0; min-width: 0; max-width: 100%; }
-.mo-pics figcaption { color: var(--mid); font-size: var(--s); padding-bottom: 10px; }
+.mo-pics figcaption { color: var(--mid); font-size: var(--s); padding-bottom: 10px; display: flex; align-items: center; gap: 16px; }
 .mo-pic { display: block; max-width: 100%; height: auto; }
 .mo-pic .mo-b { stroke-width: 1.8; }
 .mo-pic text { font-family: var(--f); }

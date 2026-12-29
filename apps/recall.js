@@ -1,7 +1,8 @@
 /* Equation recall: a quantity or equation is named, with the letters it uses, and the equation is typed from memory.
    The equations are the Equations app's own (equations.js). What is typed is checked as maths, not as text: values
    that make the real equation true must make the typed one true, and changing any one letter must make it false. So
-   any order, either side first and any correct rearrangement are all accepted. */
+   any order, either side first and any correct rearrangement are all accepted, in letters or in words
+   (force = mass x acceleration). Ones missed come back first next time. */
 (function (T) {
   'use strict';
   var esc = T.esc, $ = T.$, $$ = T.$$;
@@ -40,13 +41,43 @@
     });
     return list.sort(function (x, y) { return y.s.length - x.s.length; });
   }
+  // words for a letter: what it means, and other usual names. A word that could mean two of the letters isn't taken.
+  var SAY = {
+    'gravitational field strength': ['gravity', 'field strength'], 'distance moved along the force': ['distance', 'distance moved'],
+    'perpendicular distance to the pivot': ['distance', 'perpendicular distance'], 'speed': ['velocity'], 'velocity': ['speed'],
+    'final speed': ['final velocity'], 'starting speed': ['initial speed', 'initial velocity', 'starting velocity'],
+    'final velocity': ['final speed'], 'starting velocity': ['initial speed', 'initial velocity', 'starting speed'],
+    'work done': ['work', 'energy', 'energy transferred'], 'energy transferred': ['energy'], 'potential difference': ['voltage', 'pd', 'p.d.'],
+    'kinetic energy': ['energy', 'ke'], 'gravitational potential energy': ['potential energy', 'gpe', 'energy'], 'elastic potential energy': ['potential energy', 'epe', 'energy'],
+    'temperature change': ['change in temperature'], 'specific heat capacity': ['shc'], 'magnetic flux density': ['flux density', 'magnetic field strength'],
+    'relative formula mass': ['formula mass', 'molar mass'], 'amount': ['moles', 'number of moles'], 'area of the cross-section': ['cross-sectional area', 'area'],
+    'curved surface area': ['area'], 'perpendicular height': ['height'], 'slant height': ['length'], 'opposite side': ['opposite'], 'adjacent side': ['adjacent'],
+    'the angle': ['angle'], 'the angle at the centre': ['angle'], 'the angle between them': ['angle'], 'the gradient': ['gradient'], 'the distance': ['distance'],
+    'the radius': ['radius'], 'mass': ['mass'], 'number of particles': ['particles'], 'spring constant': ['constant'], 'pressure': ['pressure'],
+    'wave speed': ['speed', 'velocity'], 'orbital speed': ['speed', 'velocity'], 'radius of the orbit': ['radius'], 'time for one orbit': ['time', 'period', 'time period'], 'depth': ['height']
+  };
+  function noThe(s) { return String(s).toLowerCase().replace(/\bthe\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function phrases(e, ids) {
+    var of = {};
+    ids.forEach(function (id) {
+      var what = e.V[id].what;
+      [what].concat(SAY[what] || []).forEach(function (w) {
+        w = noThe(w);
+        if (w.length < 2) return;
+        if (!(w in of)) of[w] = id; else if (of[w] !== id) of[w] = null;
+      });
+    });
+    return Object.keys(of).filter(function (w) { return of[w]; }).sort(function (a, b) { return b.length - a.length; }).map(function (w) {
+      return { id: of[w], re: new RegExp('^' + w.replace(/[.*+?^$()[\]{}|\\]/g, '\\$&').replace(/[ -]/g, '[\\s-]*') + '(?![a-z])', 'i') };
+    });
+  }
   function has(t, n) { return !!t && (t.o === 'v' && t.n === n || has(t.a, n) || has(t.b, n)); }
   var LIST = T.eqAll.filter(function (e) {
     // no word equations ("percentage change = ...") and nothing that is only there to be read
     return e.L && !e.V._order.some(function (id) { return /^\\(text|%)/.test(e.V[id].tex); });
   }).map(function (e) {
     var ids = e.V._order.filter(function (id) { return has(e.L, id) || has(e.R, id); });
-    return { e: e, id: e.id, name: e.name, sub: e.sub, sec: e.sec, ids: ids, names: names(ids), deg: !!e.more.deg,
+    return { e: e, id: e.id, name: e.name, sub: e.sub, sec: e.sec, ids: ids, names: names(ids), words: phrases(e, ids), deg: !!e.more.deg,
       pi: has(e.L, 'pi') || has(e.R, 'pi'), pm: !!e.more.alt };
   });
 
@@ -57,6 +88,9 @@
       .replace(/\+\s*\/?\s*-|∓/g, '±').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, function (m) { return '^(' + m.replace(/./g, function (c) { return SUP[c]; }) + ')'; })
       .replace(/[₀-₉]/g, function (c) { return '_' + (c.charCodeAt(0) - 8320); })
       .replace(/_\s*[({]\s*(\w+)\s*[)}]/g, '_$1').replace(/[[{]/g, '(').replace(/[\]}]/g, ')')
+      .replace(/\bthe\b/gi, ' ').replace(/\b(multiplied|times)(\s+by)?\b/gi, '*').replace(/\b(divided\s+by|over)\b/gi, '/').replace(/\bequals\b/gi, '=')
+      .replace(/\bplus\b/gi, '+').replace(/\bminus\b/gi, '-').replace(/\bsquared\b/gi, '^2').replace(/\bcubed\b/gi, '^3').replace(/\b(a\s+|one\s+)?half(\s+of)?\b/gi, ' (1/2) ')
+      .replace(/\bsine\b/gi, 'sin').replace(/\bcosine\b/gi, 'cos').replace(/\btangent\b/gi, 'tan')
       .replace(/delta\s+/gi, 'delta').replace(/Δ\s+/g, 'Δ').replace(/square\s*root(\s*of)?/gi, 'sqrt');
   }
   function lex(s, q, inverse) {
@@ -66,12 +100,17 @@
     while (i < s.length) {
       var c = s[i];
       if (/\s/.test(c)) { i++; continue; }
+      // v2 is v squared (p1 and V2 are letters' own names, taken before this)
+      if ((c === '2' || c === '3') && i && /[A-Za-zΔθλρ]/.test(s[i - 1]) && out.length && out[out.length - 1].k === 'v' && !/^\d/.test(s.slice(i + 1))) { push('^', '^', 0); push('n', +c, 1); continue; }
       if (at(/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i)) { push('n', parseFloat(m[0]), m[0].length); continue; }
       if (FRAC[c]) { push('n', FRAC[c], 1); continue; }
       if ('+-*/^()=±√'.indexOf(c) >= 0) { push(c, c, 1); continue; }
       var prob = null;
       q.ids.forEach(function (id) { if (PROB[id] && !prob && at(new RegExp('^' + PROB[id][1], 'i'))) prob = { id: id, len: m[0].length }; });
       if (prob) { push('v', prob.id, prob.len); continue; }
+      var word = null;
+      for (var w = 0; w < q.words.length && !word; w++) if (at(q.words[w].re)) word = { id: q.words[w].id, len: m[0].length };
+      if (word) { push('v', word.id, word.len); continue; }
       // sin^-1 is the inverse
       if (at(/^(sin|cos|tan)\s*\^\s*\(?\s*-\s*1\s*\)?/i)) { push('f', 'a' + m[1].toLowerCase(), m[0].length); continue; }
       var rest = s.slice(i), low = rest.toLowerCase(), f = null;
@@ -249,6 +288,7 @@
     var subs = T.eqSets().filter(function (s) { return LIST.filter(function (q) { return q.sub === s; }).length >= FEWEST; });
     var st = T.load('recall', { sub: 'Physics' });
     if (subs.indexOf(st.sub) < 0) st.sub = subs[0];
+    if (!Array.isArray(st.missed)) st.missed = [];
     box.innerHTML = '<p class="soft">Loading…</p>';
     var stage, qs = [], at = 0, right = 0, missed = [], done = false, slipped = false;
     function shuffled(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
@@ -270,13 +310,17 @@
         if (w > room) k.style.fontSize = (parseFloat(getComputedStyle(k).fontSize) * room / w * .95) + 'px';
       });
     }
-    function start() { qs = shuffled(LIST.filter(function (q) { return q.sub === st.sub; })).slice(0, ROUND); at = 0; right = 0; missed = []; ask(); }
+    // up to half a round is ones missed before
+    function start() {
+      var all = shuffled(LIST.filter(function (q) { return q.sub === st.sub; }));
+      var back = all.filter(function (q) { return st.missed.indexOf(q.id) >= 0; }).slice(0, ROUND / 2);
+      qs = shuffled(back.concat(all.filter(function (q) { return back.indexOf(q) < 0; })).slice(0, ROUND)); at = 0; right = 0; missed = []; ask(); }
     function ask() {
       if (at >= qs.length) return end();
       var q = qs[at]; done = false; slipped = false;
-      var keys = q.ids.map(button).concat(['²', '^', '√', 'π'], q.pm ? ['±'] : []);
+      var keys = q.ids.map(button).concat(['=', '/', '²', '^', '√'], q.pi ? ['π'] : [], q.pm ? ['±'] : []);
       stage.innerHTML = '<div class="rc-ask"><p class="soft vb-n">' + (at + 1) + ' of ' + qs.length + ' · ' + esc(q.sec) + '</p><p class="vb-q rc-q">' + esc(q.name) + '</p>' + legend(q) + '</div>' +
-        '<div class="rc-do"><form class="vb-f" autocomplete="off"><input class="vb-a rc-a" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the equation" placeholder="Type the equation">' +
+        '<div class="rc-do"><form class="vb-f" autocomplete="off"><input class="vb-a rc-a" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the equation" placeholder="Letters or words">' +
         '<div class="rc-keys">' + keys.map(function (k, i) { return '<button type="button" class="rc-k' + (i === q.ids.length ? ' rc-op' : '') + '" data-k="' + esc(k) + '">' + esc(k) + '</button>'; }).join('') + '</div>' +
         '<div class="tl-acts rc-acts"><button type="submit" class="tl-go">Check</button><button type="button" class="tl-btn soft" data-a="show">Show me</button></div></form>' +
         '<div class="vb-r rc-r" aria-live="polite"></div></div>';
@@ -286,6 +330,10 @@
       var q = qs[at], input = $('.rc-a', stage);
       done = true;
       if (ok && !slipped) right++; else missed.push(q);
+      var i = st.missed.indexOf(q.id);
+      if (i >= 0) st.missed.splice(i, 1);
+      if (!ok || slipped) st.missed.push(q.id);
+      T.save('recall', st);
       input.readOnly = true;
       $('.rc-keys', stage).hidden = true; $('.rc-acts', stage).hidden = true;
       $('.rc-r', stage).innerHTML = '<p>' + (ok ? 'Right.' : 'Here it is.') + '</p><div class="rc-eq">' + typeset(q) + '</div>' +
