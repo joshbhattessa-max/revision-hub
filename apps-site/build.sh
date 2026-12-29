@@ -7,7 +7,12 @@ out="${1:?output folder}"
 rm -rf "$out"; mkdir -p "$out"
 cp -r apps "$out/apps"
 cp -r vendor fonts "$out/"
-cp plain.css hub.css fonts.css look.js keys.js plain.js hub.json favicon.svg favicon-32.png favicon-32-dark.png apple-touch-icon.png "$out/"
+cp plain.css hub.css fonts.css look.js keys.js plain.js "$out/"
+cp apps-site/icons/* "$out/"
+# nothing visible names the revision site
+sed -i 's/JB Revision/Apps/g' "$out/plain.js" "$out/plain.css"
+# the subject list the grade calculator needs, with nothing else from the hub's file
+jq '{sites: [.sites[] | {path, name, subject}]}' hub.json > "$out/hub.json"
 cp apps-site/_headers apps-site/_redirects apps-site/robots.txt "$out/"
 # grade boundaries
 for p in $(jq -r '.sites[].path' hub.json); do

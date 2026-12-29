@@ -305,7 +305,7 @@ window.JBR_TOOLS = (function () {
   var subjects = null;
   function sites() {
     if (!subjects) subjects = fetch('/hub.json', { credentials: 'same-origin' }).then(function (r) { return r.json(); })
-      .then(function (j) { return (j.sites || []).filter(function (s) { return s.origin; }); }).catch(function () { subjects = null; return []; });
+      .then(function (j) { return j.sites || []; }).catch(function () { subjects = null; return []; });
     return subjects;
   }
   // a script from a subject site (its data), read once
@@ -404,7 +404,7 @@ window.JBR_TOOLS = (function () {
     awake(false);
     var on = current();
     if (on && on[4]) { location.replace(on[4]); return; }   // an app with a page of its own
-    document.title = on ? on[1] + ' · Apps' : 'Apps · JB Revision';
+    document.title = on ? on[1] + ' · Apps' : 'Apps';
     if (!on && cat()) { location.replace('#/'); return; }   // the groups are gone: every app has a tile of its own
     if (!on) {
       var order = CFG.order.filter(function (id) { return LIST.some(function (x) { return x[0] === id; }); }); CATS.forEach(function (c) { c[2].forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); }); });

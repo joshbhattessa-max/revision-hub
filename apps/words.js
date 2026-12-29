@@ -155,7 +155,7 @@
             y -= 14;
           });
           var n = doc.getPageCount();
-          doc.getPages().forEach(function (p, i) { p.drawText((i + 1) + ' / ' + n, { x: W - M - 30, y: 22, size: 8, font: font, color: grey }); p.drawText('JB Revision', { x: M, y: 22, size: 8, font: font, color: grey }); });
+          doc.getPages().forEach(function (p, i) { p.drawText((i + 1) + ' / ' + n, { x: W - M - 30, y: 22, size: 8, font: font, color: grey }); 0; });
           return doc.save();
         }).then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
       });
