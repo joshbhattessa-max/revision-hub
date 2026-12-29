@@ -358,7 +358,7 @@ window.JBR_TOOLS = (function () {
   var ROOT = { t: 'Apps', href: '/apps/' };
   function catOf(id) { return CATS.filter(function (c) { return c[2].indexOf(id) >= 0; })[0]; }
   function cat() { var m = /^#\/c\/([\w-]+)/.exec(location.hash); return m ? CATS.filter(function (c) { return c[0] === m[1]; })[0] : null; }
-  function own() { var l = $('#logo', app); if (l) { l.href = '/apps/'; l.setAttribute('aria-label', 'Apps'); } }
+  function own() { var l = $('#logo', app); if (l) l.remove(); }
   function tiles(title, list) {   // [name, href, words under it]
     return [el('<h1 class="big"><span class="t">' + esc(title) + '</span></h1>'), el('<div class="ax-tiles">' + list.map(function (x) {
       return '<a class="ax-tile" href="' + x[1] + '"><span class="ax-n">' + esc(x[0]) + '</span><span class="ax-d">' + esc(x[2]) + '</span></a>';
