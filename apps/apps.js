@@ -5,35 +5,7 @@
 window.JBR_TOOLS = (function () {
   'use strict';
   var PL = window.JBR_PLAIN, app = document.getElementById('app');
-  // [id, name, group (its file), what it does, its own page if it has one]
-  var LIST = [
-    ['exam-timer', 'Exam timer', 'time', 'A paper’s real time, with 25% extra if you get it'],
-    ['pomodoro', 'Pomodoro timer', 'time', '25 minutes of work, then a 5 minute break'],
-    ['calculator', 'Scientific calculator', 'maths', 'Desmos’s scientific calculator'],
-    ['practice', 'Graph practice', 'practice', 'Draw the graphs exams ask for, then check against the answer'],
-    ['paper', 'Paper templates', 'practice', 'Graph paper, squared, lined, dotted and more, ready to print'],
-    ['graph', 'Graphs', 'maths', 'Draw lines, curves, points and shading; sliders, roots, turning points and crossings'],
-    ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
-    ['namer', 'Molecule namer', 'chem', 'Name the displayed formula, or find the one with that name'],
-    ['circuits', 'Circuit symbols', 'circuits', 'Name the symbol, or find the one with that name'],
-    ['translate', 'Sentence translator', 'words', 'Short sentences to and from French and Spanish, or a drill of them'],
-    ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
-    ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
-    ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
-    ['molecules', 'Molecules', null, 'Draw a molecule or type its name: formulas and a 3D model', '/apps/molecules/'],
-    ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
-    ['recall', 'Equation recall', 'recall', 'Type each equation from memory'],
-    ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
-    ['glossary', 'Mark scheme glossary', 'glossary', 'What ORA, ECF, OWTTE, M1, A1 and B1 mean in a mark scheme'],
-    ['words', 'Word counter', 'words', 'Words, characters and reading time'],
-    ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs in the main tenses, with a test'],
-    ['listening', 'Listening practice', 'listening', 'A French or Spanish sentence is read out: type what it means in English'],
-    ['vocab', 'Vocab tester', 'words', 'French and Spanish words, or your own list'],
-    ['logic', 'Logic gates', 'cs', 'Fill in truth tables for gates and circuits, or type an expression to see it drawn'],
-    ['trace', 'Trace tables', 'cs', 'Fill in the trace table for a short program'],
-    ['tracer', 'Code tracer', 'cs', 'Step through a short program and watch the variables change'],
-    ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
-  ];
+  var LIST = window.JBR_APPS_LIST.slice(), ALL = LIST.slice(), CFG = { hidden: [], order: [] };
   // the groups the apps page shows first; each opens its apps
   var CATS = [
     ['equations', 'Equations', ['equations', 'calculator']],
@@ -45,6 +17,7 @@ window.JBR_TOOLS = (function () {
     ['cs', 'Computer science', ['logic', 'trace', 'tracer']],
     ['tools', 'Tools', ['grade', 'words', 'glossary']]
   ];
+  var CATS_ALL = CATS.map(function (c) { return [c[0], c[1], c[2].slice()]; });
   var defs = {}, loading = {}, stop = null;
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -434,7 +407,7 @@ window.JBR_TOOLS = (function () {
     document.title = on ? on[1] + ' · Apps' : 'Apps · JB Revision';
     if (!on && cat()) { location.replace('#/'); return; }   // the groups are gone: every app has a tile of its own
     if (!on) {
-      var order = []; CATS.forEach(function (c) { c[2].forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); }); });
+      var order = CFG.order.filter(function (id) { return LIST.some(function (x) { return x[0] === id; }); }); CATS.forEach(function (c) { c[2].forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); }); });
       LIST.forEach(function (x) { if (order.indexOf(x[0]) < 0) order.push(x[0]); });
       PL.frame({ app: app, home: true, key: 'apps', mainCls: 'W ax-page', site: SITE, foots: FOOTS, main: tiles('Apps', order.map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0], x[3]]; })) });
       own();
@@ -461,7 +434,28 @@ window.JBR_TOOLS = (function () {
     if (h && (m[h] || !/^\//.test(location.hash.slice(1)))) history.replaceState(null, '', '#/' + (m[h] || h));
   })();
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
-  render();
+  // Which apps show, and in what order, is set in the main site's admin console (Apps tab) and read from there.
+  var CFG_URL = /^(www\.)?jbrevision\.co\.uk$/.test(location.hostname) ? '/api/apps-config' : 'https://jbrevision.co.uk/api/apps-config';
+  function applyConfig(c) {
+    CFG = { hidden: Array.isArray(c && c.hidden) ? c.hidden : [], order: Array.isArray(c && c.order) ? c.order : [] };
+    LIST = ALL.filter(function (x) { return CFG.hidden.indexOf(x[0]) < 0; });
+    CATS = CATS_ALL.map(function (c) { return [c[0], c[1], c[2].filter(function (id) { return CFG.hidden.indexOf(id) < 0; })]; }).filter(function (c) { return c[2].length; });
+  }
+  var cached = null; try { cached = JSON.parse(localStorage.getItem('jbr-apps-cfg')); } catch (e) {}
+  if (cached) applyConfig(cached);
+  var started = false;
+  function go() { if (!started) { started = true; render(); } }
+  if (cached) go();
+  var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); go(); }, 2500);
+  fetch(CFG_URL, ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+    clearTimeout(timer);
+    if (c) {
+      var was = JSON.stringify(CFG); applyConfig(c);
+      try { localStorage.setItem('jbr-apps-cfg', JSON.stringify(c)); } catch (e) {}
+      if (started && was !== JSON.stringify(CFG)) render(); 
+    }
+    go();
+  }).catch(function () { clearTimeout(timer); go(); });
 
   return { def: def, $: $, $$: $$, esc: esc, el: el, load: load, save: save, chime: chime, audio: audio, clock: clock, countdown: countdown, awake: awake,
     compile: compile, need: need, num: num, seg: seg, onSeg: onSeg, pickKey: pickKey, pickForm: pickForm, pickRead: pickRead, onPick: onPick, pickDone: pickDone, toast: toast, copy: copy, sites: sites, script: script, fact: fact };

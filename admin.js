@@ -111,8 +111,8 @@
   // #accounts/<id>/<action> does it. What was chosen on the way stands small at the left, or in the path at the top.
   // The parts of the page are kept in #keep between frames, so what is wired to them stays.
   var PL = window.JBR_PLAIN, app = document.getElementById('app'), keep = document.getElementById('keep');
-  var TABS = ['accounts', 'replies', 'activity', 'sessions', 'content', 'maintenance', 'usage'], current = null, route = [];
-  var LABEL = { accounts: 'Accounts', replies: 'Replies', activity: 'Activity', sessions: 'Sessions', content: 'Home page', maintenance: 'Site status', usage: 'Visitors' };
+  var TABS = ['accounts', 'replies', 'activity', 'sessions', 'content', 'maintenance', 'usage', 'apps'], current = null, route = [];
+  var LABEL = { accounts: 'Accounts', replies: 'Replies', activity: 'Activity', sessions: 'Sessions', content: 'Home page', maintenance: 'Site status', usage: 'Visitors', apps: 'Apps site' };
   var KEEP = ['.notice', '.top-actions', '.help', '.reqlog'].map(function (s) { return keep.querySelector(s); }), replyN = 0;
   // a section that goes deeper: VIEWS[section](the rest of the address) -> { name, cls, cols, fill(its element) }
   var VIEWS = {};
@@ -163,6 +163,7 @@
     if (name === 'replies') drawReplies();
     if (name === 'maintenance') loadMaintenance();
     if (name === 'usage') loadUsage();
+    if (name === 'apps') loadApps();
   }
   // go to a page from code (after something is done): the address changes and the page follows it
   function open(parts) { var h = hash(parts); if (location.hash === h) show(); else location.hash = h; }
@@ -311,6 +312,36 @@
 
   // ------------------------------------------------------------------ usage statistics
   // only visitors who pressed "Accept all" in the cookie popup are counted, under a random number, never an account
+  // Apps site: which apps show on the tools site, and their order (read by the site from /api/apps-config)
+  var abox = document.getElementById('tab-apps');
+  function loadApps() {
+    abox.innerHTML = '<p class="muted">GET /api/admin/apps …</p>';
+    api('GET', 'apps').then(function (c) {
+      var all = window.JBR_APPS_LIST || [], byId = {}; all.forEach(function (x) { byId[x[0]] = x; });
+      var ids = (c.order || []).filter(function (id) { return byId[id]; });
+      all.forEach(function (x) { if (ids.indexOf(x[0]) < 0) ids.push(x[0]); });
+      var hidden = (c.hidden || []).slice();
+      function draw() {
+        abox.innerHTML = '<h2>apps_site</h2><p>Which apps show on the Apps site, and in what order. Tick = shown. Changes reach the site within a minute of saving.</p>' +
+          '<table border="1" cellpadding="3"><thead><tr><th>shown</th><th>app</th><th>what it does</th><th>move</th></tr></thead><tbody>' +
+          ids.map(function (id, i) { var x = byId[id];
+            return '<tr><td><input type="checkbox" data-i="' + i + '"' + (hidden.indexOf(id) < 0 ? ' checked' : '') + '></td><td>' + esc(x[1]) + '</td><td>' + esc(x[3]) + '</td>' +
+              '<td><button type="button" data-up="' + i + '"' + (i ? '' : ' disabled') + '>up</button> <button type="button" data-dn="' + i + '"' + (i < ids.length - 1 ? '' : ' disabled') + '>down</button></td></tr>'; }).join('') +
+          '</tbody></table><p><button type="button" id="apps-save">PUT /api/admin/apps</button> <button type="button" id="apps-reset">reset</button></p>';
+        Array.prototype.forEach.call(abox.querySelectorAll('input[data-i]'), function (b) { b.addEventListener('change', function () {
+          var id = ids[+b.dataset.i], k = hidden.indexOf(id); if (b.checked) { if (k >= 0) hidden.splice(k, 1); } else if (k < 0) hidden.push(id); }); });
+        function swap(i, j) { var t = ids[i]; ids[i] = ids[j]; ids[j] = t; draw(); }
+        Array.prototype.forEach.call(abox.querySelectorAll('[data-up]'), function (b) { b.addEventListener('click', function () { swap(+b.dataset.up, +b.dataset.up - 1); }); });
+        Array.prototype.forEach.call(abox.querySelectorAll('[data-dn]'), function (b) { b.addEventListener('click', function () { swap(+b.dataset.dn, +b.dataset.dn + 1); }); });
+        abox.querySelector('#apps-reset').addEventListener('click', function () { ids = all.map(function (x) { return x[0]; }); hidden = []; draw(); });
+        abox.querySelector('#apps-save').addEventListener('click', function () {
+          api('PUT', 'apps', { hidden: hidden, order: ids }).then(function () { say('apps saved'); }).catch(function (e) { say(e.message, true); });
+        });
+      }
+      draw();
+    }).catch(function (e) { abox.innerHTML = ''; say(e.message, true); });
+  }
+
   var ubox = document.getElementById('tab-usage'), udays = 30;
   function pageName(p) {
     var parts = p.split(':'), subj = { chemistry: 'Chemistry', biology: 'Biology', physics: 'Physics', maths: 'Maths', geography: 'Geography', 'computer-science': 'Computer Science', spanish: 'Spanish', 'english-language': 'English Language', 'english-literature': 'English Literature', history: 'History', 'religious-studies': 'Religion and Philosophy', pe: 'Sports Science', 'design-technology': 'Design and Technology', french: 'French' };

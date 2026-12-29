@@ -13,6 +13,7 @@
 //   GET    /api/admin/hub    PUT /api/admin/hub {content}    DELETE /api/admin/hub (back to hub.json)
 //   POST   /api/admin/media                  raw image body -> {url}
 //   GET    /api/admin/maintenance    PUT /api/admin/maintenance {on, message}
+//   GET    /api/admin/apps    PUT /api/admin/apps {hidden, order}  which apps the Apps site shows, and their order
 //   GET    /api/admin/takedown       PUT /api/admin/takedown {on}  (stays on until turned off)
 //   GET    /api/admin/sys                     build and runtime details for the console's header and footer
 //   GET    /api/admin/keys    POST /api/admin/keys {label} -> {key} (shown once)    DELETE /api/admin/keys/:id
@@ -235,6 +236,17 @@ export async function onRequest(ctx) {
       until: on && minutes ? Date.now() + minutes * 60000 : null }));
     forgetMaintenance();
     return json(await maintenance(ctx, true));
+  }
+
+  if (route === 'apps' && method === 'GET') {
+    let c = null; try { c = JSON.parse(await env.HUB_KV.get('apps-config')); } catch (e) {}
+    return json({ hidden: (c && c.hidden) || [], order: (c && c.order) || [] });
+  }
+  if (route === 'apps' && method === 'PUT') {
+    const ids = a => Array.isArray(a) ? a.filter(x => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)).slice(0, 100) : [];
+    const c = { hidden: ids(body.hidden), order: ids(body.order) };
+    await env.HUB_KV.put('apps-config', JSON.stringify(c));
+    return json(c);
   }
 
   if (route === 'papers' && method === 'GET') return json(await papersState(env));
