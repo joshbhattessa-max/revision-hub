@@ -99,73 +99,114 @@
     return '<span class="nu' + (cls ? ' ' + cls : '') + '"><span class="nu-n"><span>' + a + '</span><span>' + String(z).replace('-', '−') + '</span></span><span class="nu-s">' + esc(s) + '</span></span>';
   }
 
+  // ------------------------------------------------------------------ the drill: fill in the big numbers, or the missing nucleus
+  var BANK = ['H2 + O2 -> H2O', 'Mg + O2 -> MgO', 'Na + Cl2 -> NaCl', 'Fe + O2 -> Fe2O3', 'Al + O2 -> Al2O3', 'Li + O2 -> Li2O', 'CH4 + O2 -> CO2 + H2O', 'C2H6 + O2 -> CO2 + H2O',
+    'C3H8 + O2 -> CO2 + H2O', 'C2H4 + O2 -> CO2 + H2O', 'Na + H2O -> NaOH + H2', 'K + H2O -> KOH + H2', 'Ca + H2O -> Ca(OH)2 + H2', 'Mg + HCl -> MgCl2 + H2', 'Al + HCl -> AlCl3 + H2',
+    'Zn + HCl -> ZnCl2 + H2', 'CaCO3 + HCl -> CaCl2 + H2O + CO2', 'Na2CO3 + HCl -> NaCl + H2O + CO2', 'NaOH + H2SO4 -> Na2SO4 + H2O', 'Ca(OH)2 + HCl -> CaCl2 + H2O', 'KOH + H2SO4 -> K2SO4 + H2O',
+    'N2 + H2 -> NH3', 'Fe2O3 + CO -> Fe + CO2', 'Fe2O3 + C -> Fe + CO2', 'PbO + C -> Pb + CO2', 'CuO + H2 -> Cu + H2O', 'Al + CuO -> Al2O3 + Cu', 'Cl2 + KBr -> KCl + Br2', 'Cl2 + NaI -> NaCl + I2',
+    'NH3 + O2 -> NO + H2O', 'SO2 + O2 -> SO3', 'C6H12O6 + O2 -> CO2 + H2O', 'C6H12O6 -> C2H5OH + CO2', 'CaCO3 -> CaO + CO2', 'KClO3 -> KCl + O2', 'H2O2 -> H2O + O2',
+    'Pb(NO3)2 + KI -> PbI2 + KNO3', 'AgNO3 + NaCl -> AgCl + NaNO3', 'Mg + CO2 -> MgO + C', 'Al2O3 -> Al + O2', 'NaCl + H2O -> NaOH + H2 + Cl2', 'Fe + Cl2 -> FeCl3'];
+  var DECAYS = [['U', 238, 'alpha'], ['Th', 234, 'beta'], ['Ra', 226, 'alpha'], ['Rn', 222, 'alpha'], ['Po', 210, 'alpha'], ['Pu', 239, 'alpha'], ['Am', 241, 'alpha'], ['Bi', 212, 'alpha'],
+    ['C', 14, 'beta'], ['Sr', 90, 'beta'], ['I', 131, 'beta'], ['Cs', 137, 'beta'], ['K', 40, 'beta'], ['H', 3, 'beta'], ['Co', 60, 'beta'], ['P', 32, 'beta'], ['Pb', 210, 'beta'], ['Tc', 99, 'gamma'], ['Co', 60, 'gamma']];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function question(mode) {
+    var m = mode === 'both' ? (Math.random() < .6 ? 'chem' : 'nuc') : mode;
+    if (m === 'chem') {
+      var s = pick(BANK), p = s.split(' -> '), L = side(p[0]), R = side(p[1]);
+      return { k: 'chem', L: L, R: R, want: balance(L, R).k, src: s };
+    }
+    var d = pick(DECAYS), z = SYM.indexOf(d[0]) + 1, P = PART[d[2]];
+    return { k: 'nuc', sym: d[0], a: d[1], z: z, kind: d[2], ask: d[2] === 'gamma' || Math.random() < .7 ? 'daughter' : 'particle', d: { a: d[1] - P.a, z: z - P.z, s: SYM[z - P.z - 1] }, p: P };
+  }
+  function boxIn(label, cls) { return '<input class="rb-box' + (cls ? ' ' + cls : '') + '" inputmode="' + (cls === 'rb-sym' ? 'text' : 'numeric') + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + esc(label) + '">'; }
+
   T.def('balancer', { open: function (box) {
-    var st = T.load('balancer', { mode: 'chem', eq: 'CH4 + O2 -> CO2 + H2O', nuc: 'U-238', kind: 'alpha' });
-    box.innerHTML = '<div class="tl-row">' + T.seg('mode', [['chem', 'Chemical'], ['nuc', 'Nuclear']], st.mode) + '</div>' +
-      '<div class="rb-chem"><input class="tl-search rb-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Equation" placeholder="e.g. Fe + O2 -> Fe2O3"><p class="cj-common soft rb-ex"></p></div>' +
-      '<div class="rb-nuc"><div class="tl-row"><input class="tl-search rb-nin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nucleus" placeholder="e.g. U-238 or carbon-14"></div><div class="tl-row">' +
-      T.seg('kind', [['alpha', 'Alpha decay'], ['beta', 'Beta decay'], ['gamma', 'Gamma emission'], ['neutron', 'Neutron emission']], st.kind) + '</div></div>' +
-      '<div class="rb-out" aria-live="polite"></div>';
-    var out = $('.rb-out', box), inp = $('.rb-in', box), nin = $('.rb-nin', box);
-    var EX = ['CH4 + O2 -> CO2 + H2O', 'Fe + O2 -> Fe2O3', 'Na + H2O -> NaOH + H2', 'C3H8 + O2 -> CO2 + H2O', 'Al + HCl -> AlCl3 + H2', 'Ca(OH)2 + HCl -> CaCl2 + H2O', 'KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2', 'C6H12O6 + O2 -> CO2 + H2O'];
-    $('.rb-ex', box).innerHTML = EX.map(function (e) { return '<button type="button" class="tl-word" data-e="' + esc(e) + '">' + esc(e.replace(/->/, '→')) + '</button>'; }).join(' ');
-    function slide() { $$('.rb-k', out).forEach(function (k, i) { k.style.animationDelay = (.15 + i * .12) + 's'; }); out.classList.remove('play'); out.offsetWidth; out.classList.add('play'); }
-    function chem() {
-      var s = inp.value.trim();
-      if (!s) { out.innerHTML = '<p class="soft">Type an equation with an arrow, like Fe + O2 -> Fe2O3. Leave out the big numbers: they’re worked out.</p>'; return; }
-      var parts = s.split(/\s*(?:->|→|=+>?|⟶)\s*/);
-      if (parts.length !== 2 || !parts[0] || !parts[1]) { out.innerHTML = '<p class="soft">Put an arrow (->) between the reactants and the products.</p>'; return; }
-      var L, R;
-      try { L = side(parts[0]); R = side(parts[1]); } catch (e) { out.innerHTML = '<p class="soft">' + esc(e.message) + '.</p>'; return; }
-      var b = balance(L, R);
-      if (!b.k) { out.innerHTML = '<p class="soft">' + (b.many ? 'That can be balanced more than one way: it’s really two reactions. Try them one at a time.' : 'That can’t be balanced: check the formulas, and that every element is on both sides.') + '</p>'; return; }
-      var all = L.concat(R), i = 0;
-      function term(f) { var k = b.k[i++]; return '<span class="rb-term"><span class="rb-k">' + (k > 1 ? k : '') + '</span>' + show(f) + '</span>'; }
-      var html = '<p class="rb-eq">' + L.map(term).join('<span class="rb-op">+</span>') + '<span class="rb-op rb-arr">→</span>' + R.map(term).join('<span class="rb-op">+</span>') + '</p>';
-      var count = function (list, off) { var c = {}; list.forEach(function (f, j) { for (var e in f.atoms) c[e] = (c[e] || 0) + f.atoms[e] * b.k[off + j]; }); return c; };
-      var cl = count(L, 0), cr = count(R, L.length);
-      html += '<table class="tl-table rb-count"><tbody><tr><td class="soft">Atoms</td>' + b.els.map(function (e) { return '<td>' + esc(e) + '</td>'; }).join('') + '</tr>' +
-        '<tr><td class="soft">Left</td>' + b.els.map(function (e) { return '<td>' + cl[e] + '</td>'; }).join('') + '</tr><tr><td class="soft">Right</td>' + b.els.map(function (e) { return '<td>' + cr[e] + '</td>'; }).join('') + '</tr></tbody></table>';
-      var key = all.map(function (f) { return f.name; }).join('|');
-      out.innerHTML = html;
-      if (key !== chem.last) slide(); else out.classList.remove('play');
-      chem.last = key;
+    var st = T.load('balancer', {}); if (['chem', 'nuc', 'both'].indexOf(st.mode) < 0) st.mode = 'chem';
+    box.innerHTML = '<div class="tl-row">' + T.seg('mode', [['chem', 'Chemical'], ['nuc', 'Nuclear'], ['both', 'Both']], st.mode) + '</div><div class="vb rb"></div>';
+    var stage = $('.rb', box), qs = [], at = 0, right = 0, shown = false;
+    function start() { qs = []; for (var i = 0; i < 10; i++) qs.push(question(st.mode)); at = 0; right = 0; ask(); }
+    function eqHtml(q, fill) {   // fill: the numbers to show in place of boxes (after Show me)
+      if (q.k === 'chem') {
+        var all = q.L.concat(q.R), i = 0;
+        var term = function (f) { var j = i++, k = fill ? fill[j] : null; return '<span class="rb-term">' + (fill ? '<span class="rb-k">' + (k > 1 ? k : '') + '</span>' : boxIn('Number in front of ' + f.name)) + show(f) + '</span>'; };
+        return '<p class="rb-eq">' + q.L.map(term).join('<span class="rb-op">+</span>') + '<span class="rb-op rb-arr">→</span>' + q.R.map(term).join('<span class="rb-op">+</span>') + '</p>';
+      }
+      var parent = nu(q.a, q.z, q.sym), dShown = nu(q.d.a, q.d.z, q.d.s, fill ? 'rb-k' : ''), pShown = nu(q.p.a, q.p.z, q.p.s, fill ? 'rb-k' : '');
+      var dBox = '<span class="nu rb-nbox"><span class="nu-n">' + boxIn('Mass number') + boxIn('Atomic number') + '</span>' + boxIn('Symbol', 'rb-sym') + '</span>';
+      var pBox = '<span class="nu rb-nbox"><span class="nu-n">' + boxIn('Mass number of the particle') + boxIn('Atomic number of the particle') + '</span><span class="nu-s">' + esc(q.p.s) + '</span></span>';
+      return '<p class="rb-eq rb-nq">' + parent + '<span class="rb-op rb-arr">→</span>' + (q.ask === 'daughter' && !fill ? dBox : dShown) + '<span class="rb-op">+</span>' + (q.ask === 'particle' && !fill ? pBox : pShown) + '</p>';
     }
-    function nuc() {
-      var n = nuclide(nin.value);
-      if (!nin.value.trim()) { out.innerHTML = '<p class="soft">Type a nucleus with its mass number, like U-238 or carbon-14, then pick how it decays.</p>'; return; }
-      if (!n) { out.innerHTML = '<p class="soft">Type the element and its mass number, like U-238, Ra-226 or carbon-14.</p>'; return; }
-      if (n.a < n.z) { out.innerHTML = '<p class="soft">The mass number can’t be less than the atomic number (' + n.z + ').</p>'; return; }
-      var p = PART[st.kind], z2 = n.z - p.z, a2 = n.a - p.a;
-      if (z2 < 1 || z2 > SYM.length || a2 < z2) { out.innerHTML = '<p class="soft">That nucleus can’t decay that way.</p>'; return; }
-      var parent = nu(n.a, n.z, SYM[n.z - 1]), daughter = nu(a2, z2, SYM[z2 - 1], 'rb-k'), part = nu(p.a, p.z, p.s, 'rb-k');
-      out.innerHTML = '<p class="rb-eq rb-nq">' + parent + '<span class="rb-op rb-arr">→</span>' + daughter + '<span class="rb-op">+</span>' + part + '</p>' +
-        '<table class="tl-table rb-count"><tbody><tr><td class="soft"></td><td>Left</td><td>Right</td></tr>' +
-        '<tr><td class="soft">Mass number (top)</td><td>' + n.a + '</td><td>' + a2 + ' + ' + p.a + ' = ' + (a2 + p.a) + '</td></tr>' +
-        '<tr><td class="soft">Atomic number (bottom)</td><td>' + n.z + '</td><td>' + z2 + ' + ' + String(p.z).replace('-', '(−') + (p.z < 0 ? ')' : '') + ' = ' + (z2 + p.z) + '</td></tr></tbody></table>' +
-        '<p class="soft rb-say">' + esc(NAMES[n.z - 1].charAt(0).toUpperCase() + NAMES[n.z - 1].slice(1)) + '-' + n.a + ' gives out ' + (st.kind === 'alpha' ? 'an ' : 'a ') + p.say +
-        (st.kind === 'gamma' ? ' and stays ' + NAMES[z2 - 1] + '-' + a2 + ': only its energy changes.' : st.kind === 'neutron' ? ' and becomes ' + NAMES[z2 - 1] + '-' + a2 + ', a lighter isotope.' : ' and becomes ' + NAMES[z2 - 1] + '-' + a2 + '.') +
-        (st.kind === 'gamma' ? '' : ' <button type="button" class="tl-word" data-next="' + esc(SYM[z2 - 1] + '-' + a2) + '">Then ' + esc(SYM[z2 - 1] + '-' + a2) + '</button>') + '</p>';
-      var key = n.a + ':' + n.z + ':' + st.kind;
-      if (key !== nuc.last) slide(); else out.classList.remove('play');
-      nuc.last = key;
+    function ask() {
+      if (at >= qs.length) {
+        if (right > (st.best || 0)) st.best = right; T.save('balancer', st);
+        stage.innerHTML = '<p class="vb-q">' + right + ' of 10</p><div class="tl-acts"><button type="button" class="tl-go" data-a="again">Ten more</button></div>'; return;
+      }
+      var q = qs[at]; shown = false;
+      var how = q.k === 'chem' ? 'Balance it: fill in the big numbers. Leave a box empty for 1.' :
+        q.ask === 'daughter' ? 'Fill in the nucleus left after ' + (q.kind === 'gamma' ? 'gamma emission' : q.p.say.replace(/ \(.*\)/, '') + ' decay') + ': its mass number, atomic number and symbol.' : 'Fill in the mass and atomic numbers of the ' + q.p.say.replace(/ \(.*\)/, '') + '.';
+      stage.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of 10</p><p class="rb-how">' + esc(how) + '</p><form class="rb-f">' + eqHtml(q) +
+        '<div class="tl-acts"><button type="submit" class="tl-go">Check</button><button type="button" class="tl-btn" data-a="show">Show me</button></div><div class="vb-r" aria-live="polite"></div></form>';
+      var first = $('.rb-box', stage); if (first && !matchMedia('(hover: none)').matches) first.focus();
     }
-    function draw() {
-      $('.rb-chem', box).hidden = st.mode !== 'chem'; $('.rb-nuc', box).hidden = st.mode !== 'nuc';
-      if (st.mode === 'chem') chem(); else nuc();
+    function counts(q, k) {
+      var c = function (list, off) { var o = {}; list.forEach(function (f, j) { for (var e in f.atoms) o[e] = (o[e] || 0) + f.atoms[e] * k[off + j]; }); return o; };
+      var l = c(q.L, 0), r = c(q.R, q.L.length), els = Object.keys(l).concat(Object.keys(r)).filter(function (e, i, a) { return a.indexOf(e) === i; });
+      return { els: els, l: l, r: r, ok: els.every(function (e) { return l[e] === r[e]; }) };
     }
-    var t = 0;
-    inp.addEventListener('input', function () { st.eq = inp.value; T.save('balancer', st); clearTimeout(t); t = setTimeout(chem, 350); });
-    nin.addEventListener('input', function () { st.nuc = nin.value; T.save('balancer', st); clearTimeout(t); t = setTimeout(nuc, 300); });
-    box.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-e],[data-next]'); if (!b) return;
-      if (b.dataset.e) { inp.value = st.eq = b.dataset.e; T.save('balancer', st); chem(); }
-      else { nin.value = st.nuc = b.dataset.next; T.save('balancer', st); nuc(); }
+    function table(c) {
+      return '<table class="tl-table rb-count"><tbody><tr><td class="soft">Atoms</td>' + c.els.map(function (e) { return '<td>' + esc(e) + '</td>'; }).join('') + '</tr>' +
+        '<tr><td class="soft">Left</td>' + c.els.map(function (e) { return '<td' + (c.l[e] !== c.r[e] ? ' class="rb-bad"' : '') + '>' + (c.l[e] || 0) + '</td>'; }).join('') + '</tr>' +
+        '<tr><td class="soft">Right</td>' + c.els.map(function (e) { return '<td' + (c.l[e] !== c.r[e] ? ' class="rb-bad"' : '') + '>' + (c.r[e] || 0) + '</td>'; }).join('') + '</tr></tbody></table>';
+    }
+    function done(ok, html) {
+      var res = $('.vb-r', stage); if (ok) right++;
+      res.innerHTML = html + '<div class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></div>';
+      $$('.rb-f .tl-acts button', stage).forEach(function (b) { b.disabled = true; });
+      var n = $('[data-a=next]', stage); if (n && !matchMedia('(hover: none)').matches) n.focus();
+    }
+    function check() {
+      var q = qs[at], res = $('.vb-r', stage), boxes = $$('.rb-box', stage), vals = boxes.map(function (b) { return b.value.trim(); });
+      if (q.k === 'chem') {
+        var k = vals.map(function (v) { return v === '' ? 1 : /^\d+$/.test(v) ? +v : NaN; });
+        if (k.some(function (v) { return !(v >= 1); })) { res.innerHTML = '<p>Use whole numbers, 1 or more.</p>'; return; }
+        var c = counts(q, k);
+        if (!c.ok) { res.innerHTML = '<p>Not balanced yet: the red numbers don’t match.</p>' + table(c); return; }
+        var g = k.reduce(function (a, v) { return gcd(a, v); }, 0);
+        if (g > 1) { res.innerHTML = '<p>That balances, but every number divides by ' + g + ': use the smallest whole numbers.</p>'; return; }
+        done(true, '<p>Right: it balances.</p>' + table(c)); boxes.forEach(function (b) { b.disabled = true; });
+        return;
+      }
+      if (vals.some(function (v) { return v === ''; })) { res.innerHTML = '<p>Fill in every box.</p>'; return; }
+      var want = q.ask === 'daughter' ? [q.d.a, q.d.z, q.d.s] : [q.p.a, q.p.z], bad = [];
+      vals.forEach(function (v, i) {
+        var w = want[i], ok = typeof w === 'number' ? +v.replace(/[−–]/g, '-') === w : v.toLowerCase() === w.toLowerCase();
+        boxes[i].classList.toggle('rb-wrong', !ok); if (!ok) bad.push(i);
+      });
+      if (bad.length) {
+        var why = bad.indexOf(0) >= 0 ? 'The mass numbers (top) must add up to the same on both sides.' : bad.indexOf(1) >= 0 ? 'The atomic numbers (bottom) must add up to the same on both sides.' : 'The atomic number tells you the element: look it up in the periodic table.';
+        res.innerHTML = '<p>Not quite. ' + why + '</p>'; return;
+      }
+      boxes.forEach(function (b) { b.disabled = true; });
+      done(true, '<p>Right: ' + q.a + ' = ' + (q.d.a) + ' + ' + q.p.a + ' on top, and ' + q.z + ' = ' + q.d.z + ' + ' + String(q.p.z).replace('-', '(−') + (q.p.z < 0 ? ')' : '') + ' underneath.</p>');
+    }
+    function reveal() {
+      var q = qs[at], f = $('.rb-f', stage), eq = $('.rb-eq', f), tmp = document.createElement('div');
+      tmp.innerHTML = eqHtml(q, q.k === 'chem' ? q.want : true); f.replaceChild(tmp.firstChild, eq);
+      $$('.rb-k', f).forEach(function (k, i) { k.style.animationDelay = (.1 + i * .12) + 's'; }); f.classList.add('rb-out', 'play');
+      done(false, q.k === 'chem' ? table(counts(q, q.want)) : '<p class="soft">Mass numbers on top: ' + q.a + ' = ' + q.d.a + ' + ' + q.p.a + '. Atomic numbers underneath: ' + q.z + ' = ' + q.d.z + ' + ' + String(q.p.z).replace('-', '(−') + (q.p.z < 0 ? ')' : '') + '.</p>');
+    }
+    stage.addEventListener('submit', function (e) { e.preventDefault(); check(); });
+    stage.addEventListener('input', function (e) { if (e.target.classList.contains('rb-box')) e.target.classList.remove('rb-wrong'); });
+    stage.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a]'); if (!b) return;
+      if (b.dataset.a === 'show') reveal();
+      if (b.dataset.a === 'next') { at++; ask(); }
+      if (b.dataset.a === 'again') start();
     });
-    T.onSeg(box, function (k, v) { st[k] = v; T.save('balancer', st); draw(); });
-    inp.value = st.eq; nin.value = st.nuc; draw();
+    T.onSeg(box, function (k, v) { st[k] = v; T.save('balancer', st); start(); });
+    start();
   } });
 
   // for checking in node
-  T.chem = { formula: formula, balance: function (s) { var p = s.split(/\s*->\s*/); var L = side(p[0]), R = side(p[1]); return balance(L, R); }, nuclide: nuclide };
+  T.chem = { formula: formula, balance: function (s) { var p = s.split(/\s*->\s*/); var L = side(p[0]), R = side(p[1]); return balance(L, R); }, nuclide: nuclide, BANK: BANK, question: question };
 })(window.JBR_TOOLS);
