@@ -13,7 +13,7 @@ import { whoCookie, whoTag } from './_lib/who.js';
 // what anyone can open without signing in (the login page, Privacy, Terms)
 const OPEN = new Set(['/login', '/login.html', '/login.js', '/plain.css', '/hub.css', '/look.js', '/keys.js', '/fonts.css', '/favicon.svg', '/favicon-32.png', '/favicon-32-dark.png',
   '/apple-touch-icon.png', '/og.png', '/sitemap.xml', '/api/login', '/api/signup', '/api/status',
-  '/privacy', '/privacy.html', '/terms', '/terms.html', '/consent.js', '/press.js', '/api/reset']);
+  '/privacy', '/privacy.html', '/terms', '/terms.html', '/consent.js', '/press.js', '/api/reset', '/api/apps-config']);
 // what still works for everyone during maintenance (so an admin can sign in)
 const DURING_MAINTENANCE = new Set(['/press.js', '/og.png', '/sitemap.xml', '/login.js', '/plain.css', '/hub.css', '/look.js', '/keys.js', '/fonts.css', '/favicon.svg', '/favicon-32.png', '/favicon-32-dark.png', '/apple-touch-icon.png',
   '/api/login', '/api/logout', '/api/status', '/privacy', '/privacy.html', '/terms', '/terms.html']);
