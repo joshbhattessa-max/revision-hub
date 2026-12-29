@@ -51,6 +51,8 @@
     var others = rest.filter(function (o) { return o.g === s.g; }).concat(rest.filter(function (o) { return o.g !== s.g; })).slice(0, 3);
     return { s: s, k: mode === 'mix' ? (Math.random() < .5 ? 'name' : 'find') : mode, choices: shuffle(others.concat([s])) };
   }
+  // other words for the same thing
+  var ALSO = { 'open switch': ['switch open'], 'closed switch': ['switch closed'], lamp: ['bulb', 'light bulb', 'filament lamp'], LDR: ['light dependent resistor'], LED: ['light emitting diode'], 'variable resistor': ['rheostat'] };
   function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 
   T.def('circuits', { open: function (el) {
@@ -62,20 +64,25 @@
       if (at >= qs.length) { stage.innerHTML = '<p class="vb-q">' + right + ' of 10</p><div class="tl-acts"><button type="button" class="tl-go" data-a="again">Ten more</button></div>'; return; }
       var q = qs[at];
       stage.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of 10</p>' + (q.k === 'name'
-        ? '<p class="cs-how">What is this symbol?</p>' + svg(q.s, 'cs-big', 'Circuit symbol') + '<div class="cs-ch">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + i + '">' + esc(cap(c.name)) + '</button>'; }).join('') + '</div>'
-        : '<p class="cs-how">Which symbol is the <b>' + esc(q.s.name) + '</b>?</p><div class="cs-grid">' + q.choices.map(function (c, i) { return '<button type="button" class="cs-pick" data-c="' + i + '" aria-label="Choice ' + (i + 1) + '">' + svg(c, 'cs-sm') + '</button>'; }).join('') + '</div>') +
-        '<div class="vb-r" aria-live="polite"></div>';
+        ? '<p class="cs-how">What is this symbol?</p>' + svg(q.s, 'cs-big', 'Circuit symbol') + '<div class="cs-ch">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + i + '">' + T.pickKey(i) + esc(cap(c.name)) + '</button>'; }).join('') + '</div>'
+        : '<p class="cs-how">Which symbol is the <b>' + esc(q.s.name) + '</b>?</p><div class="cs-grid">' + q.choices.map(function (c, i) { return '<button type="button" class="cs-pick" data-c="' + i + '" aria-label="Choice ' + 'ABCD'.charAt(i) + '">' + T.pickKey(i) + svg(c, 'cs-sm') + '</button>'; }).join('') + '</div>') +
+        T.pickForm(q.k === 'name' ? 'Or type the name or letter' : 'Or type the letter') + '<div class="vb-r" aria-live="polite"></div>';
+      T.onPick(stage, q.choices.map(function (c) { return q.k === 'name' ? [c.name].concat((ALSO[c.name] || [])) : []; }), { letters: true, near: true }, function (i) { answer($('[data-c="' + i + '"]', stage)); });
     }
     stage.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]');
       if (b) { if (b.dataset.a === 'next') { at++; ask(); } if (b.dataset.a === 'again') start(); return; }
-      var c = e.target.closest('[data-c]'); if (!c || c.disabled) return;
+      var c = e.target.closest('[data-c]'); if (c) answer(c);
+    });
+    function answer(c) {
+      if (!c || c.disabled) return;
       var q = qs[at], pick = q.choices[+c.dataset.c], ok = pick === q.s;
       if (ok) right++;
       $$('[data-c]', stage).forEach(function (x) { x.disabled = true; x.classList.toggle('cs-yes', q.choices[+x.dataset.c] === q.s); x.classList.toggle('cs-no', x === c && !ok); });
       $('.vb-r', stage).innerHTML = '<p>' + (ok ? 'Right: ' : 'It’s the ') + '<b>' + esc(q.s.name) + '</b>. ' + esc(q.s.fact) + '</p>' +
         '<div class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></div>';
-    });
+      T.pickDone(stage);
+    }
     T.onSeg(el, function (k, v) { st[k] = v; T.save('circuits', st); start(); });
     start();
   } });

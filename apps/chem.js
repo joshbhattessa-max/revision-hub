@@ -252,20 +252,25 @@
       if (at >= qs.length) { stage.innerHTML = '<p class="vb-q">' + right + ' of 10</p><div class="tl-acts"><button type="button" class="tl-go" data-a="again">Ten more</button></div>'; return; }
       var q = qs[at];
       stage.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of 10</p>' + (q.k === 'name'
-        ? '<p class="mn-how">What is this molecule called?</p><div class="mn-big">' + molSvg(q.m) + '</div><div class="mn-ch">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + i + '">' + esc(c.name) + '</button>'; }).join('') + '</div>'
-        : '<p class="mn-how">Which one is <b>' + esc(q.m.name) + '</b>?</p><div class="mn-grid">' + q.choices.map(function (c, i) { return '<button type="button" class="mn-pick" data-c="' + i + '" aria-label="Choice ' + (i + 1) + '">' + molSvg(c, true) + '</button>'; }).join('') + '</div>') +
-        '<div class="vb-r" aria-live="polite"></div>';
+        ? '<p class="mn-how">What is this molecule called?</p><div class="mn-big">' + molSvg(q.m) + '</div><div class="mn-ch">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + i + '">' + T.pickKey(i) + esc(c.name) + '</button>'; }).join('') + '</div>'
+        : '<p class="mn-how">Which one is <b>' + esc(q.m.name) + '</b>?</p><div class="mn-grid">' + q.choices.map(function (c, i) { return '<button type="button" class="mn-pick" data-c="' + i + '" aria-label="Choice ' + 'ABCD'.charAt(i) + '">' + T.pickKey(i) + molSvg(c, true) + '</button>'; }).join('') + '</div>') +
+        T.pickForm(q.k === 'name' ? 'Or type the name or letter' : 'Or type the letter') + '<div class="vb-r" aria-live="polite"></div>';
+      T.onPick(stage, q.choices.map(function (c) { return q.k === 'name' ? [c.name].concat(c.also) : []; }), { letters: true, near: false }, function (i) { answer($('[data-c="' + i + '"]', stage)); });
     }
     stage.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]');
       if (b) { if (b.dataset.a === 'next') { at++; ask(); } if (b.dataset.a === 'again') start(); return; }
-      var c = e.target.closest('[data-c]'); if (!c || c.disabled) return;
+      var c = e.target.closest('[data-c]'); if (c) answer(c);
+    });
+    function answer(c) {
+      if (!c || c.disabled) return;
       var q = qs[at], pick = q.choices[+c.dataset.c], ok = pick === q.m;
       if (ok) right++;
       $$('[data-c]', stage).forEach(function (x) { x.disabled = true; var me = q.choices[+x.dataset.c]; x.classList.toggle('on', me === q.m); x.classList.toggle('mn-no', x === c && !ok); });
       $('.vb-r', stage).innerHTML = '<p>' + (ok ? 'Right: ' : 'It’s ') + '<b>' + esc(q.m.name) + '</b>, ' + esc(q.m.f) + ', ' + (q.m.s === 'ester' ? 'an ester.' : (q.m.s === 'carboxylic acid' ? 'a ' : 'an ') + q.m.s + ' with ' + q.m.n + ' carbon' + (q.m.n > 1 ? 's' : '') + ' (' + STEM[q.m.n - 1] + '-).') + '</p>' +
         '<div class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></div>';
-    });
+      T.pickDone(stage);
+    }
     T.onSeg(box, function (k, v) { st[k] = v; T.save('namer', st); start(); });
     start();
   } });

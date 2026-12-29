@@ -272,6 +272,45 @@ window.JBR_TOOLS = (function () {
       fn(g.getAttribute('data-name'), b.getAttribute('data-v'));
     });
   }
+  // Multiple choice: the choices are always on show; click one, or type it (its letter or its words) and press Enter.
+  function pickKey(i) { return '<i class="pk-l" aria-hidden="true">' + 'ABCDEFGH'.charAt(i) + '</i>'; }
+  function pickForm(hint) {
+    return '<form class="pk-f" autocomplete="off"><input class="pk-a" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Type your answer" placeholder="' + esc(hint) + '"><button type="submit" class="tl-btn">Check</button></form><p class="pk-m soft" aria-live="polite"></p>';
+  }
+  function pickNorm(s) { return String(s).toLowerCase().replace(/^\s*(the|an?)\s+(?=\S)/, '').replace(/[^a-z0-9]/g, ''); }
+  function apart(a, b) { // letters to change to turn one word into the other
+    var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) { var d = p[0]; p[0] = i; for (j = 1; j <= b.length; j++) { var t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } }
+    return p[b.length];
+  }
+  // names: for each choice, the words that mean it. o.letters: A, B, C… pick too. o.near: forgive a small slip, or half a name.
+  function pickRead(typed, names, o) {
+    var s = pickNorm(typed), hit = -1; if (!s) return -1;
+    names.forEach(function (n, i) { if (n.some(function (w) { return pickNorm(w) === s; })) hit = i; });
+    if (hit >= 0) return hit;
+    if (o.letters && /^[a-h1-8]$/.test(s)) { hit = /\d/.test(s) ? +s - 1 : s.charCodeAt(0) - 97; return hit < names.length ? hit : -1; }
+    if (!o.near || s.length < 3) return -1;
+    var by = function (f) { var g = []; names.forEach(function (n, i) { if (n.some(function (w) { return f(pickNorm(w)); })) g.push(i); }); return g.length === 1 ? g[0] : -1; };
+    hit = by(function (w) { return w.indexOf(s) === 0; });
+    return hit >= 0 ? hit : by(function (w) { return w.length > 3 && apart(w, s) <= (w.length > 7 ? 2 : 1); });
+  }
+  // wires the box up: fn(i) with the choice typed
+  function onPick(root, names, o, fn) {
+    var f = $('.pk-f', root), a = $('.pk-a', root), m = $('.pk-m', root); if (!f) return;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); if (!a.value.trim()) return;
+      var i = pickRead(a.value, names, o);
+      if (i < 0) { m.textContent = 'That isn’t one of the choices.'; a.select(); return; }
+      fn(i);
+    });
+    a.addEventListener('input', function () { m.textContent = ''; });
+    if (!matchMedia('(hover: none)').matches) a.focus({ preventScroll: true });
+  }
+  // once answered the box makes way for the result; Enter then goes on
+  function pickDone(root) {
+    $$('.pk-f, .pk-m', root).forEach(function (x) { x.remove(); });
+    var n = $('[data-a=next]', root); if (n && !matchMedia('(hover: none)').matches) n.focus({ preventScroll: true });
+  }
   function toast(msg) {
     var t = $('.tl-toast') || document.body.appendChild(el('<div class="tl-toast" role="status" aria-live="polite"></div>'));
     t.textContent = msg; t.classList.add('on');
@@ -305,7 +344,7 @@ window.JBR_TOOLS = (function () {
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=17'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=18'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
@@ -419,5 +458,5 @@ window.JBR_TOOLS = (function () {
   render();
 
   return { def: def, $: $, $$: $$, esc: esc, el: el, load: load, save: save, chime: chime, audio: audio, clock: clock, countdown: countdown, awake: awake,
-    compile: compile, need: need, num: num, seg: seg, onSeg: onSeg, toast: toast, copy: copy, sites: sites, script: script, fact: fact };
+    compile: compile, need: need, num: num, seg: seg, onSeg: onSeg, pickKey: pickKey, pickForm: pickForm, pickRead: pickRead, onPick: onPick, pickDone: pickDone, toast: toast, copy: copy, sites: sites, script: script, fact: fact };
 })();
