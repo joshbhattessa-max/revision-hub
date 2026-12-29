@@ -10,7 +10,7 @@ window.JBR_APPS_LIST = [
     ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
     ['namer', 'Molecule namer', 'chem', 'Name the displayed formula, or find the one with that name'],
     ['circuits', 'Circuit symbols', 'circuits', 'Name the symbol, or find the one with that name'],
-    ['translate', 'Sentence translator', 'words', 'Short sentences to and from French and Spanish, or a drill of them'],
+    ['translate', 'Sentence translator', 'words', 'A sentence to translate, to or from French and Spanish, marked for you'],
     ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
     ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
