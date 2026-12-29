@@ -746,4 +746,5 @@
   T.eqSteps = function (name, k) { var e = ALL.filter(function (x) { return x.name === name; })[0]; CUR = Tex(e.V); var s = isolate(e.L, e.R, k); return s && s.map(function (x) { return x.say.replace(/\$([^$]*)\$/g, '[$1]') + ' :: ' + CUR(x.L) + ' = ' + CUR(x.R); }); };
   T.eqAll = ALL;
   T.eqValue = value; T.eqIsolate = isolate; T.eqStrip = strip;
+  T.eqShow = { load: katex, tex: tex, eq: texEq, solve: function (e, x) { CUR = Tex(e.V); return isolate(e.L, e.R, x); } };   // for Equation recall
 })(window.JBR_TOOLS);

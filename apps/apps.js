@@ -15,12 +15,14 @@ window.JBR_TOOLS = (function () {
     ['graph', 'Graphs', 'maths', 'Draw lines, curves, points and shading; sliders, roots, turning points and crossings'],
     ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
     ['namer', 'Molecule namer', 'chem', 'Name the displayed formula, or find the one with that name'],
+    ['circuits', 'Circuit symbols', 'circuits', 'Name the symbol, or find the one with that name'],
     ['translate', 'Sentence translator', 'words', 'Short sentences to and from French and Spanish'],
     ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
     ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
     ['molecules', 'Molecules', null, 'Draw a molecule or type its name: formulas and a 3D model', '/apps/molecules/'],
     ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
+    ['recall', 'Equation recall', 'recall', 'Type each equation from memory'],
     ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
     ['words', 'Word counter', 'words', 'Words, characters and reading time'],
     ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs in the main tenses, with a test'],
@@ -33,7 +35,7 @@ window.JBR_TOOLS = (function () {
     ['graphs', 'Graphs and diagrams', ['graph', 'practice', 'paper']],
     ['science', 'Science', ['periodic-table', 'molecules', 'namer']],
     ['languages', 'Languages', ['conjugator', 'vocab', 'translate']],
-    ['drills', 'Drills', ['drill', 'balancer', 'map']],
+    ['drills', 'Drills', ['drill', 'balancer', 'map', 'circuits', 'recall']],
     ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
     ['tools', 'Tools', ['grade', 'words']]
   ];
@@ -299,11 +301,11 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', recall: 'recall.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=16'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=17'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
@@ -401,7 +403,7 @@ window.JBR_TOOLS = (function () {
     PL.frame({ app: app, key: 'apps:' + on[0], ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, foots: FOOTS, mainCls: 'W' });
     own();
     var inner = $('.tl-in', box);
-    need(GROUP[on[2]]).then(function () {
+    (on[0] === 'recall' ? need('equations.js').then(function () { return need(GROUP[on[2]]); }) : need(GROUP[on[2]])).then(function () {
       if (current() !== on) return;
       inner.innerHTML = '';
       var r = defs[on[0]].open(inner, on), unfit = on[0] === 'equations' ? null : fitting(inner);
