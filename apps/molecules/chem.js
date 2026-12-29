@@ -15,6 +15,7 @@ window.JBR_CHEM = (function () {
     Cs: 133, Ba: 137, La: 139, W: 184, Pt: 195, Au: 197, Hg: 201, Pb: 207, Bi: 209, U: 238
   };
   var NAMES = {
+    Rb: 'rubidium', Cs: 'caesium', Be: 'beryllium', Ba: 'barium', Ti: 'titanium', Cr: 'chromium', Mn: 'manganese', Co: 'cobalt', Ni: 'nickel', Ag: 'silver', W: 'tungsten', Pt: 'platinum', Au: 'gold', Sn: 'tin', Pb: 'lead',
     H: 'hydrogen', C: 'carbon', N: 'nitrogen', O: 'oxygen', F: 'fluorine', Cl: 'chlorine', Br: 'bromine', I: 'iodine', S: 'sulfur', P: 'phosphorus',
     B: 'boron', Si: 'silicon', Na: 'sodium', K: 'potassium', Li: 'lithium', Mg: 'magnesium', Ca: 'calcium', Al: 'aluminium', Fe: 'iron', Cu: 'copper', Zn: 'zinc'
   };
@@ -529,22 +530,26 @@ window.JBR_CHEM = (function () {
   CATIONS.forEach(function (c) { ANIONS.forEach(function (a) { IONIC.push(ionic(c, a)); }); });
   function ionicInfo(x, lead) {
     var ions = [x.c, x.a].map(function (i, k) { var n = k ? x.na : x.nc; return (n > 1 ? n + ' ' : '') + i[1] + chargeText(i[2], k ? -1 : 1); });
-    return { kind: 'info', title: cap1(x.name), fText: x.f, f: readFormula(x.f), note: lead,
-      text: 'Ionic, so it isn’t a molecule and there’s nothing to draw. It’s a giant lattice of ions. The formula gives the ratio: ' + ions.join(' to ') + '.' };
+    return { kind: 'info', title: cap1(x.name), fText: x.f, f: readFormula(x.f), note: lead, st: { t: 'ionic', f: x.f, c: x.c, a: x.a, nc: x.nc, na: x.na },
+      text: 'The formula gives the ratio of ions: ' + ions.join(' to ') + '.' };
   }
   function cap1(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
-  function note(title, f, text) { return { kind: 'info', title: title, fText: f, f: f ? readFormula(f) : null, text: text }; }
-  var GIANT = 'Giant covalent, not a molecule: the covalent bonds carry on through the whole structure.';
+  function note(title, f, text, st) { return { kind: 'info', title: title, fText: f, f: f ? readFormula(f) : null, text: text, st: st }; }
+  var GIANT = 'The covalent bonds carry on through the whole structure, so the formula is only a ratio.';
   var MIX = 'A mixture, so it has no single formula.';
   var INFO = {
-    diamond: note('Diamond', 'C', GIANT + ' Each carbon atom bonds to four others.'),
-    graphite: note('Graphite', 'C', GIANT + ' Each carbon atom bonds to three others, in layers of hexagons.'),
-    graphene: note('Graphene', 'C', GIANT + ' It is a single layer of graphite.'),
-    carbon: note('Carbon', 'C', 'On its own, carbon forms giant covalent structures such as diamond and graphite.'),
-    silicon: note('Silicon', 'Si', GIANT),
-    'silicon dioxide': note('Silicon dioxide', 'SiO2', GIANT + ' Each silicon bonds to four oxygens, each oxygen to two silicons.'),
-    sulfur: note('Sulfur', 'S8', 'Sulfur exists as rings of eight atoms.'),
-    phosphorus: note('Phosphorus', 'P4', 'White phosphorus exists as molecules of four atoms.'),
+    diamond: note('Diamond', 'C', 'Each carbon atom bonds to four others, all the way through.', { t: 'covalent', name: 'diamond' }),
+    graphite: note('Graphite', 'C', 'Each carbon atom bonds to three others, in layers of hexagons. The layers are held together only weakly.', { t: 'covalent', name: 'graphite' }),
+    graphene: note('Graphene', 'C', 'A single layer of graphite, one atom thick.', { t: 'covalent', name: 'graphene' }),
+    buckminsterfullerene: note('Buckminsterfullerene', 'C60', 'A fullerene: a hollow ball of 60 carbon atoms, in hexagons and pentagons.', { t: 'simple', name: 'buckminsterfullerene' }),
+    'carbon nanotube': note('Carbon nanotube', 'C', 'A fullerene: a layer of graphene rolled into a tube.', { t: 'covalent', name: 'carbon nanotube', type: 'Fullerene, a very long tube' }),
+    steel: note('Steel', '', 'Iron with a little carbon. The small carbon atoms sit in the gaps.', { t: 'alloy', el: 'Fe', mix: { el: 'C', c: '#3c3c3c', part: .1, gap: 1 } }),
+    brass: note('Brass', '', 'Copper and zinc.', { t: 'alloy', el: 'Cu', mix: { el: 'Zn', part: .33, big: 1.06 } }),
+    bronze: note('Bronze', '', 'Copper and tin. The tin atoms are bigger.', { t: 'alloy', el: 'Cu', mix: { el: 'Sn', part: .125, big: 1.16 } }),
+    silicon: note('Silicon', 'Si', 'Each silicon atom bonds to four others, as in diamond.', { t: 'covalent', name: 'silicon' }),
+    'silicon dioxide': note('Silicon dioxide', 'SiO2', GIANT + ' Each silicon bonds to four oxygens, each oxygen to two silicons.', { t: 'covalent', name: 'silicon dioxide' }),
+    sulfur: note('Sulfur', 'S8', 'Sulfur exists as rings of eight atoms.', { t: 'simple', name: 'sulfur' }),
+    phosphorus: note('Phosphorus', 'P4', 'White phosphorus exists as molecules of four atoms.', { t: 'simple', name: 'phosphorus' }),
     air: note('Air', '', MIX + ' Mostly nitrogen (N2) and oxygen (O2).'),
     petrol: note('Petrol', '', MIX + ' Mostly alkanes. Try octane.'),
     'crude oil': note('Crude oil', '', MIX + ' Mostly alkanes.'),
@@ -553,13 +558,19 @@ window.JBR_CHEM = (function () {
     cellulose: note('Cellulose', '', 'A natural polymer made from many glucose units. Try glucose.'),
     protein: note('Protein', '', 'A natural polymer made from amino acids. Try glycine.'),
     dna: note('DNA', '', 'A natural polymer made from nucleotides, too big to draw here.'),
-    rust: note('Rust', 'Fe2O3', 'Hydrated iron(III) oxide. It is ionic, so there’s no molecule to draw.')
+    rust: note('Rust', 'Fe2O3', 'Hydrated iron(III) oxide. The water isn’t shown.', { t: 'ionic', f: 'Fe2O3', c: ['iron(III)', 'Fe', 3], a: ['oxide', 'O', 2], nc: 2, na: 3 })
   };
-  [['helium', 'He'], ['neon', 'Ne'], ['argon', 'Ar'], ['krypton', 'Kr'], ['xenon', 'Xe']].forEach(function (x) { INFO[x[0]] = note(cap1(x[0]), x[1], 'A noble gas. It exists as single atoms, so there are no bonds to draw.'); });
-  [['lithium', 'Li'], ['sodium', 'Na'], ['potassium', 'K'], ['magnesium', 'Mg'], ['calcium', 'Ca'], ['aluminium', 'Al'], ['iron', 'Fe'], ['copper', 'Cu'], ['zinc', 'Zn'], ['silver', 'Ag'], ['gold', 'Au'], ['lead', 'Pb'], ['tin', 'Sn'], ['nickel', 'Ni']]
-    .forEach(function (x) { INFO[x[0]] = note(cap1(x[0]), x[1], 'A metal: a giant lattice of positive ions in a sea of delocalised electrons. There’s no molecule to draw.'); });
+  [['helium', 'He'], ['neon', 'Ne'], ['argon', 'Ar'], ['krypton', 'Kr'], ['xenon', 'Xe']].forEach(function (x) { INFO[x[0]] = note(cap1(x[0]), x[1], 'A noble gas. It exists as single atoms, so there are no bonds.', { t: 'atom', el: x[1], name: x[0] }); });
+  [['lithium', 'Li'], ['sodium', 'Na'], ['potassium', 'K'], ['magnesium', 'Mg'], ['calcium', 'Ca'], ['aluminium', 'Al'], ['iron', 'Fe'], ['copper', 'Cu'], ['zinc', 'Zn'], ['silver', 'Ag'], ['gold', 'Au'], ['lead', 'Pb'], ['tin', 'Sn'], ['nickel', 'Ni'],
+    ['barium', 'Ba'], ['beryllium', 'Be'], ['rubidium', 'Rb'], ['caesium', 'Cs'], ['titanium', 'Ti'], ['chromium', 'Cr'], ['cobalt', 'Co'], ['tungsten', 'W'], ['platinum', 'Pt']]
+    .forEach(function (x) { INFO[x[0]] = note(cap1(x[0]), x[1], 'Layers of positive ions in a sea of delocalised electrons.', { t: 'metal', el: x[1] }); });
+  var IONS = 'sodium chloride|magnesium oxide|calcium fluoride|lithium oxide|magnesium chloride|calcium carbonate', NETS = 'diamond|graphite|graphene|silicon dioxide|silicon', ALLOYS = 'steel|brass|bronze',
+    METS = 'copper|iron|magnesium|aluminium|sodium|gold|' + ALLOYS, SIMPLES = 'water|methane|carbon dioxide|ammonia|oxygen|buckminsterfullerene|sulfur';
   // everyday names: what they stand for
   var ALIAS = {
+    carbon: 'diamond|graphite|graphene|buckminsterfullerene|carbon nanotube', nanotube: 'carbon nanotube', buckyball: 'buckminsterfullerene', c60: 'buckminsterfullerene', fullerene: 'buckminsterfullerene|carbon nanotube', fullerenes: 'buckminsterfullerene|carbon nanotube', cesium: 'caesium',
+    'giant ionic': IONS, 'giant ionic lattice': IONS, ionic: IONS, 'ionic compound': IONS, 'ionic compounds': IONS, 'giant covalent': NETS, 'giant covalent structure': NETS, 'giant covalent structures': NETS,
+    'giant metallic': METS, metallic: METS, metal: METS, metals: METS, alloy: ALLOYS, alloys: ALLOYS, 'simple molecular': SIMPLES, 'simple molecule': SIMPLES, 'simple molecules': SIMPLES, 'simple covalent': SIMPLES,
     'stearic acid': 'octadecanoic acid', 'palmitic acid': 'hexadecanoic acid', 'oleic acid': 'octadec-9-enoic acid', 'lauric acid': 'dodecanoic acid', 'myristic acid': 'tetradecanoic acid', 'linoleic acid': 'octadeca-9,12-dienoic acid',
     salt: 'sodium chloride', 'table salt': 'sodium chloride', 'common salt': 'sodium chloride', limestone: 'calcium carbonate', chalk: 'calcium carbonate', marble: 'calcium carbonate',
     quicklime: 'calcium oxide', 'slaked lime': 'calcium hydroxide', limewater: 'calcium hydroxide', 'baking soda': 'sodium hydrogencarbonate', 'bicarbonate of soda': 'sodium hydrogencarbonate',
@@ -651,7 +662,7 @@ window.JBR_CHEM = (function () {
   }
   function ionInfo(i, sign) {
     var ex = IONIC.filter(function (x) { return (sign > 0 ? x.c : x.a) === i; })[0], pref = IONIC.filter(function (x) { return sign > 0 ? x.c === i && x.a[1] === 'Cl' : x.a === i && x.c[1] === 'Na'; })[0] || ex;
-    return { kind: 'info', title: cap1(i[0]) + ' ion', fText: i[1], charge: chargeText(i[2], sign), f: readFormula(i[1]),
+    return { kind: 'info', title: cap1(i[0]) + ' ion', fText: i[1], charge: chargeText(i[2], sign), f: readFormula(i[1]), st: { t: 'ion', i: i, sign: sign },
       text: 'An ion with a charge of ' + i[2] + (sign > 0 ? '+' : '−') + '. It joins ions of the opposite charge in ionic compounds, such as ' + pref.name + ', ' + pref.f + '.' };
   }
   // CO3 2-, CO32-, CO3^2-, SO₄²⁻, Na+, Mg2+
@@ -694,7 +705,7 @@ window.JBR_CHEM = (function () {
     if (!base) return null;
     for (i = 0; i < IONIC.length; i++) if (text(readFormula(IONIC[i].f)) === text(base) && (els.some(function (e) { return METAL.test(e); }) || /NH4/.test(raw))) {
       var x = ionicInfo(IONIC[i]);
-      if (water) { x.title = 'Hydrated ' + IONIC[i].name; x.f = f; x.fText = raw; x.text = 'Ionic, with water of crystallisation: ' + (water[1] || 1) + ' H2O for each ' + IONIC[i].f + '. There’s no molecule to draw.'; }
+      if (water) { x.title = 'Hydrated ' + IONIC[i].name; x.f = f; x.fText = raw; x.text = 'Ionic, with water of crystallisation: ' + (water[1] || 1) + ' H2O for each ' + IONIC[i].f + '. The water isn’t shown in the model.'; }
       return x;
     }
     if (els.some(function (e) { return METAL.test(e); })) {
@@ -707,6 +718,7 @@ window.JBR_CHEM = (function () {
   // what a typed thing is: a molecule, a list to pick from, something that isn't a molecule, or a formula only
   function find(q) {
     var raw = String(q || '').trim(); if (!raw) return null;
+    raw = { C60: 'buckminsterfullerene', S8: 'sulfur', P4: 'phosphorus' }[raw.toUpperCase().replace(/[₀-₉]/g, function (d) { return String(d.charCodeAt(0) - 8320); })] || raw;
     raw = raw.replace(/[₀-₉]/g, function (d) { return String(d.charCodeAt(0) - 8320); });
     var ion = /[+\-⁺⁻−–^⁰¹²³⁴-⁹]\s*\d?\)?$|^(nh4|oh|so4|co3|no3|po4|hco3|mno4)$/i.test(raw) ? readIon(raw) : null;
     if (ion) return ion;

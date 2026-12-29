@@ -441,6 +441,16 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 }
 
 /* mark scheme glossary */
+/* the apps page in groups: a heading over each, short groups side by side */
+.ax-groups { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(8px, 1.8vh, 20px) 8px; max-width: 1400px; }
+.ax-g { grid-column: span var(--n); min-width: 0; } .ax-g h2 { font-size: var(--s); font-weight: 500; color: var(--mid); margin: 0; padding: 0 0 5px; letter-spacing: -.01em; }
+.ax-groups .ax-tiles { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; padding: 0; max-width: none; }
+.ax-groups .ax-tile { min-height: clamp(84px, 14.2vh, 150px); padding: 11px 13px; gap: 6px; } .ax-groups .ax-n { font-size: var(--T); letter-spacing: -.025em; line-height: 1.12; } .ax-groups .ax-d { font-size: 12px; line-height: 1.25; }
+@media (max-width: 1099px) { .ax-groups { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ax-g { grid-column: span 4; } .ax-groups .ax-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ax-groups .ax-tile { min-height: 64px; } }
+@media (max-width: 599px) {
+  .ax-groups { display: block; } .ax-g + .ax-g { margin-top: 7px; } .ax-g h2 { padding-bottom: 2px; font-size: 12px; }
+  .ax-groups .ax-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .ax-groups .ax-tile { min-height: 39px; padding: 3px 8px; } .ax-groups .ax-n { font-size: 13px; line-height: 1.15; letter-spacing: -.015em; }
+}
 .gl-find { padding: 6px 0 4px; } .gl-q { width: 100%; max-width: 420px; font-size: var(--T); color: var(--fg); }
 .gl-list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 8px; max-width: 820px; }
 .gl-h { padding-top: 22px; } .gl-h:first-child { padding-top: 6px; }
