@@ -104,7 +104,7 @@ window.JBR_PLAIN = (function () {
   var refit = 0;
   window.addEventListener('resize', function () { cancelAnimationFrame(refit); refit = requestAnimationFrame(function () { fold(); }); });
   function crumb(c, cls) { return '<a class="step ' + cls + '" href="' + esc(c.href) + '"><span class="t" data-f="' + esc(c.t) + '">' + esc(c.t) + '</span></a>'; }
-  var SITE_LINKS = '<a class="step" href="/apps/">Apps</a><a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
+  var SITE_LINKS = '<a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
   var FOOT = '<a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-cookie-settings>Cookie settings</a>';
 
   // ------------------------------------------------------------------ the move

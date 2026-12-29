@@ -10,6 +10,8 @@ import { TAKEDOWN_PAGE, takedown } from './_lib/takedown.js';
 import { fixKey, fixScript } from './_lib/mockfix.js';
 import { whoCookie, whoTag } from './_lib/who.js';
 
+const APPS_SITE = 'https://tools-bir.pages.dev';
+
 // what anyone can open without signing in (the login page, Privacy, Terms)
 const OPEN = new Set(['/login', '/login.html', '/login.js', '/plain.css', '/hub.css', '/look.js', '/keys.js', '/fonts.css', '/favicon.svg', '/favicon-32.png', '/favicon-32-dark.png',
   '/apple-touch-icon.png', '/og.png', '/sitemap.xml', '/api/login', '/api/signup', '/api/status',
@@ -49,6 +51,12 @@ export async function onRequest(ctx) {
     const headers = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
     if (path.startsWith('/api/')) return json({ error: 'This site has moved to ' + NEW_SITE, moved: NEW_SITE }, 410, headers);
     return new Response(movedPage(url), { status: 410, headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+  }
+  // the Apps are a site of their own now (APPS_SITE): the old /apps and /tools addresses go there. Only the app list the
+  // admin console's Apps tab reads stays here.
+  if ((path === '/apps' || path.startsWith('/apps/') || path === '/tools' || path.startsWith('/tools/')) && path !== '/apps/list.js') {
+    const rest = path.startsWith('/tools') ? '/apps/' : path === '/apps' ? '/apps/' : path;
+    return Response.redirect(APPS_SITE + rest + url.search, 302);
   }
   // without its store the sign-in can't work, so nothing is served (fail closed)
   if (!ctx.env.HUB_KV) return new Response(SETUP, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
