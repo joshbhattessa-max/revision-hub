@@ -1,4 +1,4 @@
-/* Apps for sums: scientific calculator, graph plotter, unit and SI prefix converter (apps.js) */
+/* Apps for sums: scientific calculator and graph plotter (apps.js) */
 (function (T) {
   'use strict';
   var esc = T.esc, $ = T.$, $$ = T.$$;
@@ -99,61 +99,5 @@
     var mo = new MutationObserver(draw); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('resize', draw); cv.addEventListener('fill', draw);
     return function () { mo.disconnect(); window.removeEventListener('resize', draw); };
-  } });
-
-  // ------------------------------------------------------------------ units
-  // each unit: [name, symbol, how many of the base unit]
-  var UNITS = {
-    Length: [['metre', 'm', 1], ['kilometre', 'km', 1e3], ['centimetre', 'cm', 1e-2], ['millimetre', 'mm', 1e-3], ['micrometre', 'µm', 1e-6], ['nanometre', 'nm', 1e-9], ['mile', 'mi', 1609.344], ['yard', 'yd', .9144], ['foot', 'ft', .3048], ['inch', 'in', .0254], ['light year', 'ly', 9.4607e15]],
-    Mass: [['kilogram', 'kg', 1], ['gram', 'g', 1e-3], ['milligram', 'mg', 1e-6], ['tonne', 't', 1e3], ['pound', 'lb', .45359237], ['ounce', 'oz', .028349523], ['stone', 'st', 6.35029318]],
-    Time: [['second', 's', 1], ['millisecond', 'ms', 1e-3], ['minute', 'min', 60], ['hour', 'h', 3600], ['day', 'day', 86400], ['week', 'week', 604800], ['year', 'yr', 31557600]],
-    Area: [['square metre', 'm²', 1], ['square kilometre', 'km²', 1e6], ['square centimetre', 'cm²', 1e-4], ['square millimetre', 'mm²', 1e-6], ['hectare', 'ha', 1e4], ['acre', 'acre', 4046.8564224]],
-    Volume: [['cubic metre', 'm³', 1], ['cubic decimetre (litre)', 'dm³', 1e-3], ['cubic centimetre (millilitre)', 'cm³', 1e-6], ['litre', 'l', 1e-3], ['millilitre', 'ml', 1e-6], ['pint', 'pt', 5.6826125e-4], ['gallon', 'gal', 4.54609e-3]],
-    Speed: [['metres per second', 'm/s', 1], ['kilometres per hour', 'km/h', 1 / 3.6], ['miles per hour', 'mph', .44704], ['knot', 'kn', .514444]],
-    Energy: [['joule', 'J', 1], ['kilojoule', 'kJ', 1e3], ['megajoule', 'MJ', 1e6], ['kilowatt hour', 'kWh', 3.6e6], ['calorie', 'cal', 4.184], ['kilocalorie', 'kcal', 4184], ['electronvolt', 'eV', 1.602176634e-19]],
-    Power: [['watt', 'W', 1], ['kilowatt', 'kW', 1e3], ['megawatt', 'MW', 1e6], ['horsepower', 'hp', 745.7]],
-    Pressure: [['pascal', 'Pa', 1], ['kilopascal', 'kPa', 1e3], ['bar', 'bar', 1e5], ['atmosphere', 'atm', 101325], ['millimetre of mercury', 'mmHg', 133.322], ['newton per square metre', 'N/m²', 1], ['newton per square centimetre', 'N/cm²', 1e4]],
-    'Amount of data': [['byte', 'B', 1], ['bit', 'bit', .125], ['kilobyte', 'KB', 1e3], ['megabyte', 'MB', 1e6], ['gigabyte', 'GB', 1e9], ['terabyte', 'TB', 1e12], ['kibibyte', 'KiB', 1024], ['mebibyte', 'MiB', 1048576], ['gibibyte', 'GiB', 1073741824]],
-    Temperature: [['degree Celsius', '°C'], ['kelvin', 'K'], ['degree Fahrenheit', '°F']],
-    Concentration: [['grams per cubic decimetre', 'g/dm³', 1], ['grams per cubic centimetre', 'g/cm³', 1e3], ['kilograms per cubic metre', 'kg/m³', 1]]
-  };
-  var PREFIX = [['tera', 'T', 12], ['giga', 'G', 9], ['mega', 'M', 6], ['kilo', 'k', 3], ['hecto', 'h', 2], ['deca', 'da', 1], ['(none)', '', 0], ['deci', 'd', -1], ['centi', 'c', -2], ['milli', 'm', -3], ['micro', 'µ', -6], ['nano', 'n', -9], ['pico', 'p', -12]];
-  function toK(v, u) { return u === '°C' ? v + 273.15 : u === '°F' ? (v - 32) * 5 / 9 + 273.15 : v; }
-  function fromK(v, u) { return u === '°C' ? v - 273.15 : u === '°F' ? (v - 273.15) * 9 / 5 + 32 : v; }
-  T.def('units', { open: function (box) {
-    var st = T.load('units', { kind: 'Length', v: '1', from: 0 }), kinds = Object.keys(UNITS).concat(['SI prefixes']);
-    box.innerHTML = '<div class="tl-row tl-wrap">' + T.seg('kind', kinds.map(function (k) { return [k, k]; }), st.kind) + '</div><div class="un"></div>';
-    var area = $('.un', box);
-    function draw() {
-      var pre = st.kind === 'SI prefixes', list = pre ? PREFIX.map(function (p) { return [p[0], p[1] || '–', p[2]]; }) : UNITS[st.kind];
-      if (st.from >= list.length) st.from = pre ? 6 : 0;
-      area.innerHTML = '<div class="un-in"><input inputmode="decimal" class="un-v" value="' + esc(st.v) + '" aria-label="Amount">' +
-        '<select class="un-from" aria-label="From">' + list.map(function (u, i) { return '<option value="' + i + '"' + (i === st.from ? ' selected' : '') + '>' + esc(u[0] + ' (' + u[1] + ')') + '</option>'; }).join('') + '</select></div>' +
-        '<table class="tl-table un-out"><tbody></tbody></table>' +
-        (pre ? '<p class="soft tl-note">So 1 kilo- unit is 10³ of the unit, and 1 milli- unit is 10⁻³ of it.</p>' : st.kind === 'Volume' ? '<p class="soft tl-note">1 dm³ is 1 litre and 1 cm³ is 1 ml.</p>' : '');
-      calc();
-    }
-    function calc() {
-      var pre = st.kind === 'SI prefixes', raw = String(st.v).replace(/,/g, '').trim(), v;
-      try { v = raw ? T.compile(raw)({}) : NaN; } catch (e) { v = NaN; }
-      var tb = $('.un-out tbody', area);
-      if (pre) {
-        tb.innerHTML = PREFIX.map(function (p, i) {
-          var x = v * Math.pow(10, PREFIX[st.from][2] - p[2]);
-          return '<tr' + (i === st.from ? ' class="on"' : '') + '><td class="tl-num">' + (isNaN(v) ? '' : esc(T.num(x))) + '</td><td>' + esc(p[1] || '(unit)') + '</td><td class="soft">' + esc(p[0]) + ' · 10' + sup(p[2]) + '</td></tr>';
-        }).join('');
-        return;
-      }
-      var list = UNITS[st.kind], f = list[st.from], base = st.kind === 'Temperature' ? toK(v, f[1]) : v * f[2];
-      tb.innerHTML = list.map(function (u, i) {
-        var x = st.kind === 'Temperature' ? fromK(base, u[1]) : base / u[2];
-        return '<tr' + (i === st.from ? ' class="on"' : '') + '><td class="tl-num">' + (isNaN(v) ? '' : esc(T.num(x))) + '</td><td>' + esc(u[1]) + '</td><td class="soft">' + esc(u[0]) + '</td></tr>';
-      }).join('');
-    }
-    function sup(n) { return String(n).split('').map(function (c) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(c)] || (c === '-' ? '⁻' : c); }).join(''); }
-    T.onSeg(box, function (k, v) { st.kind = v; st.from = v === 'SI prefixes' ? 6 : 0; T.save('units', st); draw(); });
-    area.addEventListener('input', function (e) { if (e.target.classList.contains('un-v')) { st.v = e.target.value; T.save('units', st); calc(); } });
-    area.addEventListener('change', function (e) { if (e.target.classList.contains('un-from')) { st.from = +e.target.value; T.save('units', st); calc(); } });
-    draw();
   } });
 })(window.JBR_TOOLS);

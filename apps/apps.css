@@ -66,9 +66,6 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .gr-pt span { margin-left: 12px; }
 
 /* units */
-.un-in { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 340px); gap: 0 28px; padding: 14px 0 10px; }
-.un-in input { font-size: var(--L) !important; letter-spacing: -.03em; } .un-in select { font-size: var(--T); align-self: end; }
-.un-out td:first-child { font-size: var(--T); min-width: 9em; }
 
 /* periodic table */
 .pt-scroll { overflow-x: auto; margin: 8px 0 0; padding-bottom: 6px; }
@@ -105,7 +102,6 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 @media (max-width: 599px) {
   .pt-e { padding: 1px; align-items: center; justify-content: center; aspect-ratio: 1 / 1.15; } .pt-e .pt-z, .pt-e .pt-m { display: none; }
   .pt-e b { font-size: 10px; letter-spacing: 0; } .pt { gap: 1px; grid-template-columns: repeat(18, minmax(0, 1fr)); } .pt-grp { font-size: 8px; } .pt-scroll { overflow: visible; }
-  .un-out td:nth-child(3) { display: none; } .un-out td:first-child { min-width: 0; }
 }
 
 /* formula sheets and physics equations: the names; one tapped opens to show its equation, typeset (KaTeX) */
