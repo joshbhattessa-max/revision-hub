@@ -252,8 +252,9 @@
       }
       var q = qs[at]; marks(q.mark);
       stage.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of ' + qs.length + '</p><p class="vb-q mp-qq">' + esc(q.q) + '</p>' +
-        (q.choices ? '<div class="mp-ch' + (q.choices.length === 8 ? ' mp-ch8' : '') + '">' + q.choices.map(function (c) { return '<button type="button" class="tl-btn" data-c="' + esc(c[0]) + '">' + esc(c[1]) + '</button>'; }).join('') + '</div><p class="vb-r" aria-live="polite"></p>'
+        (q.choices ? '<div class="mp-ch' + (q.choices.length === 8 ? ' mp-ch8' : '') + '">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + esc(c[0]) + '">' + (q.k === 'what' ? T.pickKey(i) : '') + esc(c[1]) + '</button>'; }).join('') + '</div>' + T.pickForm(q.k === 'what' ? 'Or type the name or letter' : q.k === 'steep' ? 'Or type A or B' : 'Or type it, like NE') + '<p class="vb-r" aria-live="polite"></p>'
           : '<form class="vb-f"><input class="vb-a" inputmode="' + (q.k === 'four' || q.k === 'six' ? 'numeric' : 'decimal') + '" autocomplete="off" spellcheck="false" aria-label="Your answer" placeholder="' + (q.k === 'dist' ? 'km' : q.k === 'height' ? 'metres' : q.k === 'four' ? '4 figures' : '6 figures') + '"><div class="tl-acts"><button type="submit" class="tl-go">Check</button><button type="button" class="tl-btn" data-a="show">Show me</button></div><p class="vb-r" aria-live="polite"></p></form>');
+      if (q.choices) T.onPick(stage, q.choices.map(function (c) { return q.choices.length === 8 ? [c[0], DIR_WORD[c[0]]] : c; }), { letters: q.k === 'what', near: q.k === 'what' }, function (i) { answer(q.choices[i][0]); });
       var a = $('.vb-a', stage); if (a && !matchMedia('(hover: none)').matches) a.focus();
     }
     function said(q) { return q.k === 'dist' ? q.want + ' km' : q.k === 'height' ? 'about ' + q.want + ' m' : q.k === 'what' ? 'the ' + FEAT[q.want].name : q.choices && q.choices.length === 8 ? q.want + ' (' + DIR_WORD[q.want] + ')' : q.want; }
@@ -265,9 +266,10 @@
       res.innerHTML = (ok ? 'Right' + (q.k === 'dist' || q.k === 'height' ? ': it’s ' + esc(said(q)) : '') + '.' : 'It’s <b>' + esc(said(q)) + '</b>.') + ' <span class="soft">' + esc(q.hint) + '</span>' +
         '<span class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></span>';
       $$('[data-c], .vb-a, button[type=submit], [data-a=show]', stage).forEach(function (b) { b.disabled = true; if (b.dataset.c === q.want) b.classList.add('on'); });
-      var n = $('[data-a=next]', stage); if (n && !matchMedia('(hover: none)').matches) n.focus();
+      var row = $('.vb-f > .tl-acts', stage); if (row) row.remove(); // Next takes its place
+      T.pickDone(stage);
     }
-    stage.addEventListener('submit', function (e) { e.preventDefault(); answer($('.vb-a', stage).value); });
+    stage.addEventListener('submit', function (e) { e.preventDefault(); var a = $('.vb-a', stage); if (a) answer(a.value); });
     stage.addEventListener('click', function (e) {
       var c = e.target.closest('[data-c]'); if (c) { answer(c.dataset.c); return; }
       var b = e.target.closest('[data-a]'); if (!b) return;
