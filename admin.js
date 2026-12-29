@@ -313,9 +313,9 @@
   // ------------------------------------------------------------------ usage statistics
   // only visitors who pressed "Accept all" in the cookie popup are counted, under a random number, never an account
   // Apps site: which apps are on the tools site (Add / Remove) and their order, read by the site from /api/apps-config
-  var abox = document.getElementById('tab-apps');
+  var apbox = document.getElementById('tab-apps');
   function loadApps() {
-    abox.innerHTML = '<p class="muted">GET /api/admin/apps …</p>';
+    apbox.innerHTML = '<p class="muted">GET /api/admin/apps …</p>';
     api('GET', 'apps').then(function (c) {
       var all = window.JBR_APPS_LIST || [], byId = {}; all.forEach(function (x) { byId[x[0]] = x; });
       var hidden = (c.hidden || []).filter(function (id) { return byId[id]; });
@@ -329,13 +329,13 @@
       }
       function draw() {
         var off = all.map(function (x) { return x[0]; }).filter(function (id) { return on.indexOf(id) < 0; });
-        abox.innerHTML = '<h2>apps_site [' + on.length + ']</h2><p>The apps on the tools site, in this order. Remove or add, then save; changes reach the site within a minute.</p>' +
+        apbox.innerHTML = '<h2>apps_site [' + on.length + ']</h2><p>The apps on the tools site, in this order. Remove or add, then save; changes reach the site within a minute.</p>' +
           (on.length ? '<table border="1" cellpadding="3"><thead><tr><th>app</th><th>what it does</th><th></th></tr></thead><tbody>' + on.map(function (id, i) {
             return row(id, '<button type="button" data-up="' + i + '"' + (i ? '' : ' disabled') + '>up</button> <button type="button" data-dn="' + i + '"' + (i < on.length - 1 ? '' : ' disabled') + '>down</button> <button type="button" data-rm="' + i + '">Remove</button>'); }).join('') + '</tbody></table>' : '<p class="muted">0 rows: no apps on the site</p>') +
           '<h2>not_on_site [' + off.length + ']</h2>' + (off.length ? '<table border="1" cellpadding="3"><thead><tr><th>app</th><th>what it does</th><th></th></tr></thead><tbody>' + off.map(function (id, i) {
             return row(id, '<button type="button" data-add="' + i + '">Add</button>'); }).join('') + '</tbody></table>' : '<p class="muted">0 rows: every app is on the site</p>') +
           '<p><button type="button" id="apps-save">Save</button> <button type="button" id="apps-all">Add all</button></p>';
-        function each(sel, f) { Array.prototype.forEach.call(abox.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { f(b); }); }); }
+        function each(sel, f) { Array.prototype.forEach.call(apbox.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { f(b); }); }); }
         function swap(i, j) { var t = on[i]; on[i] = on[j]; on[j] = t; draw(); }
         each('[data-up]', function (b) { swap(+b.dataset.up, +b.dataset.up - 1); });
         each('[data-dn]', function (b) { swap(+b.dataset.dn, +b.dataset.dn + 1); });
@@ -345,7 +345,7 @@
         each('#apps-save', save);
       }
       draw();
-    }).catch(function (e) { abox.innerHTML = ''; say(e.message, true); });
+    }).catch(function (e) { apbox.innerHTML = ''; say(e.message, true); });
   }
 
   var ubox = document.getElementById('tab-usage'), udays = 30;
