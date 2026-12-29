@@ -425,3 +425,11 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
   .mp-side .pk-f { padding-top: 4px; } .mp-side .pk-m { min-height: 0; padding-top: 2px; } .mp-side .vb-n { margin: 0; } .mp-side .mp-qq { font-size: 17px; letter-spacing: -.02em; line-height: 1.2; padding: 2px 0 6px; }
   .mp-side .vb-r { padding-top: 6px; margin: 0; line-height: 1.35; } .mp-side .vb-r .tl-acts { padding-top: 2px; } .mp-side .mp-ch { gap: 0 14px; } .mp-side .mp-ch .tl-btn { min-height: 34px; }
 }
+
+/* mark scheme glossary */
+.gl-find { padding: 6px 0 4px; } .gl-q { width: 100%; max-width: 420px; font-size: var(--T); color: var(--fg); }
+.gl-list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 8px; max-width: 820px; }
+.gl-h { padding-top: 22px; } .gl-h:first-child { padding-top: 6px; }
+.gl-dl { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 8px 26px; margin: 0; }
+.gl-dl dt { font-weight: 500; font-size: var(--s); } .gl-dl dd { margin: 0; font-size: var(--s); color: var(--mid); line-height: 1.35; }
+@media (max-width: 599px) { .gl-dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .gl-dl dd { padding-bottom: 8px; } }

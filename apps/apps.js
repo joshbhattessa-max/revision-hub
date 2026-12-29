@@ -24,6 +24,7 @@ window.JBR_TOOLS = (function () {
     ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
     ['recall', 'Equation recall', 'recall', 'Type each equation from memory'],
     ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
+    ['glossary', 'Mark scheme glossary', 'glossary', 'What ORA, ECF, OWTTE, M1, A1 and B1 mean in a mark scheme'],
     ['words', 'Word counter', 'words', 'Words, characters and reading time'],
     ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs in the main tenses, with a test'],
     ['vocab', 'Vocab tester', 'words', 'French and Spanish words, or your own list'],
@@ -37,7 +38,7 @@ window.JBR_TOOLS = (function () {
     ['languages', 'Languages', ['conjugator', 'vocab', 'translate']],
     ['drills', 'Drills', ['drill', 'balancer', 'map', 'circuits', 'recall']],
     ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
-    ['tools', 'Tools', ['grade', 'words']]
+    ['tools', 'Tools', ['grade', 'words', 'glossary']]
   ];
   var defs = {}, loading = {}, stop = null;
 
@@ -340,7 +341,7 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', recall: 'recall.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', glossary: 'glossary.js', recall: 'recall.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
