@@ -21,7 +21,7 @@
 <body>
   <div id="app"><div class="ld" role="status">Loading…</div></div>
   <noscript><p style="padding:20px">This page needs JavaScript.</p></noscript>
-  <script>(function(){var u=/^(www\.)?jbrevision\.co\.uk$/.test(location.hostname)?"/api/apps-config":"https://jbrevision.co.uk/api/apps-config";fetch(u).then(function(r){return r.ok?r.json():null}).then(function(c){if(c&&c.hidden&&c.hidden.indexOf("molecules")>=0)location.replace("/apps/")}).catch(function(){})})();</script>
+  <script>(function(){var u=/^(www\.)?jbrevision\.co\.uk$/.test(location.hostname)?"/api/apps-config":"https://jbrevision.co.uk/api/apps-config";if(/^(www\.)?jbrevision\.co\.uk$/.test(location.hostname))return;fetch(u).then(function(r){return r.ok?r.json():null}).then(function(c){if(c&&c.hidden&&c.hidden.indexOf("molecules")>=0)location.replace("/apps/")}).catch(function(){})})();</script>
   <script src="/plain.js?v=6"></script>
   <script src="/apps/molecules/chem.js?v=1"></script>
   <script src="/apps/molecules/molecules.js?v=7"></script>
