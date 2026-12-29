@@ -14,7 +14,7 @@ window.JBR_APPS_LIST = [
     ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
     ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
-    ['molecules', 'Molecules', null, 'Draw a molecule or type its name: formulas and a 3D model', '/apps/molecules/'],
+    ['molecules', 'Structures', null, 'Giant ionic, covalent and metallic structures and simple molecules, in 3D with their formulas', '/apps/molecules/'],
     ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
     ['recall', 'Equation recall', 'recall', 'Type each equation from memory'],
     ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
@@ -28,3 +28,14 @@ window.JBR_APPS_LIST = [
     ['tracer', 'Code tracer', 'cs', 'Step through a short program and watch the variables change'],
     ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
 ];
+/* The groups on the apps page, in order: [id, name, its apps]. An app in none of them goes in the last one.
+   The admin console sets the order inside each group. */
+window.JBR_APPS_GROUPS = [
+    ['reference', 'Reference', ['equations', 'periodic-table', 'molecules', 'glossary']],
+    ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
+    ['drills', 'Drills', ['recall', 'drill', 'practice', 'balancer', 'namer', 'circuits', 'map']],
+    ['languages', 'Languages', ['vocab', 'conjugator', 'translate', 'listening']],
+    ['cs', 'Computer science', ['logic', 'trace', 'tracer']],
+    ['tools', 'Tools', ['calculator', 'graph', 'paper', 'grade', 'words']]
+];
+window.JBR_APPS_GROUP = function (id) { var G = window.JBR_APPS_GROUPS; for (var i = 0; i < G.length; i++) if (G[i][2].indexOf(id) >= 0) return i; return G.length - 1; };

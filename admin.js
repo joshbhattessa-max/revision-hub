@@ -322,16 +322,21 @@
       var ids = (c.order || []).filter(function (id) { return byId[id]; });
       all.forEach(function (x) { if (ids.indexOf(x[0]) < 0) ids.push(x[0]); });
       var on = ids.filter(function (id) { return hidden.indexOf(id) < 0; });
+      // kept group by group, as the site shows them; up and down move an app inside its group
+      var gOf = window.JBR_APPS_GROUP, G = window.JBR_APPS_GROUPS;
+      function regroup() { on = on.map(function (id, i) { return [id, i]; }).sort(function (a, b) { return gOf(a[0]) - gOf(b[0]) || a[1] - b[1]; }).map(function (p) { return p[0]; }); }
+      function mate(i, j) { return j >= 0 && j < on.length && gOf(on[i]) === gOf(on[j]); }
       function row(id, btns) { var x = byId[id]; return '<tr><td>' + esc(x[1]) + '</td><td>' + esc(x[3]) + '</td><td>' + btns + '</td></tr>'; }
       function save() {
         var off = all.map(function (x) { return x[0]; }).filter(function (id) { return on.indexOf(id) < 0; });
         api('PUT', 'apps', { hidden: off, order: on.concat(off) }).then(function () { say('apps saved: ' + on.length + ' on the site'); }).catch(function (e) { say(e.message, true); });
       }
       function draw() {
+        regroup();
         var off = all.map(function (x) { return x[0]; }).filter(function (id) { return on.indexOf(id) < 0; });
-        apbox.innerHTML = '<h2>apps_site [' + on.length + ']</h2><p>The apps on the tools site, in this order. Remove or add, then save; changes reach the site within a minute.</p>' +
+        apbox.innerHTML = '<h2>apps_site [' + on.length + ']</h2><p>The apps on the tools site, by group. Up and down move an app inside its group. Remove or add, then save; changes reach the site within a minute.</p>' +
           (on.length ? '<table border="1" cellpadding="3"><thead><tr><th>app</th><th>what it does</th><th></th></tr></thead><tbody>' + on.map(function (id, i) {
-            return row(id, '<button type="button" data-up="' + i + '"' + (i ? '' : ' disabled') + '>up</button> <button type="button" data-dn="' + i + '"' + (i < on.length - 1 ? '' : ' disabled') + '>down</button> <button type="button" data-rm="' + i + '">Remove</button>'); }).join('') + '</tbody></table>' : '<p class="muted">0 rows: no apps on the site</p>') +
+            return (mate(i, i - 1) ? '' : '<tr><th colspan="3" align="left">' + esc(G[gOf(id)][1]) + '</th></tr>') + row(id, '<button type="button" data-up="' + i + '"' + (mate(i, i - 1) ? '' : ' disabled') + '>up</button> <button type="button" data-dn="' + i + '"' + (mate(i, i + 1) ? '' : ' disabled') + '>down</button> <button type="button" data-rm="' + i + '">Remove</button>'); }).join('') + '</tbody></table>' : '<p class="muted">0 rows: no apps on the site</p>') +
           '<h2>not_on_site [' + off.length + ']</h2>' + (off.length ? '<table border="1" cellpadding="3"><thead><tr><th>app</th><th>what it does</th><th></th></tr></thead><tbody>' + off.map(function (id, i) {
             return row(id, '<button type="button" data-add="' + i + '">Add</button>'); }).join('') + '</tbody></table>' : '<p class="muted">0 rows: every app is on the site</p>') +
           '<p><button type="button" id="apps-save">Save</button> <button type="button" id="apps-all">Add all</button></p>';

@@ -6,18 +6,6 @@ window.JBR_TOOLS = (function () {
   'use strict';
   var PL = window.JBR_PLAIN, app = document.getElementById('app');
   var LIST = window.JBR_APPS_LIST.slice(), ALL = LIST.slice(), CFG = { hidden: [], order: [] };
-  // the groups the apps page shows first; each opens its apps
-  var CATS = [
-    ['equations', 'Equations', ['equations', 'calculator']],
-    ['graphs', 'Graphs and diagrams', ['graph', 'practice', 'paper']],
-    ['science', 'Science', ['periodic-table', 'molecules', 'namer']],
-    ['languages', 'Languages', ['conjugator', 'vocab', 'translate', 'listening']],
-    ['drills', 'Drills', ['drill', 'balancer', 'map', 'circuits', 'recall']],
-    ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
-    ['cs', 'Computer science', ['logic', 'trace', 'tracer']],
-    ['tools', 'Tools', ['grade', 'words', 'glossary']]
-  ];
-  var CATS_ALL = CATS.map(function (c) { return [c[0], c[1], c[2].slice()]; });
   var defs = {}, loading = {}, stop = null;
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -334,12 +322,12 @@ window.JBR_TOOLS = (function () {
   // a site of its own: nothing here leads back to the revision site, and no account is needed
   var SITE = ' ', FOOTS = ' ';
   var ROOT = { t: 'Apps', href: '/apps/' };
-  function catOf(id) { return CATS.filter(function (c) { return c[2].indexOf(id) >= 0; })[0]; }
-  function cat() { var m = /^#\/c\/([\w-]+)/.exec(location.hash); return m ? CATS.filter(function (c) { return c[0] === m[1]; })[0] : null; }
   function own() { var l = $('#logo', app); if (l) l.remove(); }
-  function tiles(title, list) {   // [name, href, words under it]
-    return [el('<h1 class="big"><span class="t">' + esc(title) + '</span></h1>'), el('<div class="ax-tiles">' + list.map(function (x) {
-      return '<a class="ax-tile" href="' + x[1] + '"><span class="ax-n">' + esc(x[0]) + '</span><span class="ax-d">' + esc(x[2]) + '</span></a>';
+  function tiles(title, groups) {   // [group name, its apps]; each group is as wide as its tiles, so short ones share a row
+    return [el('<h1 class="big"><span class="t">' + esc(title) + '</span></h1>'), el('<div class="ax-groups">' + groups.map(function (g) {
+      return '<section class="ax-g" style="--n:' + Math.min(7, g[1].length) + ';--m:' + Math.min(4, g[1].length) + '"><h2>' + esc(g[0]) + '</h2><div class="ax-tiles">' + g[1].map(function (x) {
+        return '<a class="ax-tile" href="' + (x[4] || '#/' + x[0]) + '"><span class="ax-n">' + esc(x[1]) + '</span><span class="ax-d">' + esc(x[3]) + '</span></a>';
+      }).join('') + '</div></section>';
     }).join('') + '</div>')];
   }
   function names(list) {
@@ -405,11 +393,14 @@ window.JBR_TOOLS = (function () {
     var on = current();
     if (on && on[4]) { location.replace(on[4]); return; }   // an app with a page of its own
     document.title = on ? on[1] + ' · Apps' : 'Apps';
-    if (!on && cat()) { location.replace('#/'); return; }   // the groups are gone: every app has a tile of its own
+    if (!on && /^#\/c\//.test(location.hash)) { location.replace('#/'); return; }   // old addresses of single groups
     if (!on) {
-      var order = CFG.order.filter(function (id) { return LIST.some(function (x) { return x[0] === id; }); }); CATS.forEach(function (c) { c[2].forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); }); });
-      LIST.forEach(function (x) { if (order.indexOf(x[0]) < 0) order.push(x[0]); });
-      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'W ax-page', site: SITE, foots: FOOTS, main: tiles('Apps', order.map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0], x[3]]; })) });
+      // inside its group, an app goes where the admin console's order puts it; without one, as the group lists them
+      var G = window.JBR_APPS_GROUPS.map(function (g, n) {
+        function at(x) { var i = CFG.order.indexOf(x[0]); return i >= 0 ? i : 100 + g[2].indexOf(x[0]); }
+        return [g[1], LIST.filter(function (x) { return window.JBR_APPS_GROUP(x[0]) === n; }).sort(function (a, b) { return at(a) - at(b); })];
+      }).filter(function (g) { return g[1].length; });
+      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'W ax-page', site: SITE, foots: FOOTS, main: tiles('Apps', G) });
       own();
       return;
     }
@@ -439,7 +430,6 @@ window.JBR_TOOLS = (function () {
     if (ON_HUB) c = null;
     CFG = { hidden: Array.isArray(c && c.hidden) ? c.hidden : [], order: Array.isArray(c && c.order) ? c.order : [] };
     LIST = ALL.filter(function (x) { return CFG.hidden.indexOf(x[0]) < 0; });
-    CATS = CATS_ALL.map(function (c) { return [c[0], c[1], c[2].filter(function (id) { return CFG.hidden.indexOf(id) < 0; })]; }).filter(function (c) { return c[2].length; });
   }
   var cached = null; try { cached = JSON.parse(localStorage.getItem('jbr-apps-cfg')); } catch (e) {}
   if (cached) applyConfig(cached);
