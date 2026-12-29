@@ -27,6 +27,7 @@ window.JBR_TOOLS = (function () {
     ['glossary', 'Mark scheme glossary', 'glossary', 'What ORA, ECF, OWTTE, M1, A1 and B1 mean in a mark scheme'],
     ['words', 'Word counter', 'words', 'Words, characters and reading time'],
     ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs in the main tenses, with a test'],
+    ['listening', 'Listening practice', 'listening', 'A French or Spanish sentence is read out: type what you hear'],
     ['vocab', 'Vocab tester', 'words', 'French and Spanish words, or your own list'],
     ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
   ];
@@ -35,7 +36,7 @@ window.JBR_TOOLS = (function () {
     ['equations', 'Equations', ['equations', 'calculator']],
     ['graphs', 'Graphs and diagrams', ['graph', 'practice', 'paper']],
     ['science', 'Science', ['periodic-table', 'molecules', 'namer']],
-    ['languages', 'Languages', ['conjugator', 'vocab', 'translate']],
+    ['languages', 'Languages', ['conjugator', 'vocab', 'translate', 'listening']],
     ['drills', 'Drills', ['drill', 'balancer', 'map', 'circuits', 'recall']],
     ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
     ['tools', 'Tools', ['grade', 'words', 'glossary']]
@@ -341,11 +342,11 @@ window.JBR_TOOLS = (function () {
   }
 
   // ------------------------------------------------------------------ the page
-  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', glossary: 'glossary.js', recall: 'recall.js' };
+  var GROUP = { time: 'time.js', maths: 'maths.js', ref: 'ref.js', eq: 'equations.js', study: 'study.js', words: 'words.js', chem: 'chem.js', geo: 'geo.js', practice: 'practice.js', circuits: 'circuits.js', glossary: 'glossary.js', recall: 'recall.js', listening: 'listening.js' };
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=18'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=19'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });

@@ -433,3 +433,4 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .gl-dl { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 8px 26px; margin: 0; }
 .gl-dl dt { font-weight: 500; font-size: var(--s); } .gl-dl dd { margin: 0; font-size: var(--s); color: var(--mid); line-height: 1.35; }
 @media (max-width: 599px) { .gl-dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .gl-dl dd { padding-bottom: 8px; } }
+.ls-s { font-size: var(--T); } .ls-x { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
