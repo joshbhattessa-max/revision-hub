@@ -4,6 +4,18 @@
   'use strict';
   var PL = window.JBR_PLAIN, esc = PL.esc, app = document.getElementById('app'), data = null, me = null, first = true;
 
+  // typing the word on the home page (nothing focused, no shortcut keys held) opens the Apps site
+  (function () {
+    var WORD = 'takemetoapps', typed = '', last = 0;
+    window.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || (window.JBR_KEYS && window.JBR_KEYS.on)) return;
+      var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      var now = Date.now(); if (now - last > 3000) typed = ''; last = now;
+      typed = (typed + e.key.toLowerCase()).slice(-WORD.length);
+      if (typed === WORD) { typed = ''; location.href = 'https://tools-bir.pages.dev/apps/'; }
+    });
+  })();
+
   function sites() { return (data.sites || []).filter(function (s) { return !s.hidden; }); }
   function body(html) { return PL.el('<div class="body">' + html + '</div>'); }
 
