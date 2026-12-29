@@ -312,31 +312,37 @@
 
   // ------------------------------------------------------------------ usage statistics
   // only visitors who pressed "Accept all" in the cookie popup are counted, under a random number, never an account
-  // Apps site: which apps show on the tools site, and their order (read by the site from /api/apps-config)
+  // Apps site: which apps are on the tools site (Add / Remove) and their order, read by the site from /api/apps-config
   var abox = document.getElementById('tab-apps');
   function loadApps() {
     abox.innerHTML = '<p class="muted">GET /api/admin/apps …</p>';
     api('GET', 'apps').then(function (c) {
       var all = window.JBR_APPS_LIST || [], byId = {}; all.forEach(function (x) { byId[x[0]] = x; });
+      var hidden = (c.hidden || []).filter(function (id) { return byId[id]; });
       var ids = (c.order || []).filter(function (id) { return byId[id]; });
       all.forEach(function (x) { if (ids.indexOf(x[0]) < 0) ids.push(x[0]); });
-      var hidden = (c.hidden || []).slice();
+      var on = ids.filter(function (id) { return hidden.indexOf(id) < 0; });
+      function row(id, btns) { var x = byId[id]; return '<tr><td>' + esc(x[1]) + '</td><td>' + esc(x[3]) + '</td><td>' + btns + '</td></tr>'; }
+      function save() {
+        var off = all.map(function (x) { return x[0]; }).filter(function (id) { return on.indexOf(id) < 0; });
+        api('PUT', 'apps', { hidden: off, order: on.concat(off) }).then(function () { say('apps saved: ' + on.length + ' on the site'); }).catch(function (e) { say(e.message, true); });
+      }
       function draw() {
-        abox.innerHTML = '<h2>apps_site</h2><p>Which apps show on the Apps site, and in what order. Tick = shown. Changes reach the site within a minute of saving.</p>' +
-          '<table border="1" cellpadding="3"><thead><tr><th>shown</th><th>app</th><th>what it does</th><th>move</th></tr></thead><tbody>' +
-          ids.map(function (id, i) { var x = byId[id];
-            return '<tr><td><input type="checkbox" data-i="' + i + '"' + (hidden.indexOf(id) < 0 ? ' checked' : '') + '></td><td>' + esc(x[1]) + '</td><td>' + esc(x[3]) + '</td>' +
-              '<td><button type="button" data-up="' + i + '"' + (i ? '' : ' disabled') + '>up</button> <button type="button" data-dn="' + i + '"' + (i < ids.length - 1 ? '' : ' disabled') + '>down</button></td></tr>'; }).join('') +
-          '</tbody></table><p><button type="button" id="apps-save">PUT /api/admin/apps</button> <button type="button" id="apps-reset">reset</button></p>';
-        Array.prototype.forEach.call(abox.querySelectorAll('input[data-i]'), function (b) { b.addEventListener('change', function () {
-          var id = ids[+b.dataset.i], k = hidden.indexOf(id); if (b.checked) { if (k >= 0) hidden.splice(k, 1); } else if (k < 0) hidden.push(id); }); });
-        function swap(i, j) { var t = ids[i]; ids[i] = ids[j]; ids[j] = t; draw(); }
-        Array.prototype.forEach.call(abox.querySelectorAll('[data-up]'), function (b) { b.addEventListener('click', function () { swap(+b.dataset.up, +b.dataset.up - 1); }); });
-        Array.prototype.forEach.call(abox.querySelectorAll('[data-dn]'), function (b) { b.addEventListener('click', function () { swap(+b.dataset.dn, +b.dataset.dn + 1); }); });
-        abox.querySelector('#apps-reset').addEventListener('click', function () { ids = all.map(function (x) { return x[0]; }); hidden = []; draw(); });
-        abox.querySelector('#apps-save').addEventListener('click', function () {
-          api('PUT', 'apps', { hidden: hidden, order: ids }).then(function () { say('apps saved'); }).catch(function (e) { say(e.message, true); });
-        });
+        var off = all.map(function (x) { return x[0]; }).filter(function (id) { return on.indexOf(id) < 0; });
+        abox.innerHTML = '<h2>apps_site [' + on.length + ']</h2><p>The apps on the tools site, in this order. Remove or add, then save; changes reach the site within a minute.</p>' +
+          (on.length ? '<table border="1" cellpadding="3"><thead><tr><th>app</th><th>what it does</th><th></th></tr></thead><tbody>' + on.map(function (id, i) {
+            return row(id, '<button type="button" data-up="' + i + '"' + (i ? '' : ' disabled') + '>up</button> <button type="button" data-dn="' + i + '"' + (i < on.length - 1 ? '' : ' disabled') + '>down</button> <button type="button" data-rm="' + i + '">Remove</button>'); }).join('') + '</tbody></table>' : '<p class="muted">0 rows: no apps on the site</p>') +
+          '<h2>not_on_site [' + off.length + ']</h2>' + (off.length ? '<table border="1" cellpadding="3"><thead><tr><th>app</th><th>what it does</th><th></th></tr></thead><tbody>' + off.map(function (id, i) {
+            return row(id, '<button type="button" data-add="' + i + '">Add</button>'); }).join('') + '</tbody></table>' : '<p class="muted">0 rows: every app is on the site</p>') +
+          '<p><button type="button" id="apps-save">Save</button> <button type="button" id="apps-all">Add all</button></p>';
+        function each(sel, f) { Array.prototype.forEach.call(abox.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { f(b); }); }); }
+        function swap(i, j) { var t = on[i]; on[i] = on[j]; on[j] = t; draw(); }
+        each('[data-up]', function (b) { swap(+b.dataset.up, +b.dataset.up - 1); });
+        each('[data-dn]', function (b) { swap(+b.dataset.dn, +b.dataset.dn + 1); });
+        each('[data-rm]', function (b) { on.splice(+b.dataset.rm, 1); draw(); });
+        each('[data-add]', function (b) { on.push(off[+b.dataset.add]); draw(); });
+        each('#apps-all', function () { on = on.concat(off); draw(); });
+        each('#apps-save', save);
       }
       draw();
     }).catch(function (e) { abox.innerHTML = ''; say(e.message, true); });

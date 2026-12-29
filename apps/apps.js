@@ -436,7 +436,10 @@ window.JBR_TOOLS = (function () {
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
   // Which apps show, and in what order, is set in the main site's admin console (Apps tab) and read from there.
   var CFG_URL = /^(www\.)?jbrevision\.co\.uk$/.test(location.hostname) ? '/api/apps-config' : 'https://jbrevision.co.uk/api/apps-config';
+  // the old Apps pages on the main site show every app; the choice made in the admin console is for the tools site
+  var ON_HUB = /^(www\.)?jbrevision\.co\.uk$/.test(location.hostname);
   function applyConfig(c) {
+    if (ON_HUB) c = null;
     CFG = { hidden: Array.isArray(c && c.hidden) ? c.hidden : [], order: Array.isArray(c && c.order) ? c.order : [] };
     LIST = ALL.filter(function (x) { return CFG.hidden.indexOf(x[0]) < 0; });
     CATS = CATS_ALL.map(function (c) { return [c[0], c[1], c[2].filter(function (id) { return CFG.hidden.indexOf(id) < 0; })]; }).filter(function (c) { return c[2].length; });
