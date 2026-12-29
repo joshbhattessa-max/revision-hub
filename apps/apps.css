@@ -345,3 +345,29 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
 .fx-list .fx-n { font-size: var(--T); letter-spacing: -.02em; padding: .18em 0; }
 .fx-side { padding-top: 0; }
 @media (max-width: 959px) { .fx-n { font-size: var(--T); padding: .22em 0; } .fx h2.g, .eq-out h2.g { padding-top: 8px; } }
+/* map skills: answering must not move or resize the map, so the questions never set the height */
+@media (min-width: 900px) { .mp-side { position: relative; align-self: stretch; } .mp-side > .mp-q { position: absolute; inset: 0 0 auto 0; } .mp-key { position: absolute; left: 0; bottom: 0; } }
+@media (max-width: 899px) { .mp-side { height: 230px; overflow-y: auto; } }
+
+/* ---------- molecule namer */
+.mn-how { font-size: var(--T); padding: 4px 0 10px; } .mn-how b { font-weight: 500; }
+.mn-big .mn-svg { height: 150px; max-width: 100%; display: block; margin: 6px 0 18px; }
+.mn-svg .mn-b line { stroke: var(--fg); stroke-width: 2; } .mn-svg .mn-a text { font: 500 21px "Inter Tight", sans-serif; fill: var(--fg); text-anchor: middle; }
+.mn-ch { display: flex; flex-wrap: wrap; gap: 8px 22px; } .mn-ch .tl-btn { font-size: var(--T); } .mn-ch .tl-btn.on { color: var(--fg); text-decoration: underline; }
+.mn-ch .tl-btn:disabled:not(.on), .mn-pick:disabled:not(.on) { opacity: .4; }
+.mn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
+.mn-pick { border: 1.5px solid color-mix(in srgb, var(--fg) 16%, transparent); border-radius: 4px; padding: 10px; min-height: 0; transition: border-color .3s; } .mn-pick:hover { border-color: var(--fg); }
+.mn-pick.on { border-color: var(--fg); border-width: 2.5px; } .mn-pick.mn-no { border-color: var(--red); }
+.mn-sm { height: 92px; width: 100%; display: block; }
+.mn .vb-r p { margin: 10px 0 6px; } .mn .vb-r b { font-weight: 500; }
+@media (max-width: 599px) { .mn-big .mn-svg { height: 110px; } .mn-sm { height: 62px; } .mn-grid { gap: 8px; } }
+
+/* ---------- sentence translator */
+.tr { max-width: 760px; } .tr-in:not(#_) { font-size: var(--L); letter-spacing: -.03em; line-height: 1.2; resize: none; min-height: 0; }
+.tr-keys { padding-top: 6px; } .tr-out { font-size: var(--L); letter-spacing: -.03em; line-height: 1.2; padding: 18px 0 8px; max-width: 760px; min-height: 1.4em; }
+.tr-note { font-size: 12px; max-width: 560px; } .tr-log { padding-top: 14px; font-size: var(--s); max-width: 760px; } .tr-log li { padding: 3px 0; } .tr-log .soft { margin-right: 8px; }
+.pp-sets { align-self: start; padding-top: 4px; min-width: 240px; } .pp-prev:has(.pp-sets) { justify-content: flex-start; }
+/* every app has a tile, and they all fit on one screen */
+.ax-tile[hidden] { display: none; } .ax-tile { min-height: clamp(84px, 14vh, 150px); padding: 16px 20px; gap: 10px; }
+@media (max-height: 800px) and (min-width: 600px) { .ax-tiles { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; } .ax-tile { padding: 12px 16px; } .ax-n { font-size: var(--T); } }
+@media (max-width: 599px) { .ax-tiles { gap: 6px; } .ax-tile { min-height: 46px; padding: 6px 12px; justify-content: center; } .ax-d { display: none; } .ax-n { font-size: var(--s); letter-spacing: -.02em; } }

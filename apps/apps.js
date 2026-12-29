@@ -14,6 +14,8 @@ window.JBR_TOOLS = (function () {
     ['paper', 'Paper templates', 'practice', 'Graph paper, squared, lined, dotted and more, ready to print'],
     ['graph', 'Graphs', 'maths', 'Draw lines, curves, points and shading; sliders, roots, turning points and crossings'],
     ['drill', 'Units and standard form', 'maths', 'Quick-fire questions on units and standard form'],
+    ['namer', 'Molecule namer', 'chem', 'Name the displayed formula, or find the one with that name'],
+    ['translate', 'Sentence translator', 'words', 'Short sentences to and from French and Spanish'],
     ['balancer', 'Reaction balancer', 'chem', 'Fill in the numbers that balance chemical and nuclear equations'],
     ['map', 'Map skills', 'geo', 'Grid references, distance, direction and contours on a drawn map'],
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
@@ -29,8 +31,8 @@ window.JBR_TOOLS = (function () {
   var CATS = [
     ['equations', 'Equations', ['equations', 'calculator']],
     ['graphs', 'Graphs and diagrams', ['graph', 'practice', 'paper']],
-    ['science', 'Science', ['periodic-table', 'molecules']],
-    ['languages', 'Languages', ['conjugator', 'vocab']],
+    ['science', 'Science', ['periodic-table', 'molecules', 'namer']],
+    ['languages', 'Languages', ['conjugator', 'vocab', 'translate']],
     ['drills', 'Drills', ['drill', 'balancer', 'map']],
     ['timers', 'Timers', ['exam-timer', 'pomodoro', 'focus']],
     ['tools', 'Tools', ['grade', 'words']]
@@ -301,7 +303,7 @@ window.JBR_TOOLS = (function () {
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=15'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=16'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
@@ -383,24 +385,20 @@ window.JBR_TOOLS = (function () {
     var on = current();
     if (on && on[4]) { location.replace(on[4]); return; }   // an app with a page of its own
     document.title = on ? on[1] + ' · Apps' : 'Apps · JB Revision';
-    var c = !on && cat();
-    if (c) {
-      // one group: its apps in one running line, the groups in a column at the side
-      document.title = c[1] + ' · Apps';
-      PL.frame({ app: app, key: 'apps:c:' + c[0], name: c[1], root: ROOT, up: ROOT, site: SITE, foots: FOOTS, mainCls: 'W ax-page',
-        cols: [{ name: 'Groups', rows: CATS.map(function (x) { return { t: x[1], href: '#/c/' + x[0], on: x === c }; }) }],
-        main: tiles(c[1], c[2].map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0], x[3]]; })) });
-      own(); return;
-    }
+    if (!on && cat()) { location.replace('#/'); return; }   // the groups are gone: every app has a tile of its own
     if (!on) {
-      // the groups by name in one running line, the way the home page shows the subjects
-      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'W ax-page', site: SITE, foots: FOOTS, main: tiles('Apps', CATS.map(function (x) { return [x[1], '#/c/' + x[0], x[2].map(function (id) { return LIST.filter(function (y) { return y[0] === id; })[0][1]; }).join(', ')]; })) });
-      own(); return;
+      var order = []; CATS.forEach(function (c) { c[2].forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); }); });
+      LIST.forEach(function (x) { if (order.indexOf(x[0]) < 0) order.push(x[0]); });
+      PL.frame({ app: app, home: true, key: 'apps', mainCls: 'W ax-page', site: SITE, foots: FOOTS, main: tiles('Apps', order.map(function (id) { var x = LIST.filter(function (y) { return y[0] === id; })[0]; return [x[1], x[4] || '#/' + x[0], x[3]]; })) });
+      own();
+      // the translator needs Cloudflare's AI switched on for the site: no tile until it is
+      var tr = $('.ax-tile[href="#/translate"]', app);
+      if (tr) { tr.hidden = true; fetch('/api/translate').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.on) tr.hidden = false; }).catch(function () {}); }
+      return;
     }
     // one app, as a page of its own
     var box = el('<div class="tl"><h1 class="big"><span class="t" data-f="' + esc(on[1]) + '">' + esc(on[1]) + '</span></h1><div class="tl-in"><p class="soft">Loading…</p></div></div>');
-    var oc = catOf(on[0]), up = oc ? { t: oc[1], href: '#/c/' + oc[0] } : ROOT;
-    PL.frame({ app: app, key: 'apps:' + on[0], ownTitle: true, main: [box], root: ROOT, up: up, path: oc ? [up] : [], site: SITE, foots: FOOTS, mainCls: 'W' });
+    PL.frame({ app: app, key: 'apps:' + on[0], ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, foots: FOOTS, mainCls: 'W' });
     own();
     var inner = $('.tl-in', box);
     need(GROUP[on[2]]).then(function () {
@@ -419,5 +417,5 @@ window.JBR_TOOLS = (function () {
   render();
 
   return { def: def, $: $, $$: $$, esc: esc, el: el, load: load, save: save, chime: chime, audio: audio, clock: clock, countdown: countdown, awake: awake,
-    compile: compile, num: num, seg: seg, onSeg: onSeg, toast: toast, copy: copy, sites: sites, script: script, fact: fact };
+    compile: compile, need: need, num: num, seg: seg, onSeg: onSeg, toast: toast, copy: copy, sites: sites, script: script, fact: fact };
 })();

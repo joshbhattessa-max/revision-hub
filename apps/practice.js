@@ -110,7 +110,7 @@
       if (task.plot && st.mode !== 'plot') setMode('plot'); else if (!task.plot && !task.pts && st.mode !== 'draw') setMode('draw');
       draw();
     }
-    function setMode(m) { st.mode = m; $$('.gp-mode [data-v]', box).forEach(function (b) { var on = b.dataset.v === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); }
+    function setMode(m) { st.mode = m; $$('.gp-mode [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.v === m)); }); }
     // ---- the paper: small squares, bolder at each numbered line, then the axes
     function X(x) { var a = task.ax.x; return PAD.l + (x - a[0]) / (a[1] - a[0]) * (W - PAD.l - PAD.r); }
     function Y(y) { var a = task.ax.y; return H - PAD.b - (y - a[0]) / (a[1] - a[0]) * (H - PAD.t - PAD.b); }
@@ -218,8 +218,54 @@
     ['iso', 'Isometric', 'Triangle dots for 3D drawings'],
     ['axes', 'Axes', 'Graph paper with x and y axes in the middle'],
     ['cornell', 'Cornell notes', 'Cue column, notes and a summary box'],
-    ['blank', 'Blank with a border', 'For mind maps and diagrams']
+    ['blank', 'Blank with a border', 'For mind maps and diagrams'],
+    ['ptable', 'Periodic table', 'GCSE style, with atomic numbers and masses'],
+    ['formulas', 'Equation sheets', 'Every equation in the sets you pick']
   ];
+  // the periodic table as boxes (in mm on A4 landscape), as on exam data sheets
+  function tableCells(E) {
+    var cells = [], cw = 15, chh = 18, ox = (297 - 18 * cw) / 2, oy = 24;
+    E.forEach(function (e) {
+      var col, row;
+      if (e.g) { col = e.g - 1; row = e.p - 1; }
+      else { row = e.p === 6 ? 7 : 8; col = e.z - (e.p === 6 ? 58 : 90) + 3; }
+      cells.push({ e: e, x: ox + col * cw, y: oy + row * chh + (row >= 7 ? 4 : 0), w: cw, h: chh });
+    });
+    return cells;
+  }
+  function tableSvg() {
+    if (!T.elements) return '<p class="soft">Loading…</p>';
+    var cells = tableCells(T.elements);
+    return '<svg class="pp-svg" viewBox="0 0 297 210" role="img" aria-label="A preview of the periodic table"><rect width="297" height="210" fill="#fff"/><text x="148.5" y="15" font-size="7" text-anchor="middle" font-family="Inter Tight, sans-serif">The periodic table</text>' +
+      cells.map(function (c) { return '<rect x="' + c.x + '" y="' + c.y + '" width="' + c.w + '" height="' + c.h + '" fill="none" stroke="#999" stroke-width=".25"/><text x="' + (c.x + c.w / 2) + '" y="' + (c.y + 11) + '" font-size="5.5" text-anchor="middle" font-family="Inter Tight, sans-serif">' + c.e.s + '</text><text x="' + (c.x + 1.2) + '" y="' + (c.y + 3.6) + '" font-size="2.6" font-family="Inter Tight, sans-serif">' + c.e.z + '</text><text x="' + (c.x + c.w / 2) + '" y="' + (c.y + c.h - 2) + '" font-size="2.6" text-anchor="middle" fill="#555" font-family="Inter Tight, sans-serif">' + c.e.m + '</text>'; }).join('') + '</svg>';
+  }
+  function tablePdf() {
+    return Promise.all([
+      loadJs('/vendor/pdf-lib-1.17.1.min.js', function () { return !!window.PDFLib; }),
+      loadJs('/vendor/fontkit-1.1.1.min.js', function () { return !!window.fontkit; }),
+      fetch('/fonts/inter-tight-500.ttf').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    ]).then(function (got) {
+      var Lib = window.PDFLib;
+      return Lib.PDFDocument.create().then(function (doc) {
+        doc.registerFontkit(window.fontkit); doc.setTitle('The periodic table');
+        return doc.embedFont(got[2], { subset: true }).then(function (font) {
+          var H = 210, page = doc.addPage([297 * MM, H * MM]), ink = Lib.rgb(0, 0, 0), grey = Lib.rgb(.4, .4, .4), line = Lib.rgb(.6, .6, .6);
+          function text(t, x, y, size, col, mid) { var w = font.widthOfTextAtSize(String(t), size); page.drawText(String(t), { x: x * MM - (mid ? w / 2 : 0), y: (H - y) * MM, size: size, font: font, color: col || ink }); }
+          text('The periodic table', 148.5, 15, 16, ink, true);
+          tableCells(T.elements).forEach(function (c) {
+            page.drawRectangle({ x: c.x * MM, y: (H - c.y - c.h) * MM, width: c.w * MM, height: c.h * MM, borderColor: line, borderWidth: .6 });
+            text(c.e.z, c.x + 1.2, c.y + 3.8, 6.5, grey);
+            text(c.e.s, c.x + c.w / 2, c.y + 10.5, 15, ink, true);
+            var n = c.e.n, sz = 5; while (sz > 3.2 && font.widthOfTextAtSize(n, sz) > (c.w - 1.5) * MM) sz -= .2;
+            text(n, c.x + c.w / 2, c.y + 14, sz, grey, true);
+            text(c.e.m, c.x + c.w / 2, c.y + c.h - 1.6, 6.5, ink, true);
+          });
+          text('Each box: atomic (proton) number at the top, relative atomic mass at the bottom.', 148.5, 200, 8, grey, true);
+          return doc.save();
+        });
+      }).then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
+    });
+  }
   // the page as a list of lines and dots, in millimetres from the top left
   function layout(kind, w, h) {
     var L = [], D = [], m = 10, i, x, y;
@@ -277,17 +323,31 @@
     var prev = $('.pp-prev', box), msg = $('.pp-m', box);
     function show() {
       $$('.pp-k', box).forEach(function (b) { var on = b.dataset.k === st.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-      prev.innerHTML = paperSvg(st.kind, st.land); T.save('paper', st);
+      var plain = st.kind !== 'ptable' && st.kind !== 'formulas';
+      $('.pp-side > .tl-row', box).hidden = !plain;
+      if (st.kind === 'ptable') { prev.innerHTML = tableSvg(); if (!T.elements) T.need('ref.js').then(function () { if (st.kind === 'ptable') prev.innerHTML = tableSvg(); }); }
+      else if (st.kind === 'formulas') {
+        prev.innerHTML = '<p class="soft">Loading…</p>';
+        T.need('equations.js').then(function () {
+          if (st.kind !== 'formulas') return;
+          prev.innerHTML = '<div class="pp-sets"><p class="soft">Which sets?</p>' + T.eqSets().map(function (k) { return '<label class="eq-pick"><input type="checkbox" name="s" value="' + esc(k) + '"' + ((st.sets || ['Physics']).indexOf(k) >= 0 ? ' checked' : '') + '> ' + esc(k) + '</label>'; }).join('') + '<p class="soft">Every equation in them, laid out in two columns on A4.</p></div>';
+        });
+      }
+      else prev.innerHTML = paperSvg(st.kind, st.land);
+      T.save('paper', st);
     }
     box.addEventListener('click', function (e) {
       var k = e.target.closest('[data-k]'); if (k) { st.kind = k.dataset.k; show(); return; }
       if (!e.target.closest('[data-a=pdf]')) return;
       var pages = Math.max(1, Math.min(50, parseInt($('.pp-n', box).value, 10) || 1)), name = PAPERS.filter(function (p) { return p[0] === st.kind; })[0][1];
       st.pages = pages; T.save('paper', st);
+      var sets = $$('.pp-sets input:checked', box).map(function (i) { return i.value; });
+      if (st.kind === 'formulas') { if (!sets.length) { msg.textContent = 'Tick at least one set.'; return; } st.sets = sets; T.save('paper', st); }
       var phone = matchMedia('(hover: none)').matches, tab = null;
       if (!phone) try { tab = window.open('', '_blank'); if (tab) { tab.document.write('<!doctype html><meta charset="utf-8"><title>Making the PDF…</title><body style="margin:0;height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;color:#333"><p>Making the PDF…</p></body>'); tab.document.close(); } } catch (err) { tab = null; }
       msg.textContent = 'Making the PDF…';
-      paperPdf(st.kind, st.land, pages, name).then(function (blob) {
+      var make = st.kind === 'ptable' ? T.need('ref.js').then(tablePdf) : st.kind === 'formulas' ? T.need('equations.js').then(function () { return T.eqPdf(sets); }) : paperPdf(st.kind, st.land, pages, name);
+      make.then(function (blob) {
         return fetch('/api/print', { method: 'POST', credentials: 'same-origin', body: blob, headers: { 'content-type': 'application/pdf', 'x-name': st.kind + '-paper.pdf' } })
           .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (j) {
             var url = j && j.url ? j.url : URL.createObjectURL(blob);

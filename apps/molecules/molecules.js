@@ -46,8 +46,7 @@
     '</div>' +
   '</div>');
   document.title = 'Molecules · Apps';
-  var UP = { t: 'Science', href: '/apps/#/c/science' };
-  PL.frame({ app: app, key: 'apps:molecules', ownTitle: true, main: [box], root: ROOT, up: UP, path: [UP], site: SITE, foots: ' ', mainCls: 'W' });
+  PL.frame({ app: app, key: 'apps:molecules', ownTitle: true, main: [box], root: ROOT, up: ROOT, site: SITE, foots: ' ', mainCls: 'W' });
   var logo = document.querySelector('#logo'); if (logo) { logo.href = '/apps/'; logo.setAttribute('aria-label', 'Apps'); }
 
   var input = $('#mo-in', box), msg = $('.mo-msg', box), out = $('.mo-out', box), svg = $('.mo-svgb', box), boardEl = $('.mo-board', box), hint = $('.mo-hint', box);

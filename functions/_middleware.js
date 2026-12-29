@@ -29,7 +29,7 @@ const SUBJECT_FILE = p => /^\/(?!api\/|papers\/|vendor\/|v\/)[A-Za-z0-9_-]+\/(im
 // the apps (/apps): a site of their own that anyone can use without an account, with what they load (the shared look and
 // script, the maths libraries in vendor/, the subject list and each subject's grade boundaries for the grade calculator)
 const APPS = p => p === '/apps' || p.startsWith('/apps/') || p === '/tools' || p.startsWith('/tools/') || p.startsWith('/vendor/') || p === '/plain.js' ||
-  p === '/hub.json' || /^\/[a-z0-9_-]+\/data\/boundaries\.js$/.test(p);
+  p === '/hub.json' || p === '/api/translate' || /^\/[a-z0-9_-]+\/data\/boundaries\.js$/.test(p);
 // all a new account can reach until it has checked its email address (the page that does it, and leaving)
 const UNCHECKED = p => ['/verify', '/verify.html', '/verify.js', '/api/me', '/api/logout'].includes(p) || p.startsWith('/api/email/');
 

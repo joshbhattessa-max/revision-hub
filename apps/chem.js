@@ -207,6 +207,69 @@
     start();
   } });
 
+  // ------------------------------------------------------------------ molecule namer: displayed formulas of the GCSE homologous series
+  var STEM = ['meth', 'eth', 'prop', 'but', 'pent', 'hex'];
+  function C(u, d, b) { return { a: 'C', u: u, d: d, b: b || 1 }; }
+  function A(a, b) { return { a: a, b: b || 1 }; }
+  function rep(n, f) { var o = []; for (var i = 0; i < n; i++) o.push(f(i)); return o; }
+  var MOLS = [];
+  [1, 2, 3, 4, 5, 6].forEach(function (n) { MOLS.push({ s: 'alkane', n: n, name: STEM[n - 1] + 'ane', also: [], row: [A('H')].concat(rep(n, function () { return C('H', 'H'); }), [A('H')]), f: 'C' + (n > 1 ? n : '') + 'H' + (2 * n + 2) }); });
+  [2, 3, 4, 5].forEach(function (n) {
+    var row = [C('H', 'H'), C('H', n === 2 ? 'H' : '', 2)].concat(rep(n - 2, function () { return C('H', 'H'); }));
+    if (n > 2) row.push(A('H'));
+    MOLS.push({ s: 'alkene', n: n, name: STEM[n - 1] + 'ene', also: n > 3 ? [STEM[n - 1] + '-1-ene'] : [], row: row, f: 'C' + n + 'H' + 2 * n });
+  });
+  [1, 2, 3, 4].forEach(function (n) { MOLS.push({ s: 'alcohol', n: n, name: STEM[n - 1] + 'anol', also: n > 2 ? [STEM[n - 1] + 'an-1-ol'] : [], row: [A('H')].concat(rep(n, function () { return C('H', 'H'); }), [A('O'), A('H')]), f: 'C' + (n > 1 ? n : '') + 'H' + (2 * n + 1) + 'OH' }); });
+  [1, 2, 3, 4].forEach(function (n) { MOLS.push({ s: 'carboxylic acid', n: n, name: STEM[n - 1] + 'anoic acid', also: [], row: [A('H')].concat(rep(n - 1, function () { return C('H', 'H'); }), [C('=O', ''), A('O'), A('H')]), f: (n > 1 ? 'C' + (n > 2 ? n - 1 : '') + 'H' + (2 * n - 1) : 'H') + 'COOH' }); });
+  MOLS.push({ s: 'ester', n: 4, name: 'ethyl ethanoate', also: ['ethylethanoate'], row: [A('H'), C('H', 'H'), C('=O', ''), A('O'), C('H', 'H'), C('H', 'H'), A('H')], f: 'CH3COOC2H5' });
+  function molSvg(m, small) {
+    var g = 52, x = 0, out = [], bonds = [], P = [];
+    m.row.forEach(function (at, i) { P.push(x); x += g; });
+    function txt(t, X, Y) { out.push('<text x="' + X + '" y="' + (Y + 7) + '">' + t + '</text>'); }
+    function line(x1, y1, x2, y2) { bonds.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>'); }
+    m.row.forEach(function (at, i) {
+      var X = P[i]; txt(at.a, X, 0);
+      if (i) { var b = at.b || 1, x1 = P[i - 1] + 11, x2 = X - 11; if (b === 2) { line(x1, -4, x2, -4); line(x1, 4, x2, 4); } else line(x1, 0, x2, 0); }
+      if (at.u === 'H') { line(X, -12, X, -36); txt('H', X, -48); }
+      if (at.u === '=O') { line(X - 4, -12, X - 4, -36); line(X + 4, -12, X + 4, -36); txt('O', X, -48); }
+      if (at.d === 'H') { line(X, 12, X, 36); txt('H', X, 48); }
+    });
+    var w = x - g;
+    return '<svg class="mn-svg' + (small ? ' mn-sm' : '') + '" viewBox="' + (-20) + ' -64 ' + (w + 40) + ' 128" role="img" aria-label="Displayed formula"><g class="mn-b">' + bonds.join('') + '</g><g class="mn-a">' + out.join('') + '</g></svg>';
+  }
+  function namerQ(mode) {
+    var m = MOLS[Math.floor(Math.random() * MOLS.length)], k = mode === 'mix' ? (Math.random() < .5 ? 'name' : 'find') : mode;
+    var others = MOLS.filter(function (o) { return o !== m && (o.s === m.s || o.n === m.n); }).sort(function () { return Math.random() - .5; }).slice(0, 3);
+    while (others.length < 3) { var o = MOLS[Math.floor(Math.random() * MOLS.length)]; if (o !== m && others.indexOf(o) < 0) others.push(o); }
+    return { m: m, k: k, choices: others.concat([m]).sort(function () { return Math.random() - .5; }) };
+  }
+  T.def('namer', { open: function (box) {
+    var st = T.load('namer', { mode: 'name' });
+    box.innerHTML = '<div class="tl-row">' + T.seg('mode', [['name', 'Name it'], ['find', 'Find it'], ['mix', 'Both']], st.mode) + '</div><div class="vb mn"></div>';
+    var stage = $('.mn', box), qs = [], at = 0, right = 0;
+    function start() { qs = []; for (var i = 0; i < 10; i++) qs.push(namerQ(st.mode)); at = 0; right = 0; ask(); }
+    function ask() {
+      if (at >= qs.length) { stage.innerHTML = '<p class="vb-q">' + right + ' of 10</p><div class="tl-acts"><button type="button" class="tl-go" data-a="again">Ten more</button></div>'; return; }
+      var q = qs[at];
+      stage.innerHTML = '<p class="soft vb-n">' + (at + 1) + ' of 10</p>' + (q.k === 'name'
+        ? '<p class="mn-how">What is this molecule called?</p><div class="mn-big">' + molSvg(q.m) + '</div><div class="mn-ch">' + q.choices.map(function (c, i) { return '<button type="button" class="tl-btn" data-c="' + i + '">' + esc(c.name) + '</button>'; }).join('') + '</div>'
+        : '<p class="mn-how">Which one is <b>' + esc(q.m.name) + '</b>?</p><div class="mn-grid">' + q.choices.map(function (c, i) { return '<button type="button" class="mn-pick" data-c="' + i + '" aria-label="Choice ' + (i + 1) + '">' + molSvg(c, true) + '</button>'; }).join('') + '</div>') +
+        '<div class="vb-r" aria-live="polite"></div>';
+    }
+    stage.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a]');
+      if (b) { if (b.dataset.a === 'next') { at++; ask(); } if (b.dataset.a === 'again') start(); return; }
+      var c = e.target.closest('[data-c]'); if (!c || c.disabled) return;
+      var q = qs[at], pick = q.choices[+c.dataset.c], ok = pick === q.m;
+      if (ok) right++;
+      $$('[data-c]', stage).forEach(function (x) { x.disabled = true; var me = q.choices[+x.dataset.c]; x.classList.toggle('on', me === q.m); x.classList.toggle('mn-no', x === c && !ok); });
+      $('.vb-r', stage).innerHTML = '<p>' + (ok ? 'Right: ' : 'It’s ') + '<b>' + esc(q.m.name) + '</b>, ' + esc(q.m.f) + ', ' + (q.m.s === 'ester' ? 'an ester.' : (q.m.s === 'carboxylic acid' ? 'a ' : 'an ') + q.m.s + ' with ' + q.m.n + ' carbon' + (q.m.n > 1 ? 's' : '') + ' (' + STEM[q.m.n - 1] + '-).') + '</p>' +
+        '<div class="tl-acts"><button type="button" class="tl-go" data-a="next">' + (at + 1 < qs.length ? 'Next' : 'See how you did') + '</button></div>';
+    });
+    T.onSeg(box, function (k, v) { st[k] = v; T.save('namer', st); start(); });
+    start();
+  } });
+
   // for checking in node
   T.chem = { formula: formula, balance: function (s) { var p = s.split(/\s*->\s*/); var L = side(p[0]), R = side(p[1]); return balance(L, R); }, nuclide: nuclide, BANK: BANK, question: question };
 })(window.JBR_TOOLS);
