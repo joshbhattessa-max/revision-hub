@@ -1,4 +1,4 @@
-/* Apps for words: word counter, verb conjugator (conj.js), vocab tester (apps.js) */
+/* Apps for words: word counter, verb conjugator (conj.js), vocab tester, sentence translator (apps.js) */
 (function (T) {
   'use strict';
   var esc = T.esc, $ = T.$, $$ = T.$$;
@@ -44,6 +44,55 @@
     fr: ['être', 'avoir', 'aller', 'faire', 'parler', 'finir', 'vendre', 'pouvoir', 'vouloir', 'devoir', 'venir', 'prendre', 'voir', 'dire', 'mettre', 'sortir', 'se lever', 'manger', 'acheter', 'boire'],
     es: ['ser', 'estar', 'tener', 'ir', 'hacer', 'hablar', 'comer', 'vivir', 'poder', 'querer', 'decir', 'jugar', 'salir', 'venir', 'ver', 'dormir', 'pedir', 'levantarse', 'gustar', 'llevar']
   };
+  // ------------------------------------------------------------------ sentence translator: short sentences, English to and from French and Spanish
+  T.def('translate', { open: function (box) {
+    var st = T.load('translate', { pair: 'en-fr', text: '', log: [] });
+    var PAIRS = [['en-fr', 'English → French'], ['fr-en', 'French → English'], ['en-es', 'English → Spanish'], ['es-en', 'Spanish → English']];
+    box.innerHTML = '<div class="tl-row">' + T.seg('pair', PAIRS, st.pair) + '</div>' +
+      '<form class="tr"><textarea class="tr-in" rows="2" maxlength="240" spellcheck="false" aria-label="Sentence to translate"></textarea><p class="vb-keys tr-keys"></p>' +
+      '<div class="tl-acts"><button type="submit" class="tl-go">Translate</button><button type="button" class="tl-btn" data-a="swap">Swap</button></div></form>' +
+      '<p class="tr-out" aria-live="polite"></p><p class="soft tr-note">Machine translation: good for checking the gist and spotting words you don’t know, but check grammar with your teacher. Keep sentences short.</p><div class="tr-log"></div>';
+    var inp = $('.tr-in', box), out = $('.tr-out', box), busy = false;
+    function langs() { var p = st.pair.split('-'); return { from: p[0], to: p[1] }; }
+    function keys() {
+      var f = langs().from;
+      $('.tr-keys', box).innerHTML = f === 'en' ? '' : (f === 'fr' ? 'é è ê à â ç ô î ù û ë ï œ' : 'á é í ó ú ñ ü ¿ ¡').split(' ').map(function (k) { return '<button type="button" class="tl-word" data-k="' + k + '">' + k + '</button>'; }).join('');
+      inp.placeholder = f === 'en' ? 'e.g. I went to the cinema with my friends' : f === 'fr' ? 'e.g. Je suis allé au cinéma avec mes amis' : 'e.g. Fui al cine con mis amigos';
+    }
+    function log() {
+      $('.tr-log', box).innerHTML = st.log.length ? '<h2 class="g">Recent</h2><ul>' + st.log.map(function (l) { return '<li><span class="soft">' + esc(l[0]) + '</span> ' + esc(l[1]) + '</li>'; }).join('') + '</ul>' : '';
+    }
+    function go() {
+      var text = inp.value.trim(); if (!text || busy) return;
+      busy = true; out.classList.add('soft'); out.textContent = 'Translating…';
+      var l = langs();
+      fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, from: l.from, to: l.to }) })
+        .then(function (r) { return r.json().catch(function () { return { error: 'The translator didn’t answer.' }; }); })
+        .then(function (j) {
+          busy = false;
+          if (!j || !j.text) { out.textContent = j && j.off ? 'The translator isn’t working yet. Try again later.' : (j && j.error) || 'Something went wrong. Try again.'; return; }
+          out.classList.remove('soft'); out.textContent = j.text;
+          st.log = [[text, j.text]].concat(st.log.filter(function (x) { return x[0] !== text; })).slice(0, 4); T.save('translate', st); log();
+        }, function () { busy = false; out.textContent = 'You need to be online to translate.'; });
+    }
+    $('.tr', box).addEventListener('submit', function (e) { e.preventDefault(); go(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
+    inp.addEventListener('input', function () { st.text = inp.value; T.save('translate', st); });
+    box.addEventListener('click', function (e) {
+      var k = e.target.closest('[data-k]');
+      if (k) { var p = inp.selectionStart || inp.value.length; inp.value = inp.value.slice(0, p) + k.dataset.k + inp.value.slice(inp.selectionEnd || p); inp.focus(); inp.setSelectionRange(p + 1, p + 1); return; }
+      if (e.target.closest('[data-a=swap]')) {
+        var l = langs(); st.pair = l.to + '-' + l.from;
+        if (out.textContent && !out.classList.contains('soft')) { inp.value = st.text = out.textContent; out.textContent = ''; }
+        $$('[data-v]', $('.tl-row', box)).forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.v === st.pair)); });
+        T.save('translate', st); keys();
+      }
+    });
+    T.onSeg(box, function (k, v) { st[k] = v; T.save('translate', st); keys(); out.textContent = ''; });
+    inp.value = st.text; keys(); log();
+    if (!matchMedia('(hover: none)').matches) inp.focus();
+  } });
+
   // ---- the PDF of verb tables: each verb with its meaning, then its tenses four across, on A4
   function loadJs(src, ready) {
     if (ready()) return Promise.resolve();

@@ -14,6 +14,7 @@
     'Fr,Francium,223,1,7,a|Ra,Radium,226,2,7,e|Ac,Actinium,227,3,7,c|Th,Thorium,232,0,7,c|Pa,Protactinium,231,0,7,c|U,Uranium,238,0,7,c|Np,Neptunium,237,0,7,c|Pu,Plutonium,244,0,7,c|Am,Americium,243,0,7,c|Cm,Curium,247,0,7,c|Bk,Berkelium,247,0,7,c|Cf,Californium,251,0,7,c|Es,Einsteinium,252,0,7,c|Fm,Fermium,257,0,7,c|Md,Mendelevium,258,0,7,c|No,Nobelium,259,0,7,c|Lr,Lawrencium,262,0,7,c|' +
     'Rf,Rutherfordium,267,4,7,t|Db,Dubnium,268,5,7,t|Sg,Seaborgium,269,6,7,t|Bh,Bohrium,270,7,7,t|Hs,Hassium,269,8,7,t|Mt,Meitnerium,278,9,7,t|Ds,Darmstadtium,281,10,7,t|Rg,Roentgenium,282,11,7,t|Cn,Copernicium,285,12,7,t|Nh,Nihonium,286,13,7,p|Fl,Flerovium,289,14,7,p|Mc,Moscovium,290,15,7,p|Lv,Livermorium,293,16,7,p|Ts,Tennessine,294,17,7,h|Og,Oganesson,294,18,7,g')
     .split('|').map(function (r, i) { var a = r.split(','); return { z: i + 1, s: a[0], n: a[1], m: a[2], g: +a[3], p: +a[4], k: a[5] }; });
+  T.elements = E;   // for Paper templates (the printable table)
   var KIND = { a: 'Alkali metals (group 1)', e: 'Alkaline earth metals (group 2)', t: 'Transition metals', p: 'Other metals', m: 'Metalloids', n: 'Non-metals', h: 'Halogens (group 7)', g: 'Noble gases (group 0)', l: 'Lanthanides', c: 'Actinides' };
   var STATE = { H: 'gas', He: 'gas', N: 'gas', O: 'gas', F: 'gas', Ne: 'gas', Cl: 'gas', Ar: 'gas', Kr: 'gas', Xe: 'gas', Rn: 'gas', Br: 'liquid', Hg: 'liquid' };
   function shells(z) {   // GCSE electron arrangement, for the first 20

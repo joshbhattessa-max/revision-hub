@@ -343,6 +343,7 @@
       });
     });
   });
+  T.eqSets = function () { return Object.keys(SUBJECTS); }; T.eqPdf = function (sets) { return pdfOf(sets); };   // for Paper templates
   function texEq(e, L, R) { CUR = Tex(e.V); return CUR(L) + ' = ' + CUR(R); }
 
   // ================================================================== the page
