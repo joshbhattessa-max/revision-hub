@@ -14,7 +14,6 @@ window.JBR_TOOLS = (function () {
     ['periodic-table', 'Periodic table', 'ref', 'Every element, tap one for more'],
     ['molecules', 'Molecules', null, 'Draw a molecule or type its name: formulas and a 3D model', '/apps/molecules/'],
     ['equations', 'Equations', 'eq', 'Every GCSE equation: fill in what you know and it works out the rest'],
-    ['units', 'Unit and SI prefix converter', 'maths', 'Length, mass, energy, temperature and more'],
     ['grade', 'Grade calculator', 'study', 'Marks to a grade, with the board’s boundaries'],
     ['words', 'Word counter', 'words', 'Words, characters and reading time'],
     ['conjugator', 'Verb conjugator', 'words', 'French and Spanish verbs, in the main tenses'],
@@ -285,7 +284,7 @@ window.JBR_TOOLS = (function () {
   function def(id, d) { defs[id] = d; }
   function need(file) {
     if (!loading[file]) loading[file] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=11'; s.onload = ok;
+      var s = document.createElement('script'); s.src = '/apps/' + file + '?v=12'; s.onload = ok;
       s.onerror = function () { delete loading[file]; no(new Error('Couldn’t load this tool. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
