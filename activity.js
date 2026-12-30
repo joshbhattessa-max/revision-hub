@@ -3,7 +3,8 @@
    while the page is on screen, that you're still there. The admin console's Activity tab shows it; see the Privacy
    Policy. Nothing you type and none of your answers are sent.
    On the subject sites it also times, for the admin's Stats page only (nothing is shown here): a mock paper from when its
-   PDF is made to when it's handed in, and a question from opening its page to marking it, with the score. */
+   PDF is made to when it's handed in, and a question from opening its page to marking it, with the score. And when a mock
+   is printed or started on the site, which questions are on it (not your answers), for the admin's list of mocks. */
 (function () {
   'use strict';
   if (window.JBR_ACTIVITY) return;
@@ -39,14 +40,34 @@
   function who() { var m = /(?:^|;\s*)jbr_who=([0-9a-f]+)/.exec(document.cookie); return m ? m[1] : 'none'; }
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function progress() { var p = read('jbr-progress-v1:' + who()); return p && p.v === 1 ? p : null; }
-  // a mock's PDF is being made (study.js keeps it on the site through /api/print): the mock on the go starts its timer
-  function mockStart() {
-    var id = null;
+  // the mock on the go: its id, and the paper itself if this browser has it
+  function mockNow() {
+    var id = null, list = read('jbr-mocks-' + SUBJ + ':' + who()) || [], last = list[list.length - 1];
     try { id = localStorage.getItem('jbr-mock-cur-' + SUBJ + ':' + who()); } catch (e) { /* blocked */ }
-    if (!id) { var list = read('jbr-mocks-' + SUBJ + ':' + who()) || []; id = list.length ? list[list.length - 1].id : null; }
-    if (!id || sentMock[id]) return;
-    sentMock[id] = 1;
-    send('mock', { id: String(id) });
+    return { id: id || (last ? last.id : null), m: list.filter(function (x) { return x.id === id; })[0] || (id ? null : last) || null };
+  }
+  // what's on it, for the admin's list: its questions and their marks, never your answers
+  function paper(m) {
+    var its = m.items || (m.qids || []).map(function (q) { return { q: q }; });
+    return { board: m.board || '', total: m.total || null, minutes: m.minutes || null, from: m.from || '',
+      items: its.map(function (x) { return { q: x.q, p: x.parts || undefined, mk: x.mk }; }) };
+  }
+  // a mock's PDF is being made (study.js keeps it on the site through /api/print): the mock on the go starts its timer.
+  // The mark scheme's own PDF starts the timer too, but isn't the paper being printed
+  function mockStart(name) {
+    var c = mockNow(), printed = c.m && !(/mark scheme\.pdf$/.test(name) && !/with mark scheme\.pdf$/.test(name));
+    if (!c.id || sentMock[c.id] === 2 || (sentMock[c.id] && !printed)) return;
+    sentMock[c.id] = printed ? 2 : 1;
+    send('mock', { id: String(c.id), paper: printed ? paper(c.m) : undefined });
+  }
+  // the mock on the go is being sat on the site (a moment after its page opens, once study.js has started it)
+  function mockSit() {
+    setTimeout(function () {
+      var c = mockNow();
+      if (!/^#\/mock\/run/.test(location.hash) || !c.m || c.m.state !== 'running' || sentMock['sit' + c.id]) return;
+      sentMock['sit' + c.id] = 1;
+      send('sit', { id: String(c.id), paper: paper(c.m) });
+    }, 1000);
   }
   // a mock was just handed in (study.js then opens #/mock/past/<id>): its timer stops, with the score
   function mockDone(id) {
@@ -59,6 +80,7 @@
   function route() {
     var h = location.hash, q = /^#\/question\/([^/?]+)/.exec(h), d = /^#\/mock\/past\/([^/?]+)/.exec(h);
     if (d) { try { mockDone(decodeURIComponent(d[1])); } catch (e) { /* bad address */ } }
+    if (/^#\/mock\/run/.test(h)) mockSit();
     var id = null;
     if (q) { try { id = decodeURIComponent(q[1]); } catch (e) { id = null; } }
     if (!id) qcur = null; else if (!qcur || qcur.q !== id) qcur = { q: id, at: Date.now() };
@@ -80,10 +102,10 @@
   }
   if (SUBJ && window.fetch) {
     var realFetch = window.fetch;
-    window.fetch = function (input) {
+    window.fetch = function (input, init) {
       try {
         var u = typeof input === 'string' ? input : (input && input.url) || '';
-        if (/^(https?:\/\/[^/]+)?\/api\/print(\?|$)/.test(u)) mockStart();
+        if (/^(https?:\/\/[^/]+)?\/api\/print(\?|$)/.test(u)) mockStart(String((init && init.headers && init.headers['x-name']) || ''));
       } catch (e) { /* never stop the real request */ }
       return realFetch.apply(this, arguments);
     };

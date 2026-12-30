@@ -26,6 +26,7 @@ window.JBR_APPS_LIST = [
     ['logic', 'Logic gates', 'cs', 'Fill in truth tables for gates and circuits, or type an expression to see it drawn'],
     ['trace', 'Trace tables', 'cs', 'Fill in the trace table for a short program'],
     ['tracer', 'Code tracer', 'cs', 'Step through a short program and watch the variables change'],
+    ['todo', 'To-do list', 'todo', 'Things to do, with due dates, and in step with Google Tasks if you like'],
     ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
 ];
 /* The groups on the apps page, in order: [id, name, its apps]. An app in none of them goes in the last one.
@@ -36,6 +37,6 @@ window.JBR_APPS_GROUPS = [
     ['drills', 'Drills', ['recall', 'drill', 'practice', 'balancer', 'namer', 'circuits', 'map']],
     ['languages', 'Languages', ['vocab', 'conjugator', 'translate', 'listening']],
     ['cs', 'Computer science', ['logic', 'trace', 'tracer']],
-    ['tools', 'Tools', ['calculator', 'graph', 'paper', 'grade', 'words']]
+    ['tools', 'Tools', ['todo', 'calculator', 'graph', 'paper', 'grade', 'words']]
 ];
 window.JBR_APPS_GROUP = function (id) { var G = window.JBR_APPS_GROUPS; for (var i = 0; i < G.length; i++) if (G[i][2].indexOf(id) >= 0) return i; return G.length - 1; };

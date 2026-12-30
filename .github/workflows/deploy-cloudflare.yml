@@ -161,6 +161,9 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       APPS_PROJECT: ${{ vars.APPS_PAGES_PROJECT || 'tools' }}
+      # the To-do list's Google Tasks sign-in (optional: without them the app just doesn't offer it)
+      GOOGLE_TASKS_CLIENT_ID: ${{ secrets.GOOGLE_TASKS_CLIENT_ID }}
+      GOOGLE_TASKS_CLIENT_SECRET: ${{ secrets.GOOGLE_TASKS_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
         if: env.CLOUDFLARE_API_TOKEN != ''
@@ -192,5 +195,8 @@ jobs:
             if [ -n "$kv" ]; then echo; echo '[[kv_namespaces]]'; echo 'binding = "PRINT_KV"'; echo "id = \"$kv\""; fi; } > "$work/wrangler.toml"
           cd "$work"
           msg=$(git -C "$GITHUB_WORKSPACE" log -1 --format=%s | head -c 300)
+          for k in GOOGLE_TASKS_CLIENT_ID GOOGLE_TASKS_CLIENT_SECRET; do
+            if [ -n "${!k}" ]; then printf '%s' "${!k}" | tr -d '[:space:]' | npx --yes wrangler@4 pages secret put "$k" --project-name="$APPS_PROJECT" || echo "::warning::Couldn't set $k"; fi
+          done
           npx --yes wrangler@4 pages deploy ./site --project-name="$APPS_PROJECT" --branch=main --commit-hash="$GITHUB_SHA" --commit-message="$msg" --commit-dirty=true
           echo "Apps site: https://$domain" | tee -a "$GITHUB_STEP_SUMMARY"
