@@ -30,7 +30,7 @@
   function theme() { return document.documentElement.getAttribute('data-theme') || 'device'; }
   function lang() { try { return localStorage.getItem('jbr-cs-lang') || 'cs'; } catch (e) { return 'cs'; } }
 
-  var DARK = [['off', 'Normal'], ['on', 'Dark']];
+  var DARK = [['off', 'Normal'], ['on', 'Dark']], EXAM = [['on', 'Show'], ['off', 'Hide']];
 
   function render(me, prefs) {
     var key = !!me.viaKey, email = me.email
@@ -50,7 +50,9 @@
 
     sec('study', 'Study', row('Programming language', 'For Computer Science: the questions, mocks and progress you see.', seg('csLang', LANGS, lang())) +
       (key ? '' : row('Dark papers', 'Mock papers you print, with their mark schemes, come out as dark copies: black pages with light writing. Past papers, mark schemes and inserts open dark too, with a Download button and a link back to the normal version.',
-        seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off'))));
+        seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off')) +
+        row('Examiner reports', 'What the examiners said about each part, from the exam board\'s examiner report, under its mark scheme: on question pages, when you mark a mock and in printed mock mark schemes.',
+        seg('examinerReports', EXAM, prefs && prefs.examinerReports === 'off' ? 'off' : 'on'))));
 
     // Offline: download subjects to this device (offline.js)
     secs.push({ id: 'offline', name: 'Offline', html: '<section class="set-sec" id="offline"></section>' });
@@ -92,6 +94,7 @@
         pick(g, b);
         // dark papers is only read by the server (functions/_lib/papers.js), so it goes straight to the account
         if (p.darkPapers) api('PUT', '/api/prefs', p).then(function () { toast(p.darkPapers === 'on' ? 'Saved. Papers open dark from now on.' : 'Saved'); }, function (er) { toast(er.message, true); });
+        else if (p.examinerReports) api('PUT', '/api/prefs', p).then(function () { toast('Saved'); }, function (er) { toast(er.message, true); });
         else keep(p);
       });
     });
