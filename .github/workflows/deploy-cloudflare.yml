@@ -86,6 +86,11 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Put each file's fingerprint in its address
+        # so browsers can keep files for good (tools/stamp.js); if it fails, the site goes up as it is in the repository
+        if: steps.token.outputs.ok == 'true'
+        run: node tools/stamp.js . || { echo "::warning::stamp.js failed; deploying without fingerprints"; git checkout -q -- . ; }
+
       - name: Upload with wrangler
         if: steps.token.outputs.ok == 'true'
         id: up

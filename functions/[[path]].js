@@ -55,6 +55,23 @@ export async function onRequest(ctx) {
     headers.set('CF-Access-Client-Id', ctx.env.ACCESS_CLIENT_ID);
     headers.set('CF-Access-Client-Secret', ctx.env.ACCESS_CLIENT_SECRET);
   }
+  // A file named by its fingerprint (tools/stamp.js) or a picture named by its paper's version never changes at that
+  // address, so Cloudflare keeps a copy near the reader and it isn't fetched from the subject site again. (The copies
+  // are in a store of their own that only this code reads, so they still need a sign-in.)
+  const h = ctx.request.headers, keep = ctx.request.method === 'GET' && !h.get('range') && /^\?v=([0-9a-f]{12}|[0-9a-f]{4})$/.test(url.search);
+  let store = null, key = null;
+  if (keep) {
+    try {
+      store = await caches.open('jbr-files');
+      key = new Request('https://files.jbr.invalid' + url.pathname + url.search);
+      const hit = await store.match(key);
+      if (hit) return new Response(hit.body, hit);
+    } catch (e) { store = null; }
+    // the whole file, not "not changed", so there's something to keep; and not compressed, as a kept compressed answer
+    // comes back scrambled (Cloudflare compresses it on its way to the reader)
+    headers.delete('if-none-match'); headers.delete('if-modified-since');
+    headers.set('accept-encoding', 'identity');
+  }
   const upstream = await upstreamFetch(origin + m[2] + url.search, { method: ctx.request.method, headers, redirect: 'manual' });
   const out = new Headers(upstream.headers);
   const loc = out.get('location');
@@ -63,5 +80,13 @@ export async function onRequest(ctx) {
     const target = new URL(loc, origin + '/');
     if (target.origin === new URL(origin).origin) out.set('location', `/${site.path}${target.pathname}${target.search}`);
   }
-  return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });
+  const res = new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });
+  const v = url.search.slice(3);
+  if (store && upstream.status === 200 && !out.get('content-encoding') && (v.length === 12 ? out.get('x-hash') === v : /\.webp$/.test(m[2]) && /^image\//.test(out.get('content-type') || ''))) {
+    const copy = res.clone(), kept = new Response(copy.body, copy);
+    kept.headers.set('cache-control', 'public, max-age=2592000');
+    kept.headers.delete('set-cookie'); kept.headers.delete('vary');
+    ctx.waitUntil(store.put(key, kept).catch(() => {}));
+  }
+  return res;
 }

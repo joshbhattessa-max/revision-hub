@@ -9,6 +9,8 @@ import { tagSession } from './_lib/bans.js';
 import { TAKEDOWN_PAGE, takedown } from './_lib/takedown.js';
 import { fixKey, fixScript } from './_lib/mockfix.js';
 import { whoCookie, whoTag } from './_lib/who.js';
+import { hubContent } from './_lib/auth.js';
+import { meInfo } from './api/me.js';
 
 const APPS_SITE = 'https://tools-bir.pages.dev';
 
@@ -134,13 +136,20 @@ export async function onRequest(ctx) {
     return nf;
   }
   const out = new Response(res.body, res);
+  const page = res.status === 200 && (res.headers.get('content-type') || '').includes('text/html');
   // past papers set their own caching (functions/_lib/papers.js); vendor/ files have the version in their name, so the
   // browser may keep them (Pages' own revalidate-every-time default)
   // A subject site's pictures, scripts and data may be kept by the browser but are checked with the site every time
   // they're used (a quick "not changed"), so an update still shows at once. With no-store, every mock paper's question
   // and mark-scheme sheets were downloaded again on each page (sitting, marking, printing): megabytes on a phone, and
   // a likely reason figures sometimes didn't load.
-  if (SUBJECT_FILE(path) && res.headers.get('etag')) out.headers.set('cache-control', 'private, no-cache');
+  // One named by its fingerprint (tools/stamp.js) never changes at that address, so the browser keeps it for good.
+  if (forGood(url, res)) out.headers.set('cache-control', FOR_GOOD);
+  else if (SUBJECT_FILE(path) && res.headers.get('etag')) out.headers.set('cache-control', 'private, no-cache');
+  // The home page, Progress and the subjects: asked for every time, but the browser may keep the page itself in memory,
+  // so Back and Forward are instant (no-store rules that out; activity.js checks you're still signed in). Without an
+  // etag the whole page is always sent, with the scripts added below for this moment.
+  else if (page && KEEPS(path)) { out.headers.set('cache-control', 'private, no-cache'); out.headers.delete('etag'); out.headers.delete('last-modified'); }
   else if (!path.startsWith('/papers/') && !path.startsWith('/vendor/')) out.headers.set('cache-control', 'private, no-store');
   if (keyCookie) out.headers.append('set-cookie', keyCookie);
   if (devCookie) out.headers.append('set-cookie', devCookie);
@@ -148,7 +157,19 @@ export async function onRequest(ctx) {
   // (a past version keeps its own pages as they were, without today's cookie popup; the admin console stays bare HTML
   // with no CSS, so it gets none of the styled popups either)
   if (path.startsWith('/v/') || path === '/admin' || path === '/admin.html' || path === '/stats' || path === '/stats.html') return out;
-  return session.mockfix ? withFix(withConsent(out, true, session.note), ctx.env, session.accountId) : withConsent(out, true, session.note);
+  const done = withConsent(path === '/' ? await withHome(out, ctx) : out, true, session.note);
+  return session.mockfix ? withFix(done, ctx.env, session.accountId) : done;
+}
+
+// the home page comes with what it shows (the subjects, and who's signed in), so it draws at once instead of asking
+// /api/hub and /api/me first
+async function withHome(res, ctx) {
+  if (res.status !== 200 || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+  try {
+    const [hub, me] = await Promise.all([hubContent(ctx), meInfo(ctx)]);
+    const boot = '<script>window.JBR_HOME=' + JSON.stringify({ hub, me }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ') + '</script>';
+    return new HTMLRewriter().on('head', { element(e) { e.append(boot, { html: true }); } }).transform(res);
+  } catch (e) { return res; }   // the page asks for them itself
 }
 
 // the admin removed or corrected one of this account's mocks: the page fixes the browser's copy of its progress first,
@@ -166,22 +187,39 @@ async function withFix(res, env, accountId) {
 // let browsers keep them for 4 hours; it leaves "private, no-store" alone.) The whole file is always sent, never
 // "not changed since your copy", so a copy Cloudflare kept from before is replaced too. Fonts and pictures still keep.
 async function fresh(ctx, path) {
-  if (path.startsWith('/fonts/') || /\.(png|webp|svg|ico|woff2?)$/.test(path)) return ctx.next();
+  // (one named by its fingerprint can be kept for good: a change gets a new address)
+  const url = new URL(ctx.request.url), named = /^\?v=[0-9a-f]{12}$/.test(url.search);
+  if (!named && (path.startsWith('/fonts/') || /\.(png|webp|svg|ico|woff2?)$/.test(path))) return ctx.next();
   const headers = new Headers(ctx.request.headers);
   headers.delete('if-none-match');
   headers.delete('if-modified-since');
   const res = await ctx.next(new Request(ctx.request, { headers }));
   const out = new Response(res.body, res);
-  out.headers.set('cache-control', 'private, no-store');
+  out.headers.set('cache-control', named && forGood(url, res) ? FOR_GOOD : 'private, no-store');
   return out;
 }
+
+// an address with a file's own fingerprint (tools/stamp.js, added as each site is deployed) and an answer that is that
+// file; or a question or mark scheme picture with its paper's version (app.js adds it from questions.js)
+const FOR_GOOD = 'private, max-age=31536000, immutable';
+function forGood(url, res) {
+  if (res.status !== 200) return false;
+  const v = /^\?v=([0-9a-f]{12})$/.exec(url.search);
+  if (v) return res.headers.get('x-hash') === v[1];
+  return /^\?v=[0-9a-f]{4}$/.test(url.search) && /^\/[a-z-]+\/img\/[^?]+\.webp$/.test(url.pathname);
+}
+const KEEPS = p => p === '/' || p === '/progress' || /^\/(chemistry|biology|physics|maths|geography|computer-science|spanish|english-language|english-literature|history|religious-studies|pe|design-technology|french)$/.test(p);
+// pointing at (or starting to tap) a link to the home page, Progress, Settings or a subject fetches that page ahead, so
+// it's there by the click. Browsers that don't know this skip it.
+const AHEAD = '<script type="speculationrules">' + JSON.stringify({ prefetch: [{ source: 'document', eagerness: 'moderate',
+  where: { or: ['/', '/progress', '/settings', '/:subject/'].map(href_matches => ({ href_matches })) } }] }) + '</script>';
 
 // every page (the main site's and the subject sites' it serves) gets the cookie popup, consent.js; signed-in pages
 // also get activity.js, which tells the admin console's Activity tab what's being opened (functions/api/activity.js),
 // and note.js while a message from the admin console is waiting for them (functions/api/note.js)
 function withConsent(res, signedIn, note) {
   if (res.status !== 200 || !(res.headers.get('content-type') || '').includes('text/html')) return res;
-  const scripts = '<script src="/consent.js?v=3" defer></script><script src="/press.js?v=2" defer></script>' + (signedIn ? '<script src="/activity.js?v=3" defer></script>' : '') +
+  const scripts = (signedIn ? AHEAD : '') + '<script src="/consent.js?v=3" defer></script><script src="/press.js?v=2" defer></script>' + (signedIn ? '<script src="/activity.js?v=3" defer></script>' : '') +
     (note ? '<script src="/note.js?v=6" defer></script>' : '');
   return new HTMLRewriter().on('body', { element(e) { e.append(scripts, { html: true }); } }).transform(res);
 }

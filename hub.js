@@ -123,7 +123,9 @@
       return r.json();
     });
   }
-  Promise.all([get('/api/hub'), get('/api/me')]).then(function (r) {
+  // (the page comes with both: withHome in functions/_middleware.js)
+  var home = window.JBR_HOME;
+  (home && home.hub && home.me ? Promise.resolve([home.hub, home.me]) : Promise.all([get('/api/hub'), get('/api/me')])).then(function (r) {
     data = r[0]; me = r[1]; render();
     setTimeout(warm, 700);
     window.addEventListener('hashchange', render);
