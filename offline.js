@@ -80,16 +80,20 @@ window.JBR_OFFLINE = (function () {
   }
   // every picture a subject's questions use (as app.js builds them), for the boards asked for
   function pictures(js, boards) {
-    var d = JSON.parse(js.slice(js.indexOf('=') + 1).trim().replace(/;\s*$/, ''));
-    var out = {}, papers = {};
+    // (the deploy adds a second line with the picture versions, tools/stamp.js: only the data before it is JSON)
+    var d = JSON.parse(js.slice(js.indexOf('=') + 1).replace(/;\s*window\.CHEMQ_DATA\.pv\s*=[^;]*;?\s*$/, '').trim().replace(/;\s*$/, ''));
+    var out = {}, papers = {}, sharp = {};
+    (d.sharp || []).forEach(function (id) { sharp[id] = 1; });
     (d.q || []).forEach(function (a) {
       var p = d.papers[a[0]];
       if (boards && boards.indexOf(p[1]) < 0) return;
       var base = 'img/' + p[0] + '/';
       papers[p[0]] = 1;
-      out[base + 'q' + a[6] + '.webp'] = 1;
-      if (a[15]) out[base + 'm' + a[15] + '.webp'] = 1;
-      (a[26] || []).forEach(function (f) { out[base + 'f' + f[0] + '.webp'] = 1; });
+      // papers with a picture per question (tools/sharpen.py in the subject): the screen copies, not the sheets
+      var own = sharp[p[0]] && a[7] >= 0 && a[7] + a[8] <= a[10] + 2, no = (a[1] < 10 ? '0' : '') + a[1];
+      out[base + (own ? 'sq' + no : 'q' + a[6]) + '.webp'] = 1;
+      if (a[15]) out[base + (own ? 'sm' + no : 'm' + a[15]) + '.webp'] = 1;
+      (a[26] || []).forEach(function (f) { out[base + (own ? 'sf' + f[0] + '-' + f[1] : 'f' + f[0]) + '.webp'] = 1; });
     });
     return { pics: Object.keys(out), papers: Object.keys(papers) };
   }
