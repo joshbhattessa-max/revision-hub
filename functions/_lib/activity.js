@@ -11,6 +11,9 @@
 //             first time its PDF is made (printed/downloaded) to when it's handed in with its marks. A question: from
 //             opening its page to marking it. Kept while the account exists. Timings longer than the limits below
 //             (a paper left in a bag, a tab left open overnight) are kept but discarded from the stats.
+//   taken:    one row per mock printed or started on the site, whether or not it's ever handed in: when, and which
+//             questions are on it (never the answers), for the admin console's lists of mocks. Kept while the account
+//             exists, or until its progress is cleared.
 
 export const KEEP_DAYS = 90;
 export const SITES = { chemistry: 'Chemistry', biology: 'Biology', physics: 'Physics', maths: 'Maths', geography: 'Geography',
@@ -40,6 +43,9 @@ export function schema(d) {
         ref TEXT NOT NULL, v INTEGER NOT NULL, title TEXT, start INTEGER NOT NULL, end INTEGER, ms INTEGER, got REAL, max REAL,
         minutes INTEGER, PRIMARY KEY (account, kind, site, ref, v))`),
       d.prepare('CREATE INDEX IF NOT EXISTS timers_start ON timers (start)'),
+      d.prepare(`CREATE TABLE IF NOT EXISTS taken (account TEXT NOT NULL, username TEXT, site TEXT NOT NULL, ref TEXT NOT NULL,
+        t INTEGER NOT NULL, printed INTEGER, sat INTEGER, done INTEGER, paper TEXT, PRIMARY KEY (account, site, ref))`),
+      d.prepare('CREATE INDEX IF NOT EXISTS taken_t ON taken (t)'),
     ]).catch(e => { ready = null; throw e; });
   }
   return ready;
@@ -68,5 +74,34 @@ export async function forget(env, accountId) {
     d.prepare('DELETE FROM presence WHERE account = ?').bind(accountId),
     d.prepare('DELETE FROM usage WHERE account = ?').bind(accountId),
     d.prepare('DELETE FROM timers WHERE account = ?').bind(accountId),
+    d.prepare('DELETE FROM taken WHERE account = ?').bind(accountId),
   ]);
+}
+
+// Mocks printed or started, newest first: one account's, or everyone's (the latest `limit`). Ones printed before the
+// taken table was kept come from the timers, without their questions.
+export async function takenMocks(env, account, limit) {
+  const d = db(env);
+  if (!d) return [];
+  await schema(d);
+  const who = account ? 'account = ? AND ' : '', args = account ? [account, limit] : [limit];
+  const [a, b] = await d.batch([
+    d.prepare(`SELECT account, username, site, ref, t, printed, sat, done, paper FROM taken WHERE ${who}1 = 1 ORDER BY t DESC LIMIT ?`).bind(...args),
+    d.prepare(`SELECT account, username, site, ref, start AS t, start AS printed, end AS done FROM timers WHERE ${who}kind = 'mock' ORDER BY start DESC LIMIT ?`).bind(...args),
+  ]);
+  const key = x => x.account + '|' + x.site + '|' + x.ref, have = new Set(a.results.map(key));
+  return a.results.map(x => {
+    let paper = null;
+    try { paper = JSON.parse(x.paper); } catch (e) { /* none kept */ }
+    return { ...x, paper };
+  }).concat(b.results.filter(x => !have.has(key(x))).map(x => ({ ...x, sat: null, paper: null })))
+    .sort((x, y) => y.t - x.t).slice(0, limit);
+}
+
+// an account's progress was cleared: the mocks it took out go too
+export async function forgetTaken(env, accountId) {
+  const d = db(env);
+  if (!d) return;
+  await schema(d);
+  await d.prepare('DELETE FROM taken WHERE account = ?').bind(accountId).run();
 }

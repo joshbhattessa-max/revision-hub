@@ -18,11 +18,12 @@
 //   GET    /api/admin/sys                     build and runtime details for the console's header and footer
 //   GET    /api/admin/keys    POST /api/admin/keys {label} -> {key} (shown once)    DELETE /api/admin/keys/:id
 //   GET    /api/admin/usage?days=30           usage statistics (from visitors who accepted them) and cookie choices
-//   GET    /api/admin/accounts/:id/mocks          its handed-in mocks    GET .../mocks/:mid  one mock's questions + marks per question
+//   GET    /api/admin/accounts/:id/mocks          its mocks: handed in, and printed or started    GET .../mocks/:mid  one mock's questions + marks per question
 //   PATCH  /api/admin/accounts/:id/mocks/:mid {got, max, grade}    DELETE /api/admin/accounts/:id/mocks/:mid   (_lib/mockfix.js)
 //   POST   /api/admin/accounts/:id/clear-progress   wipe its progress: questions marked, mocks (handed in or started)
 //   GET    /api/admin/stats?days=30            the hidden mock and question timers, for the Stats page (/stats)
 //   GET    /api/admin/activity                 each account: the page it's on now and when it was last active
+//   GET    /api/admin/activity/mocks             the latest mocks anyone printed or started, handed in or not
 //   GET    /api/admin/activity/:id?days=7       one account: its timeline, the exam papers it opened, its handed-in mocks
 //   GET    /api/admin/deploylog                  the deployment log: how many, the last sync, the latest few
 //   POST   /api/admin/deploylog                  {entries: [...], done: {repo: [shas]}} adds or fills in deployments
@@ -34,7 +35,7 @@ import { forgetMaintenance, maintenance } from '../../_lib/maintenance.js';
 import { forgetTakedown, takedownState } from '../../_lib/takedown.js';
 import { getKeys, newKey, saveKeys, sha256 } from '../../_lib/keys.js';
 import { SOURCES, load as loadDeploys, sync as syncDeploys, upsert as upsertDeploys } from '../../_lib/deploylog.js';
-import { KEEP_DAYS, LIMITS, SITES, db as activityDb, schema as activitySchema } from '../../_lib/activity.js';
+import { KEEP_DAYS, LIMITS, SITES, db as activityDb, schema as activitySchema, takenMocks } from '../../_lib/activity.js';
 import { cleanHtml } from '../../_lib/richtext.js';
 import { applyFix, fixKey, setFixFlag, wipeProgress } from '../../_lib/mockfix.js';
 import { listReplies } from '../../_lib/replies.js';
@@ -81,6 +82,7 @@ export async function onRequest(ctx) {
 
   if (route === 'activity' && method === 'GET') return json(await activityList(env));
   if (route === 'stats' && method === 'GET') return json(await stats(env, Number(new URL(request.url).searchParams.get('days')) || 0));
+  if (route === 'activity/mocks' && method === 'GET') return json(await latestMocks(env));
   const actRoute = route.match(/^activity\/([\w:-]+)$/);
   if (actRoute && method === 'GET') return json(await activityOf(env, actRoute[1], Number(new URL(request.url).searchParams.get('days')) || 7));
   if (route === 'usage' && method === 'GET') return json(await usage(env, Number(new URL(request.url).searchParams.get('days')) || 30));
@@ -499,6 +501,34 @@ async function activityOf(env, account, days) {
   return { setup: true, days, events, papers, mocks, marked };
 }
 
+// the latest mocks anyone printed or started (Activity → Mocks taken out)
+async function latestMocks(env) {
+  if (!activityDb(env)) return { setup: false, mocks: [] };
+  const [rows, accounts] = await Promise.all([takenMocks(env, null, 200), getAccounts(env)]);
+  const names = Object.fromEntries(accounts.map(a => [a.id, a.username]));
+  return { setup: true, sites: SITES, mocks: rows.filter(x => names[x.account]).map(x => ({ ...started(x), account: x.account, username: names[x.account] })) };
+}
+const started = x => ({ id: x.ref, s: x.site, t: x.t, printed: x.printed || null, sat: x.sat || null, done: x.done || null, board: (x.paper && x.paper.board) || '',
+  max: x.paper ? x.paper.total : null, minutes: x.paper ? x.paper.minutes : null, from: (x.paper && x.paper.from) || '',
+  items: x.paper ? x.paper.items.map(i => ({ q: i.q, parts: i.p || [], max: i.mk })) : null });
+
+// one account's mocks printed or started but not handed in. Ones still on the go are also in its synced progress
+// (plan.live), which fills in the questions of any from before the taken table was kept, and ones started back then
+async function notHandedIn(env, id, prog, fix) {
+  const rows = (await takenMocks(env, id, 200)).map(started), live = (prog && prog.plan && prog.plan.live) || {};
+  for (const [s, v] of Object.entries(live)) for (const m of (v && v.mocks) || []) {
+    if (!m || !m.id) continue;
+    const had = rows.find(x => x.id === m.id && x.s === s), sat = m.startedAt || null;
+    if (!had && !sat) continue;   // built, but not printed or started
+    const x = had || { id: m.id, s, t: sat, printed: null, sat };
+    if (!had) rows.push(x);
+    if (!x.items) Object.assign(x, { board: m.board || '', max: m.total || null, minutes: m.minutes || null, from: m.from || '', sat: x.sat || sat,
+      items: (m.items || (m.qids || []).map(q => ({ q }))).map(i => ({ q: String(i.q || ''), parts: i.parts || [], max: Number.isFinite(i.mk) ? i.mk : null })) });
+  }
+  const handed = new Set(((prog && prog.mocks) || []).map(m => m.id));
+  return rows.filter(x => !handed.has(x.id) && !fix.gone[x.id] && x.t > (fix.clear || 0)).sort((a, b) => b.t - a.t);
+}
+
 async function mockAdmin(env, id, mid, method, body, query) {
   const a = (await getAccounts(env)).find(x => x.id === id);
   if (!a) return [{ error: 'No such account.' }, 404];
@@ -509,7 +539,7 @@ async function mockAdmin(env, id, mid, method, body, query) {
   if (!mid && method === 'GET') {
     return [{ username: a.username, mocks: mocks.slice().reverse().map(m => ({ id: m.id, s: m.s, board: m.board || '', t: m.t, got: m.got, max: m.max,
       pct: m.pct, grade: m.grade || '', minutes: m.minutes || null, used: m.used != null ? m.used : null, questions: m.paper && m.paper.items ? m.paper.items.length : null,
-      share: m.share || '', fixed: !!fix.edit[m.id] })), removed: Object.keys(fix.gone).length }];
+      share: m.share || '', fixed: !!fix.edit[m.id] })), started: await notHandedIn(env, id, prog, fix).catch(() => []), removed: Object.keys(fix.gone).length }];
   }
   const m = mid && mocks.find(x => x.id === mid);
   if (!m) return [{ error: 'No such mock (it may have been removed already).' }, 404];
