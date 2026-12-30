@@ -93,7 +93,14 @@ export async function onRequest(ctx) {
     if (adminLogin) return ctx.next();
   }
   if (PRINT(path)) return ctx.next();
-  if (APPS(path)) return path.startsWith('/vendor/') || path.endsWith('/boundaries.js') ? ctx.next() : fresh(ctx, path);
+  if (APPS(path)) {
+    if (!path.startsWith('/vendor/') && !path.endsWith('/boundaries.js')) return fresh(ctx, path);
+    const res = await ctx.next();
+    if (!forGood(url, res)) return res;
+    const out = new Response(res.body, res);
+    out.headers.set('cache-control', FOR_GOOD);
+    return out;
+  }
   if (OPEN.has(path) || path.startsWith('/fonts/') || SHEET(path)) {
     if (session && isLogin) return Response.redirect(url.origin + safeNext(url), 302);  // (a key's cookie is set on its next page)
     const open = await fresh(ctx, path);
