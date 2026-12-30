@@ -63,7 +63,8 @@ function jbrOffHandle(e, req, u) {
       // keep the offline copy fresh: only what was downloaded (or the few answers above), and only good answers
       if ((cached || api) && r.ok && r.type === 'basic' && !r.redirected) {
         var copy = r.clone();
-        e.waitUntil(caches.open(JBR_OFF).then(function (c) { return c.put(api ? path : u.href, copy); }).catch(function () {}));
+        // (one copy of each file, whatever version is in its address: the match above ignores that part)
+        e.waitUntil(caches.open(JBR_OFF).then(function (c) { return c.delete(path, { ignoreSearch: true }).then(function () { return c.put(path, copy); }); }).catch(function () {}));
       }
       // a server fault with a copy here: the copy
       if (cached && !r.ok && r.status >= 500) return cached;

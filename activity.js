@@ -18,6 +18,10 @@
     try { ok = navigator.sendBeacon && navigator.sendBeacon('/api/activity', new Blob([body], { type: 'application/json' })); } catch (e) { ok = false; }
     if (!ok) { try { fetch('/api/activity', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json' }, body: body }).catch(function () {}); } catch (e) { /* offline */ } }
   }
+  // back to a page the browser kept in memory: still signed in?
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (r.status === 401) location.replace('/login'); }).catch(function () { /* offline */ });
+  });
   // a moment after the address changes, so the page has drawn and set its title (a question page's title names the paper)
   function view() {
     clearTimeout(wait);
