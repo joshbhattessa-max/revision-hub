@@ -30,7 +30,7 @@
   function theme() { return document.documentElement.getAttribute('data-theme') || 'device'; }
   function lang() { try { return localStorage.getItem('jbr-cs-lang') || 'cs'; } catch (e) { return 'cs'; } }
 
-  var DARK = [['off', 'Normal'], ['on', 'Dark']], EXAM = [['on', 'Show'], ['off', 'Hide']];
+  var DARK = [['off', 'Normal'], ['on', 'Dark']], EXAM = [['off', 'Hide'], ['on', 'Show']];
 
   function render(me, prefs) {
     var key = !!me.viaKey, email = me.email
@@ -52,7 +52,7 @@
       (key ? '' : row('Dark papers', 'Mock papers you print, with their mark schemes, come out as dark copies: black pages with light writing. Past papers, mark schemes and inserts open dark too, with a Download button and a link back to the normal version.',
         seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off')) +
         row('Examiner reports', 'What the examiners said about each part, from the exam board\'s examiner report, under its mark scheme: on question pages, when you mark a mock and in printed mock mark schemes.',
-        seg('examinerReports', EXAM, prefs && prefs.examinerReports === 'off' ? 'off' : 'on'))));
+        seg('examinerReports', EXAM, prefs && prefs.examinerReports === 'on' ? 'on' : 'off'))));
 
     // Offline: download subjects to this device (offline.js)
     secs.push({ id: 'offline', name: 'Offline', html: '<section class="set-sec" id="offline"></section>' });
