@@ -233,6 +233,7 @@
   function stopActivity() { clearInterval(atimer); atimer = null; }
   var actData = null, actPeople = {};
   function loadActivity() {
+    actMocks = null;
     drawActivity();
     stopActivity();
     atimer = setInterval(function () { if (!document.hidden) drawActivity(); }, 30000);
@@ -251,6 +252,11 @@
     '<li>Go to <i>Deployments</i> and press <i>Retry deployment</i> on the latest one.</li></ol><p class="muted">The tables are made by themselves the first time someone opens a page.</p>';
   function live(p) { return p.t && Date.now() - p.t < 3 * 60000; }
   // #activity: everyone; #activity/<account>: what there is about them; #activity/<account>/<part>: that part
+  // #activity/~mocks: the latest mocks anyone printed or started, each opening on its account
+  var actMocks = null;
+  function loadTaken() {
+    api('GET', 'activity/mocks').then(function (d) { actMocks = d; if (current === 'activity' && route[1] === '~mocks') draw(); }).catch(function (e) { say(e.message, true); });
+  }
   VIEWS.activity = function (r) {
     if (!actData) return loading('Activity', 'activity');
     if (!actData.setup) return { name: 'Activity', fill: function (s) { s.innerHTML = ACT_SETUP; } };
@@ -259,6 +265,17 @@
       return { t: p.username + (p.role === 'admin' ? ' [admin]' : p.role === 'key' ? ' [key]' : p.role === 'gone' ? ' [deleted]' : ''),
         v: p.t ? (live(p) ? 'LIVE · ' + pageLabel(p) : ago(p.t)) : 'null', href: hash(['activity', p.account]), on: r[0] === p.account };
     });
+    rows = [{ t: 'Mocks taken out', href: hash(['activity', '~mocks']), on: r[0] === '~mocks' }, { g: 'People' }].concat(rows);
+    if (r[0] !== '~mocks') actMocks = null;
+    else {
+      var mcols = [{ name: 'Activity', rows: rows, crumb: { t: 'Mocks taken out', href: hash(['activity', '~mocks']) } }];
+      if (!actMocks) { loadTaken(); var ml = loading('Mocks taken out', 'activity/mocks'); ml.cols = mcols; return ml; }
+      return { name: 'Mocks taken out', cls: 'M list', cols: mcols, fill: function (s) {
+        s.innerHTML = '<p class="muted">rows=' + actMocks.mocks.length + ' (latest 200 printed or started)</p>' + (actMocks.mocks.length ? list(actMocks.mocks.map(function (m) {
+          return { t: m.username + ' · ' + subjectName(m.s), v: [took(m), m.max ? m.max + ' marks' : '', m.done ? 'handed in' : '', iso(m.t).slice(0, 16).replace('T', ' ')].filter(Boolean).join(' · '), href: hash(['accounts', m.account, 'mocks', m.id]) };
+        })) : '<p>No mocks printed or started yet.</p>');
+      } };
+    }
     if (!r[0]) return { name: 'Activity', cls: 'M list', fill: function (s) {
       s.innerHTML = '<p class="muted">rows=' + people.length + ' active_3m=' + people.filter(live).length + ' retention=' + actData.keepDays + 'd poll=30s source=D1:ACTIVITY_DB</p>' + list(rows);
     } };
@@ -709,7 +726,7 @@
       { g: 'Sign-in', k: 'role', t: 'Role', v: a.role }, { g: 'Sign-in', k: 'signout', t: 'Sign out everywhere', v: (a.signedIn || 0) + ' signed in' }];
     if (a.mustVerify) l.push({ g: 'Sign-in', k: 'verify', t: 'Let in without checking email' });
     if (a.email) l.push({ g: 'Sign-in', k: 'email', t: 'Remove email address' });
-    l.push({ g: 'Progress', k: 'mocks', t: 'Handed-in mocks' }, { g: 'Progress', k: 'progress', t: 'Clear progress' });
+    l.push({ g: 'Progress', k: 'mocks', t: 'Mocks' }, { g: 'Progress', k: 'progress', t: 'Clear progress' });
     if (!a.banned) l.push({ g: 'Message', k: 'message', t: a.note && !a.note.seen ? 'Change waiting message' : 'Write a message' });
     if (a.note) l.push({ g: 'Message', k: 'unmessage', t: a.note.seen ? 'Forget read message' : 'Take back unread message' });
     if (!a.you) l.push({ g: 'Danger', k: a.banned ? 'unban' : 'ban', t: a.banned ? 'Unban' : 'Ban' }, { g: 'Danger', k: 'delete', t: 'Delete account' });
@@ -841,15 +858,38 @@
         accMocks[id] = x;
         if (current === 'accounts' && route[1] === id) draw();
       }).catch(function (e) { say(e.message, true); });
-      var l = loading('Handed-in mocks', 'accounts/' + id + '/mocks'); l.cols = cols; return l;
+      var l = loading('Mocks', 'accounts/' + id + '/mocks'); l.cols = cols; return l;
     }
     var rows = d.mocks.map(function (m) { return { t: m.s + ' · ' + day(m.t), v: m.got + '/' + m.max + (m.grade ? ' · ' + m.grade : '') + (m.fixed ? ' · edited' : ''), href: hash(['accounts', id, 'mocks', m.id]), on: m.id === mid }; });
+    var out = (d.started || []).map(function (m) { return { t: m.s + ' · ' + day(m.t), v: took(m) + (m.max ? ' · ' + m.max + ' marks' : '') + (m.done ? ' · handed in, marks not synced' : ''), href: hash(['accounts', id, 'mocks', m.id]), on: m.id === mid }; });
+    if (out.length) rows = [{ g: 'Not handed in' }].concat(out, rows.length ? [{ g: 'Handed in' }] : [], rows);
+    var st = (d.started || []).filter(function (x) { return x.id === mid; })[0];
+    if (st) {
+      cols.push({ name: 'Mocks', rows: rows, crumb: { t: st.s + ' · ' + day(st.t), href: hash(['accounts', id, 'mocks', st.id]) } });
+      return { name: st.s + ' · ' + day(st.t), cols: cols, fill: function (s) { startedPage(st, s); } };
+    }
     var m = d.mocks.filter(function (x) { return x.id === mid; })[0];
-    if (!m) return { name: 'Handed-in mocks', cls: 'M list', cols: cols, fill: function (s) {
-      s.innerHTML = '<p class="muted">rows=' + d.mocks.length + ' removed_by_admin=' + d.removed + ' store=kv:prog:' + esc(id) + '</p>' + (rows.length ? list(rows) : '<p>No handed-in mocks.</p>');
+    if (!m) return { name: 'Mocks', cls: 'M list', cols: cols, fill: function (s) {
+      s.innerHTML = '<p class="muted">handed_in=' + d.mocks.length + ' not_handed_in=' + out.length + ' removed_by_admin=' + d.removed + ' store=kv:prog:' + esc(id) + '</p>' + (rows.length ? list(rows) : '<p>No mocks printed, started or handed in.</p>');
     } };
     cols.push({ name: 'Mocks', rows: rows, crumb: { t: m.s + ' · ' + day(m.t), href: hash(['accounts', id, 'mocks', m.id]) } });
     return { name: m.s + ' · ' + day(m.t), cols: cols, fill: function (s) { mockPage(a, m, s); } };
+  }
+  function took(m) { return [m.printed ? 'printed' : '', m.sat ? 'started on the site' : ''].filter(Boolean).join(', '); }
+  // a mock printed or started but not handed in: when, and the questions on it, each a link to the question itself
+  function startedPage(m, s) {
+    s.innerHTML = '<p class="muted">mid=' + esc(m.id) + (m.printed ? ' printed=' + esc(iso(m.printed)) : '') + (m.sat ? ' started=' + esc(iso(m.sat)) : '') + (m.board ? ' board=' + esc(m.board) : '') +
+      (m.max ? ' marks=' + esc(m.max) : '') + (m.minutes ? ' time=' + esc(m.minutes) + 'min' : '') + '</p>' + (m.from ? '<p>' + esc(m.from) + '</p>' : '') +
+      '<p>' + (m.done ? 'Handed in, but its marks haven\'t reached the site yet.' : 'Not handed in, so there are no marks yet.') + '</p><div class="mk-qs"></div>';
+    var qs = s.querySelector('.mk-qs');
+    if (!m.items || !m.items.length) { qs.innerHTML = '<p class="muted">Its questions weren\'t kept (it was printed before the site kept them).</p>'; return; }
+    siteLink(m.s, '', '').then(function (href) {
+      var base = href.split('#')[0];
+      qs.innerHTML = '<h3>Questions</h3><div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Question</th><th class="num">Marks</th><th>Parts</th></tr></thead><tbody>' + m.items.map(function (x, i) {
+        return '<tr><td class="num">' + (i + 1) + '</td><td>' + (base ? '<a href="' + esc(base + '#/question/' + encodeURIComponent(x.q)) + '" target="_blank" rel="noopener">' + esc(x.q) + '</a>' : esc(x.q)) +
+          '</td><td class="num">' + (x.max == null ? '?' : esc(x.max)) + '</td><td class="muted">' + (x.parts.length ? esc(x.parts.join(', ')) : 'all') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    });
   }
   function mockPage(a, m, s) {
     var id = a.id, path = 'accounts/' + encodeURIComponent(id) + '/mocks/' + encodeURIComponent(m.id), what = m.s + ' mock from ' + iso(m.t) + ' (' + m.got + '/' + m.max + ')';

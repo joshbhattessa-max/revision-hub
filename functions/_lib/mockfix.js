@@ -8,6 +8,7 @@
 // mockfix:<account> = { t, gone: { <mockId>: removedAt }, edit: { <mockId>: { got, max, pct, grade } }, clear? }
 // clear (Admin console → manage → clear progress) is when the account's progress was wiped: every question marked and
 // mock handed in (or started) before then is dropped, wherever a copy of it turns up.
+import { forgetTaken } from './activity.js';
 import { listSessions } from './auth.js';
 
 export const fixKey = id => 'mockfix:' + id;
@@ -64,5 +65,6 @@ export async function wipeProgress(env, id) {
   await env.HUB_KV.put(fixKey(id), JSON.stringify(fix));
   await env.HUB_KV.put('prog:' + id, JSON.stringify({ v: 1, items: {}, mocks: [], plan: null, t: fix.t }));
   await setFixFlag(env, id, fix.t);
+  await forgetTaken(env, id).catch(() => {});   // the list of mocks it printed or started
   return was;
 }
