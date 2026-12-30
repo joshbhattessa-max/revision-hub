@@ -47,6 +47,8 @@ window.JBR_OFFLINE = (function () {
   // only the type is kept (the body is already unpacked, so its compression and length no longer apply)
   function kept(r) { return { 'content-type': r.headers.get('content-type') || 'application/octet-stream' }; }
   function SignedOut() { this.message = 'You were signed out. Sign in again, then download.'; }
+  // one copy of each file, whatever version is in its address (offline-sw.js looks files up without that part)
+  function put(cache, url, res) { return cache.delete(url, { ignoreSearch: true }).then(function () { return cache.put(url, res); }); }
   // one file into the cache; the size it took
   function grab(cache, url, optional) {
     return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
@@ -54,7 +56,7 @@ window.JBR_OFFLINE = (function () {
       if (!r.ok) { if (optional) return 0; throw new Error(url + ' ' + r.status); }
       return r.blob().then(function (b) {
         // stored without the "redirected" mark (a redirected answer can't be used for a page)
-        return cache.put(url, new Response(b, { status: 200, headers: kept(r) })).then(function () { return b.size; });
+        return put(cache, url, new Response(b, { status: 200, headers: kept(r) })).then(function () { return b.size; });
       });
     });
   }
@@ -63,7 +65,7 @@ window.JBR_OFFLINE = (function () {
       if (r.redirected && /\/login/.test(r.url)) throw new SignedOut();
       if (!r.ok) throw new Error(url + ' ' + r.status);
       return r.text().then(function (t) {
-        return cache.put(url, new Response(t, { status: 200, headers: kept(r) })).then(function () { return t; });
+        return put(cache, url, new Response(t, { status: 200, headers: kept(r) })).then(function () { return t; });
       });
     });
   }
