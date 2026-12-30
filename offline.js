@@ -80,7 +80,8 @@ window.JBR_OFFLINE = (function () {
   }
   // every picture a subject's questions use (as app.js builds them), for the boards asked for
   function pictures(js, boards) {
-    var d = JSON.parse(js.slice(js.indexOf('=') + 1).trim().replace(/;\s*$/, ''));
+    // (the deploy adds a second line with the picture versions, tools/stamp.js: only the data before it is JSON)
+    var d = JSON.parse(js.slice(js.indexOf('=') + 1).replace(/;\s*window\.CHEMQ_DATA\.pv\s*=[^;]*;?\s*$/, '').trim().replace(/;\s*$/, ''));
     var out = {}, papers = {}, sharp = {};
     (d.sharp || []).forEach(function (id) { sharp[id] = 1; });
     (d.q || []).forEach(function (a) {
