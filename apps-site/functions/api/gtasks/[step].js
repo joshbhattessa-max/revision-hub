@@ -1,13 +1,17 @@
 // Signing in to Google Tasks for the To-do list app (apps/todo.js).
+//   GET  owner?key= the owner's private link: remembers this browser as theirs, then opens the app
 //   GET  status    {on, connected}
 //   GET  start     off to Google's sign-in page
 //   GET  callback  back from it: swaps the code for a refresh token
 //   POST token     a short-lived access token, which the app uses to call the Tasks API itself
 //   POST off       disconnect: revokes the token and forgets it
+// Google's sign-in page shows the owner's email address, so only a browser that has opened the private link is offered
+// it: anyone else is told sync is off. OWNER is the SHA-256 of the key in that link; to change the link, change this.
 // Nothing is stored here. The refresh token stays in an HttpOnly cookie in the person's own browser, and is no use
 // without the client secret (GOOGLE_TASKS_CLIENT_ID and GOOGLE_TASKS_CLIENT_SECRET, set by deploy-cloudflare.yml).
 const SCOPE = 'https://www.googleapis.com/auth/tasks';
 const TOKEN = 'https://oauth2.googleapis.com/token';
+const OWNER = '2cb0ffe4d79da4d6fe97628cc9c51e0ef85582484ac15d121341e97ad826bfa0';
 const HOME = '/apps/#/todo';
 const AREA = '; Path=/api/gtasks; HttpOnly; Secure; SameSite=';
 
@@ -28,6 +32,11 @@ const DONE = 'gt_flow=' + AREA + 'Lax; Max-Age=0';
 
 function b64(bytes) { return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+async function owns(key) {
+  if (!key) return false;
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('') === OWNER;
+}
 const form = (o) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
 
 export async function onRequest(ctx) {
@@ -35,7 +44,13 @@ export async function onRequest(ctx) {
   const id = env.GOOGLE_TASKS_CLIENT_ID, secret = env.GOOGLE_TASKS_CLIENT_SECRET, on = !!(id && secret);
   const back = url.origin + '/api/gtasks/callback', refresh = cookie(req, 'gt_refresh');
 
-  if (step === 'GET status') return json({ on, connected: on && !!refresh });
+  if (step === 'GET owner') {
+    const key = url.searchParams.get('key') || '';
+    return await owns(key) ? go(HOME, ['gt_owner=' + encodeURIComponent(key) + AREA + 'Lax; Max-Age=34560000']) : json({ error: 'Not found' }, 404);
+  }
+  const mine = await owns(cookie(req, 'gt_owner'));
+  if (step === 'GET status') return json({ on: on && (mine || !!refresh), connected: on && !!refresh });
+  if (!mine && (step === 'GET start' || step === 'GET callback')) return json({ error: 'Not found' }, 404);
   if (!on) return json({ error: 'Google Tasks isn’t set up yet.' }, 503);
 
   if (step === 'GET start') {
