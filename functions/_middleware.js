@@ -167,8 +167,23 @@ export async function onRequest(ctx) {
   // (a past version keeps its own pages as they were, without today's cookie popup; the admin console stays bare HTML
   // with no CSS, so it gets none of the styled popups either)
   if (path.startsWith('/v/') || path === '/admin' || path === '/admin.html' || path === '/stats' || path === '/stats.html') return out;
-  const done = withConsent(path === '/' ? await withHome(out, ctx) : out, true, session.note);
+  const shown = withConsent(path === '/' ? await withHome(out, ctx) : out, true, session.note);
+  const done = session.role === 'admin' && page ? withApps(shown) : shown;
   return session.mockfix ? withFix(done, ctx.env, session.accountId) : done;
+}
+
+// Apps, before Progress at the top of every page, for admins only: nobody else is sent any of this. It goes in straight
+// after plain.js, which draws the top of every page here and on the subject sites, so it's there from the first draw.
+const APPS_LINK = `<script>(function (P) {
+  if (!P) return;
+  var draw = P.frame, at = '<a class="step" href="/progress"';
+  P.frame = function (o) {
+    var links = o.site || at + '>Progress</a><a class="step" href="/settings">Settings</a>';
+    return draw(Object.assign({}, o, { site: links.replace(at, '<a class="step" href="${APPS_SITE}/apps/" rel="noreferrer">Apps</a>' + at) }));
+  };
+})(window.JBR_PLAIN)</script>`;
+function withApps(res) {
+  return new HTMLRewriter().on('script[src*="plain.js"]', { element(e) { e.after(APPS_LINK, { html: true }); } }).transform(res);
 }
 
 // the home page comes with what it shows (the subjects, and who's signed in), so it draws at once instead of asking
