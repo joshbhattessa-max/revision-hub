@@ -10,8 +10,10 @@
 //   file for good when the two agree, so an answer from the middle of a deploy is never kept under the wrong address
 // - subject sites: data/questions.js gets each paper's picture version (pv: 4 characters a paper, in the order of its
 //   papers list), from git's own fingerprint of img/<paper>/; app.js puts it on the picture addresses
+// - subject sites: each script, style sheet and data file named that way also goes up packed as small as it gets
+//   (app.js.br: Brotli at its best, about a quarter less than Cloudflare's own quick packing); the hub sends that one
 'use strict';
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm'), cp = require('child_process');
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm'), cp = require('child_process'), zlib = require('zlib');
 const root = path.resolve(process.argv[2] || '.');
 const SKIP = /^(\.|node_modules$|img$|ms$|tools$|apps-site$|space$|examiner$|study$|look-fonts$)/;
 const read = f => fs.readFileSync(f), isFile = f => { try { return fs.statSync(f).isFile(); } catch (e) { return false; } };
@@ -79,6 +81,13 @@ const named = new Set();
 })(root);
 const rules = [...done].filter(([f, h]) => named.has(h) && !path.relative(root, f).startsWith('functions'))
   .map(([f, h]) => '/' + path.relative(root, f).split(path.sep).join('/') + '\n  X-Hash: ' + h).sort();
+if (isFile(qf)) for (const [f, h] of done) {
+  if (!named.has(h) || !/\.(js|css)$/.test(f)) continue;
+  const b = read(f);
+  if (b.length < 2000) continue;
+  fs.writeFileSync(f + '.br', zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }));
+  rules.push('/' + path.relative(root, f).split(path.sep).join('/') + '.br\n  X-Hash: ' + h);
+}
 const hf = path.join(root, '_headers'), had = isFile(hf) ? read(hf).toString('utf8').replace(/\s*$/, '\n') : '';
 const room = 95 - (had.match(/^\//gm) || []).length;
 if (rules.length > room) console.log('::warning::' + (rules.length - room) + ' files have no fingerprint rule (Pages reads 100)');

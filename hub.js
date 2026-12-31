@@ -107,6 +107,7 @@
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 200);
   }
   function warm(now) {
+    if (document.prerendering) { document.addEventListener('prerenderingchange', function () { warm(now); }, { once: true }); return; }
     if (!data || !warmWanted()) return;
     var all = sites().filter(function (x) { return x.origin; }).map(function (x) { return x.path; });
     warmQ = (now ? [now] : []).concat(warmQ, all).filter(function (p, i, l) { return l.indexOf(p) === i; });

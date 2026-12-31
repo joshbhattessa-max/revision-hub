@@ -237,8 +237,7 @@ const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [
 
 // hub content: the admin console's saved copy, else the hub.json that ships with the site
 export async function hubContent(ctx) {
-  const saved = ctx.env.HUB_KV && await ctx.env.HUB_KV.get('hub', 'json');
-  const res = await ctx.env.ASSETS.fetch(new URL('/hub.json', ctx.request.url));
+  const [saved, res] = await Promise.all([ctx.env.HUB_KV && ctx.env.HUB_KV.get('hub', 'json'), ctx.env.ASSETS.fetch(new URL('/hub.json', ctx.request.url))]);
   const built = await res.json();
   if (!saved) return built;
   // a subject added to hub.json after the content was saved in the admin console still shows, in its built-in place.

@@ -122,5 +122,7 @@
       if (location.pathname + location.hash !== last) view(); else send('beat');
     });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  // a page the browser is building ahead of a click hasn't been opened yet
+  if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
+  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
