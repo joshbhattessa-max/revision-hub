@@ -33,6 +33,29 @@ async function upstreamFetch(url, init) {
 
 const PASS_HEADERS = ['accept', 'accept-encoding', 'accept-language', 'range', 'if-none-match', 'if-modified-since', 'user-agent'];
 
+// (Cloudflare changes accept-encoding on the way in; what the browser itself said is in cf)
+const takesBr = r => /\bbr\b/.test((r.cf && r.cf.clientAcceptEncoding) || r.headers.get('accept-encoding') || '');
+
+// a script, style sheet or data file as tools/stamp.js packed it (app.js.br), sent as it is. It's kept as plain bytes
+// with no content-encoding, so the store never touches it. Null if the subject site has none: the ordinary file is sent.
+// x-packed tells _middleware.js the bytes are packed already.
+async function packed(ctx, store, url, from, headers) {
+  const v = url.search.slice(3), key = new Request('https://files.jbr.invalid' + url.pathname + '.br' + url.search);
+  let r = store && await store.match(key);
+  if (!r) {
+    const h = new Headers(headers);
+    h.delete('if-none-match'); h.delete('if-modified-since'); h.set('accept-encoding', 'identity');
+    r = await upstreamFetch(from, { method: 'GET', headers: h, redirect: 'manual' });
+    if (r.status !== 200 || r.headers.get('x-hash') !== v || r.headers.get('content-encoding')) { if (r.body) await r.body.cancel(); return null; }
+    if (store) {
+      const copy = r.clone();
+      ctx.waitUntil(store.put(key, new Response(copy.body, { headers: { 'content-type': 'application/octet-stream', 'x-hash': v, 'cache-control': 'public, max-age=2592000' } })).catch(() => {}));
+    }
+  }
+  return new Response(r.body, { encodeBody: 'manual', headers: { 'content-type': (/\.css$/.test(url.pathname) ? 'text/css' : 'application/javascript') + '; charset=utf-8',
+    'content-encoding': 'br', vary: 'accept-encoding', 'x-hash': v, 'x-packed': '1', 'x-content-type-options': 'nosniff' } });
+}
+
 export async function onRequest(ctx) {
   const url = new URL(ctx.request.url);
   const m = url.pathname.match(/^\/([A-Za-z0-9_-]+)(\/.*)?$/);
@@ -61,10 +84,13 @@ export async function onRequest(ctx) {
   const h = ctx.request.headers, keep = ctx.request.method === 'GET' && !h.get('range') && /^\?v=([0-9a-f]{12}|[0-9a-f]{4})$/.test(url.search);
   let store = null, key = null;
   if (keep) {
+    try { store = await caches.open('jbr-files'); } catch (e) { store = null; }
+    const small = url.search.length === 15 && /\.(js|css)$/.test(m[2]) && takesBr(ctx.request) &&
+      await packed(ctx, store, url, origin + m[2] + '.br' + url.search, headers).catch(() => null);
+    if (small) return small;
     try {
-      store = await caches.open('jbr-files');
       key = new Request('https://files.jbr.invalid' + url.pathname + url.search);
-      const hit = await store.match(key);
+      const hit = store && await store.match(key);
       if (hit) return new Response(hit.body, hit);
     } catch (e) { store = null; }
     // the whole file, not "not changed", so there's something to keep; and not compressed, as a kept compressed answer

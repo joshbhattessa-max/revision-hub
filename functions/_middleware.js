@@ -68,6 +68,8 @@ export async function onRequest(ctx) {
   if (path === '/google4ee74d39786946b2.html') {
     return new Response('google-site-verification: google4ee74d39786946b2.html', { headers: { 'content-type': 'text/html; charset=utf-8' } });
   }
+  // these are asked for together, so the page waits for one answer from the store instead of three in a row
+  const down = takedown(ctx.env), maint = maintenance(ctx);
   let session = await getSession(ctx.env, ctx.request), keyCookie = null;
   // agents can use an access key instead of the login form (a standard, non-admin sign-in)
   if (!session) {
@@ -76,13 +78,13 @@ export async function onRequest(ctx) {
   }
   // takedown mode (admin console): every address is the plain "taken down" page, except for a signed-in admin. Only
   // signing in (the page's own hidden form, which lets admins in only) and out still work.
-  if (await takedown(ctx.env) && !(session && session.role === 'admin') && !['/api/login', '/api/logout'].includes(path)) {
+  if (await down && !(session && session.role === 'admin') && !['/api/login', '/api/logout'].includes(path)) {
     const headers = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
     if (path.startsWith('/api/')) return json({ error: 'Not available.' }, 503, headers);
     return new Response(ctx.request.method === 'HEAD' ? null : TAKEDOWN_PAGE, { status: 503, headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
   }
   const isLogin = path === '/login' || path === '/login.html';
-  const m = await maintenance(ctx);
+  const m = await maint;
   if (m.on && !(session && session.role === 'admin')) {
     const adminLogin = isLogin && url.searchParams.has('admin');
     if (!adminLogin && !DURING_MAINTENANCE.has(path) && !path.startsWith('/fonts/') && !SHEET(path)) {
@@ -97,7 +99,7 @@ export async function onRequest(ctx) {
     if (!path.startsWith('/vendor/') && !path.endsWith('/boundaries.js')) return fresh(ctx, path);
     const res = await ctx.next();
     if (!forGood(url, res)) return res;
-    const out = new Response(res.body, res);
+    const out = new Response(res.body, { status: res.status, headers: res.headers, encodeBody: res.headers.get('x-packed') ? 'manual' : 'automatic' });
     out.headers.set('cache-control', FOR_GOOD);
     return out;
   }
@@ -142,7 +144,8 @@ export async function onRequest(ctx) {
     if (who) nf.headers.append('set-cookie', who);
     return nf;
   }
-  const out = new Response(res.body, res);
+  // (x-packed: compressed already, functions/[[path]].js, so it isn't compressed again)
+  const out = res.headers.get('x-packed') ? new Response(res.body, { status: res.status, headers: res.headers, encodeBody: 'manual' }) : new Response(res.body, res);
   const page = res.status === 200 && (res.headers.get('content-type') || '').includes('text/html');
   // past papers set their own caching (functions/_lib/papers.js); vendor/ files have the version in their name, so the
   // browser may keep them (Pages' own revalidate-every-time default)
@@ -216,10 +219,11 @@ function forGood(url, res) {
   return /^\?v=[0-9a-f]{4}$/.test(url.search) && /^\/[a-z-]+\/img\/[^?]+\.webp$/.test(url.pathname);
 }
 const KEEPS = p => p === '/' || p === '/progress' || /^\/(chemistry|biology|physics|maths|geography|computer-science|spanish|english-language|english-literature|history|religious-studies|pe|design-technology|french)$/.test(p);
-// pointing at (or starting to tap) a link to the home page, Progress, Settings or a subject fetches that page ahead, so
-// it's there by the click. Browsers that don't know this skip it.
-const AHEAD = '<script type="speculationrules">' + JSON.stringify({ prefetch: [{ source: 'document', eagerness: 'moderate',
-  where: { or: ['/', '/progress', '/settings', '/:subject/'].map(href_matches => ({ href_matches })) } }] }) + '</script>';
+// pointing at (or starting to tap) a link to the home page or a subject has the browser build that whole page out of
+// sight, so the click only has to show it; Progress and Settings are fetched ahead. Browsers that don't know this skip
+// it. (The page waits to be shown before it counts as opened or plays its move: activity.js, hub.js, plain.js.)
+const ahead = l => [{ source: 'document', eagerness: 'moderate', where: { or: l.map(href_matches => ({ href_matches })) } }];
+const AHEAD = '<script type="speculationrules">' + JSON.stringify({ prerender: ahead(['/', '/:subject/']), prefetch: ahead(['/progress', '/settings']) }) + '</script>';
 
 // every page (the main site's and the subject sites' it serves) gets the cookie popup, consent.js; signed-in pages
 // also get activity.js, which tells the admin console's Activity tab what's being opened (functions/api/activity.js),

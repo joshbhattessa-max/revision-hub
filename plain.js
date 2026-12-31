@@ -186,6 +186,12 @@ window.JBR_PLAIN = (function () {
     return c.m;
   }
 
+  // a page the browser built ahead of the click: the names move on from where they stood when it's shown
+  if (document.prerendering) document.addEventListener('prerenderingchange', function () {
+    var pg = $('.pl'), old = pg && carried();   // (clicked before it had drawn: its first view does this itself)
+    if (old) play(old, null, pg);
+  }, { once: true });
+
   // ------------------------------------------------------------------ home: the names in one running paragraph
   // a little smaller than the largest that would fit the window
   function fitNames() {
