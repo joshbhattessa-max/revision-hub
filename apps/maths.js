@@ -112,7 +112,7 @@
     }
     box.innerHTML = '<div class="gx"><div class="gx-side"><div class="gx-list" role="list"></div></div>' +
       '<div class="gx-main"><div class="gr-wrap gx-wrap"><canvas class="gr-c gx-c" data-fill="240" aria-label="Graph"></canvas></div>' +
-      '<div class="gx-bar"><span class="gx-info soft" aria-live="polite"></span><span class="gx-acts"><button type="button" class="tl-btn" data-a="in" aria-label="Zoom in">+</button><button type="button" class="tl-btn" data-a="out" aria-label="Zoom out">−</button><button type="button" class="tl-btn" data-a="fit">Fit</button><button type="button" class="tl-btn" data-a="home">Reset</button><button type="button" class="tl-btn gx-deg" data-a="deg" hidden></button></span></div></div></div>';
+      '<div class="gx-bar"><span class="gx-info soft" aria-live="polite"></span><span class="gx-acts"><button type="button" class="tl-btn" data-a="in" aria-label="Zoom in">' + T.icon.plus + '</button><button type="button" class="tl-btn" data-a="out" aria-label="Zoom out">' + T.icon.minus + '</button><button type="button" class="tl-btn" data-a="fit">Fit</button><button type="button" class="tl-btn" data-a="home">Reset</button><button type="button" class="tl-btn gx-deg" data-a="deg" hidden></button></span></div></div></div>';
     var list = $('.gx-list', box), cv = $('.gx-c', box), wrap = $('.gx-wrap', box), ctx = cv.getContext('2d'), info = $('.gx-info', box);
     var v = st.view && st.view.sx ? st.view : { cx: 0, cy: 0, sx: 40, sy: 40 }, W = 0, H = 0, rows = [], sel = 0, anim = {}, raf = 0, keys = [], keyT = 0, hover = null, pin = null, playing = {};
     var CALM = matchMedia('(prefers-reduced-motion: reduce)');
@@ -124,7 +124,7 @@
       return '<div class="gx-row' + (i === sel ? ' on' : '') + '" role="listitem" data-i="' + i + '">' +
         '<button type="button" class="gx-dot" data-a="show" aria-pressed="' + (r.on !== false) + '" aria-label="Show or hide" style="--c:' + GCOL[r.c % GCOL.length] + '"></button>' +
         '<input class="gx-in" value="' + esc(r.t) + '" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Expression ' + (i + 1) + '" placeholder="' + (i ? 'Add: y = …, (2, 3), y < x, a = 1' : 'y = x^2') + '">' +
-        '<button type="button" class="gx-x" data-a="del" aria-label="Remove">×</button><p class="gx-e soft"></p><div class="gx-sl"></div></div>';
+        '<button type="button" class="gx-x" data-a="del" aria-label="Remove">' + T.icon.x + '</button><p class="gx-e soft"></p><div class="gx-sl"></div></div>';
     }
     function ensureBlank() { if (!st.rows.length || st.rows[st.rows.length - 1].t.trim()) st.rows.push({ t: '', c: nextColour(), on: true }); }
     function nextColour() { var used = st.rows.map(function (r) { return r.c; }); for (var c = 0; c < GCOL.length; c++) if (used.indexOf(c) < 0) return c; return st.rows.length % GCOL.length; }
