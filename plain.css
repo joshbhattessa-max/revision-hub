@@ -101,7 +101,7 @@ input[type=checkbox]:checked, input[type=radio]:checked { background: var(--fg);
 #foot { position: sticky; bottom: 0; z-index: 15; background: var(--bg); display: flex; align-items: center; gap: 0 36px; padding: 12px var(--m) 18px; padding-right: 150px; margin-top: auto; }
 .nav-btns { display: flex; align-items: center; gap: 0 28px; } .count { color: var(--mid); font-variant-numeric: tabular-nums; }
 .pl-foot { display: flex; flex-wrap: wrap; gap: 0 24px; padding: 10px var(--m) 18px; color: var(--mid); margin-top: 0; background: none; font-size: 12.5px; width: 100%; }
-.pl-foot a, .pl-foot span { min-height: 44px; display: inline-flex; align-items: center; color: var(--mid); } :where(html:not(.still)) .pl-foot a:hover { color: var(--fg); }
+.pl-foot :is(a, button, span) { min-height: 44px; display: inline-flex; align-items: center; color: var(--mid); } :where(html:not(.still)) .pl-foot :is(a, button):hover { color: var(--fg); }
 
 /* ---- the list of questions and its filters */
 .qrow { display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 12px 0; font-size: var(--T); letter-spacing: -.022em; }
@@ -270,9 +270,9 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
 @media (max-height: 760px) and (min-width: 760px) { :root { --top: 70px; } }
 /* the light moves quickly to what is pointed at, and comes back slowly once the pointer has left */
 @media (hover: hover) {
-  :is(.main.list .body, #site, #path) > *, .sp-tname, .an-name, .st-past ul a, .sm .row, .pl-foot a, .o, .part-pill { transition: color .55s ease-in-out .06s; }
+  :is(.main.list .body, #site, #path) > *, .sp-tname, .an-name, .st-past ul a, .sm .row, .pl-foot :is(a, button), .o, .part-pill { transition: color .55s ease-in-out .06s; }
   :where(html:not(.still)) :is(.main.list .body, #site, #path):has(> a:hover) > *, :where(html:not(.still)) .sp-area:has(summary:hover) .sp-tname, :where(html:not(.still)) .an-list:has(summary:hover) .an-name, :where(html:not(.still)) .an-list:has(a.an-row:hover) .an-name,
-  :where(html:not(.still)) .st-past ul:has(a:hover) a, :where(html:not(.still)) :is(.sm .row, .pl-foot a, .o, .part-pill):hover { transition: color .2s ease-out; }
+  :where(html:not(.still)) .st-past ul:has(a:hover) a, :where(html:not(.still)) :is(.sm .row, .pl-foot a, .pl-foot button, .o, .part-pill):hover { transition: color .2s ease-out; }
 }
 /* an iPhone zooms the page in on any box whose text is under 16px */
 @media (hover: none) { :is(input, select, textarea):not(.mk-marks):not(.sm-num) { font-size: 16px !important; } input::placeholder { font-size: 14px; } }
@@ -296,6 +296,9 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
 :is(#path, #site, .pl-foot, .row, .o, .kw-chip, .lang-opt, .sm-b, .pp-board, .pp-chips, .pp-sec, .pp-qs, .sp-tname, .an-chips, .pc-ranges, .an-name, .x-up, .lb-me, .mk-cov, #cc-fab, .st-sec, .set-seg) * { text-decoration-line: none !important; }
 #site .step { color: var(--mid); } #site .step[aria-current] { color: var(--fg); } :where(html:not(.still)) #site .step:hover { color: var(--fg); }
 .main .body:has(> .row[aria-current]) > .row:not([aria-current]) { color: var(--mid); }
+/* ---- "Open on phone" (plain.js, the main site's phone.js): only where there's a mouse, and said once on a page */
+@media (pointer: coarse), (max-width: 759px) { [data-phone] { display: none !important; } }
+.pl:has(.part:not(.split) .files [data-phone]) .pl-foot [data-phone] { display: none; }
 /* ---- "More options" has a small drawn plus after it, the same thin line as the path's chevrons; open, it becomes a minus */
 .pp-more-btn::after, .mk-more > summary .u::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 7px; vertical-align: 1px; background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat, linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat; text-decoration: none; }
 .pp-more-btn[aria-expanded="true"]::after, .mk-more[open] > summary .u::after { background-size: 100% 1.5px, 0 0; }

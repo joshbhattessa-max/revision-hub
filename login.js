@@ -16,6 +16,8 @@
     forgot: { title: 'Reset your password', button: 'Send code', busy: 'Sending…', ask: 'Remembered it?', link: 'Sign in', href: '#',
       fields: ['email'] }
   };
+  // the part of the address after # (which question, say) stays in the browser, so it's put back on the page signed in to
+  var place = /^#(?!signup$|forgot$)./.test(location.hash) ? location.hash : '';
   var name, mode, reset = {};  // reset: {email, token, accounts} as "Forgot your password?" goes along
 
   function esc(s) {
@@ -76,6 +78,7 @@
       .then(function (d) {
         var next = new URLSearchParams(location.search).get('next') || '/';
         if (!/^\/(?!\/)/.test(next)) next = '/';
+        if (next.indexOf('#') < 0) next += place;
         // a new account checks its email address first
         if (d.verify) { location.replace('/verify?next=' + encodeURIComponent(next)); return; }
         location.replace(next);
