@@ -7,6 +7,7 @@
   var btn = form.querySelector('button'), links = document.querySelector('.verify-links');
   var next = new URLSearchParams(location.search).get('next') || '/';
   if (!/^\/(?!\/)/.test(next) || /^\/verify/.test(next)) next = '/';
+  if (next.indexOf('#') < 0) next += location.hash;   // which question, say: the browser kept it (login.js)
   var st = {}, step = null, timer = null, lastEmail = '';
 
   function esc(s) {

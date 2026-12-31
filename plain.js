@@ -64,7 +64,7 @@ window.JBR_PLAIN = (function () {
       '<nav id="site" aria-label="Your study">' + (o.site || SITE_LINKS) + '</nav></header>' +
       (o.notice || '') +
       '<div id="page" class="cols n' + n + '" tabindex="-1"></div>' +
-      '<footer class="pl-foot">' + (o.foots || FOOT) + '</footer></div>');
+      '<footer class="pl-foot">' + (o.foots === ' ' ? '' : PHONE) + (o.foots || FOOT) + '</footer></div>');
     var page = $('#page', pg);
     cols.forEach(function (c, i) {
       page.appendChild(el('<nav class="col sm c' + i + (c.cls ? ' ' + c.cls : '') + '" aria-label="' + esc(c.name || '') + '">' + rows(c.rows) + '</nav>'));
@@ -106,6 +106,23 @@ window.JBR_PLAIN = (function () {
   function crumb(c, cls) { return '<a class="step ' + cls + '" href="' + esc(c.href) + '"><span class="t" data-f="' + esc(c.t) + '">' + esc(c.t) + '</span></a>'; }
   var SITE_LINKS = '<a class="step" href="/progress">Progress</a><a class="step" href="/settings">Settings</a>';
   var FOOT = '<a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="#" data-cookie-settings>Cookie settings</a>';
+
+  // the page you're on, as a QR code for your phone's camera: the main site's phone.js, fetched when it's first pressed.
+  // plain.css hides the word on phones and tablets
+  var PHONE = '<button type="button" data-phone="page">Open on phone</button>', phoning = null;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-phone]');
+    if (!b) return;
+    phoning = phoning || new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = '/phone.js?v=1'; s.onload = ok; s.onerror = function () { s.remove(); phoning = null; fail(); };
+      document.head.appendChild(s);
+    });
+    phoning.then(function () { window.JBR_PHONE.open(b.getAttribute('data-phone')); }, function () {
+      b.textContent = 'Couldn\'t load, try again';
+      setTimeout(function () { b.textContent = 'Open on phone'; }, 3000);
+    });
+  });
 
   // ------------------------------------------------------------------ the move
   // a name keeps its identity as it shrinks, grows or goes up into the path; everything else fades
