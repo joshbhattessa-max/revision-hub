@@ -240,7 +240,7 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 ${SCENE}
 <p class="tag">New address</p>
 <h1 id="mv-title">We've moved!</h1>
-<p>Josh B Revision is now <b>JB Revision</b>, with a new home at <b>jbrevision.co.uk</b>. This old address doesn't work any more, so please use the new one from now on and update your bookmarks.</p>
+<p>The site has a new home at <b>jbrevision.co.uk</b>. This old address doesn't work any more, so please use the new one from now on and update your bookmarks.</p>
 <a class="go" id="go" href="${esc(to)}">Go to jbrevision.co.uk <span aria-hidden="true">→</span></a>
 <p class="note">You'll need to sign in once on the new site. Your progress is saved to your account, so it's all still there.</p>
 </main>

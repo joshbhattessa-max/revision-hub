@@ -30,7 +30,7 @@
   var KEYS = Object.keys(MAP);
 
   function pdf() {
-    var lines = [['T', 'JB Revision: typed commands'], ['', 'On the home page, with nothing selected, type "takemeto" and a place. Nothing shows on screen.'], ['', 'It goes there once you stop typing for a moment. Example: takemetochemistrymocks'], ['', '']];
+    var lines = [['T', 'Typed commands'], ['', 'On the home page, with nothing selected, type "takemeto" and a place. Nothing shows on screen.'], ['', 'It goes there once you stop typing for a moment. Example: takemetochemistrymocks'], ['', '']];
     lines.push(['H', 'Pages'], ['', '']);
     HUB.forEach(function (h) { lines.push(['', 'takemeto' + h[2][0] + '   -   ' + h[1]]); });
     lines.push(['', ''], ['H', 'Subjects'], ['', 'Type takemeto + the subject + (nothing, or one of the pages below).'], ['', '']);
