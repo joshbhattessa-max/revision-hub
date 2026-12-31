@@ -75,7 +75,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--fg); outline-of
 </div>
 ${state.message ? `<p class="ink">${esc(state.message)}</p>` : ''}
 ${state.until ? `<p class="clock-text ink" role="timer" aria-live="off">Back in about <b>--:--</b></p>` : ''}
-<p>JB Revision is being updated with new questions and fixes. It'll be back in a few minutes, and this page will reload by itself when it is.</p>
+<p>The site is being updated with new questions and fixes. It'll be back in a few minutes, and this page will reload by itself when it is.</p>
 <p><a href="/login?admin=1">Admin sign-in</a></p>
 </main>
 <script>

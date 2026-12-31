@@ -277,7 +277,7 @@ export function recordPdf(log, e, det, origin) {
   // header band
   doc.box(0, PAGE.h - 118, PAGE.w, 118, INK);
   doc.box(0, PAGE.h - 123, PAGE.w, 5, color);
-  doc.at(L, PAGE.h - 46, 'JB REVISION  ·  DEPLOYMENT RECORD', { font: 'B', size: 9, color: '#c9c6bf' });
+  doc.at(L, PAGE.h - 46, 'DEPLOYMENT RECORD', { font: 'B', size: 9, color: '#c9c6bf' });
   doc.at(L, PAGE.h - 78, e.site, { font: 'B', size: 24, color: '#ffffff' });
   doc.at(L, PAGE.h - 101, longTime(e.at) + ' (UK time)', { size: 11, color: '#e4e2dd' });
   doc.y = PAGE.h - 150;
@@ -347,7 +347,7 @@ export function recordPdf(log, e, det, origin) {
 
   return doc.bytes((d, i, n) => {
     d.page.ops.push(`${'0.89 0.886 0.867'} RG 0.75 w ${L} 46 m ${PAGE.w - PAGE.right} 46 l S`);
-    d.at(L, 32, `JB Revision  ·  deployment ${e.id}  ·  ${e.site}`, { size: 8, color: MUTED });
+    d.at(L, 32, `Deployment ${e.id}  ·  ${e.site}`, { size: 8, color: MUTED });
     const right = `Page ${i} of ${n}`;
     d.at(PAGE.w - PAGE.right - textWidth(right, 'H', 8), 32, right, { size: 8, color: MUTED });
   });
