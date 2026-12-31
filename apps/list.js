@@ -26,7 +26,7 @@ window.JBR_APPS_LIST = [
     ['logic', 'Logic gates', 'cs', 'Fill in truth tables for gates and circuits, or type an expression to see it drawn'],
     ['trace', 'Trace tables', 'cs', 'Fill in the trace table for a short program'],
     ['tracer', 'Code tracer', 'cs', 'Step through a short program and watch the variables change'],
-    ['todo', 'To-do list', 'todo', 'Things to do, with due dates, and in step with Google Tasks if you like'],
+    ['todo', 'To-do lists', 'todo', 'Several lists side by side, or everything by date'],
     ['focus', 'Focus mode', 'time', 'Background sound and a timer, nothing else']
 ];
 /* The groups on the apps page, in order: [id, name, its apps]. An app in none of them goes in the last one.
