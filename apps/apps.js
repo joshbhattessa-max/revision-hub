@@ -8,6 +8,10 @@ window.JBR_TOOLS = (function () {
   var LIST = window.JBR_APPS_LIST.slice(), ALL = LIST.slice(), CFG = { hidden: [], order: [] };
   var defs = {}, loading = {}, stop = null;
 
+  // the small button icons, drawn so that they sit in the exact middle (a typed × or + sits low and to one side)
+  function icon(d) { return '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="' + d + '" stroke="currentColor" stroke-width="2"/></svg>'; }
+  var ICON = { x: icon('M2 2l12 12M14 2L2 14'), plus: icon('M8 2v12M2 8h12'), minus: icon('M2 8h12') };
+
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(s) {
@@ -447,6 +451,6 @@ window.JBR_TOOLS = (function () {
     go();
   }).catch(function () { clearTimeout(timer); go(); });
 
-  return { def: def, $: $, $$: $$, esc: esc, el: el, load: load, save: save, chime: chime, audio: audio, clock: clock, countdown: countdown, awake: awake,
+  return { icon: ICON, def: def, $: $, $$: $$, esc: esc, el: el, load: load, save: save, chime: chime, audio: audio, clock: clock, countdown: countdown, awake: awake,
     compile: compile, need: need, num: num, seg: seg, onSeg: onSeg, pickKey: pickKey, pickForm: pickForm, pickRead: pickRead, onPick: onPick, pickDone: pickDone, toast: toast, copy: copy, sites: sites, script: script, fact: fact };
 })();

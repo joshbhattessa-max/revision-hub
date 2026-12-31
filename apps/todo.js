@@ -299,7 +299,7 @@
       return '<li class="td-r' + (x.done ? ' td-done' : '') + (o.under ? ' td-under' : '') + '" data-id="' + x.id + '"><input type="checkbox" class="td-c" aria-label="' + esc(x.t) + '"' + (x.done ? ' checked' : '') + '>' +
         '<button type="button" class="td-t" data-a="open"><span>' + esc(x.t) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>' +
         (x.due && !o.nodate ? '<span class="td-d' + (!x.done && away(x.due) < 0 ? ' td-late' : '') + '">' + esc(day(x.due)) + '</span>' : '') +
-        '<button type="button" class="td-x" data-a="del" aria-label="Delete ' + esc(x.t) + '">×</button></li>';
+        '<button type="button" class="td-x" data-a="del" aria-label="Delete ' + esc(x.t) + '">' + T.icon.x + '</button></li>';
     }
     function byDue(a, b) { return (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : 0; }
     // the columns: {id, t, todo: [[task, is under one]], done: [task], add, drop}

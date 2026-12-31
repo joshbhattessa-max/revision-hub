@@ -165,7 +165,7 @@
     }
     function hover() { return !matchMedia('(hover: none)').matches; }
     function draw() {
-      body.innerHTML = '<p class="tl-acts"><button type="button" class="tl-btn" data-a="play">▶ Play it again</button><button type="button" class="tl-btn" data-a="slow">Play slowly</button></p>' +
+      body.innerHTML = '<p class="tl-acts"><button type="button" class="tl-btn" data-a="play"><i class="tl-play" aria-hidden="true"></i>Play it again</button><button type="button" class="tl-btn" data-a="slow">Play slowly</button></p>' +
         '<form class="pk-f ls-f" autocomplete="off"><input class="pk-a ls-a" type="text" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type what it means in English" placeholder="Type what it means in English"><button type="submit" class="tl-btn">Check</button></form>' +
         (hover() ? '<p class="soft ls-tip">Enter on an empty box plays it again. Shift + Enter plays it slowly.</p>' : '') +
         '<p class="soft ls-voice"></p><div class="ls-res" aria-live="polite"></div>';
