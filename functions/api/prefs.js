@@ -1,9 +1,11 @@
 // The signed-in person's settings, kept with their account so they follow them to every device and subject site.
-//   GET /api/prefs   {theme, look, csLang, darkPapers, examinerReports, t}
-//   PUT /api/prefs   any of {theme, look, csLang, darkPapers, examinerReports}: saves those, leaves the rest
+//   GET /api/prefs   {theme, look, csLang, darkPapers, darkQuestions, examinerReports, t}
+//   PUT /api/prefs   any of {theme, look, csLang, darkPapers, darkQuestions, examinerReports}: saves those, leaves the rest
 // look.js (on every page of the hub and the subject sites) copies them into the browser's own keys (hub-theme,
 // jbr-look, jbr-cs-lang) and saves a change made with the light/dark or look button; Settings (/settings) edits them all.
 // darkPapers (on/off, only in Settings) is read by the server: past papers open as dark copies (functions/_lib/papers.js).
+// darkQuestions (on/off, only in Settings) is copied into the browser by look.js (jbr-dark-questions) and read by the
+// subject sites' darkq.js: a question's own page shows it and its mark scheme as light writing on black.
 // examinerReports (on/off, only in Settings; missing = off) is read by the subject sites' study.js: the examiner
 // report's comments under each part of a mark scheme (question pages, mock marking, printed mock mark schemes).
 import { json } from '../_lib/auth.js';
@@ -13,6 +15,7 @@ const OK = {
   look: ['soft', 'bold'],
   csLang: ['cs', 'py', 'vb', 'java'],
   darkPapers: ['off', 'on'],
+  darkQuestions: ['off', 'on'],
   examinerReports: ['off', 'on'],
 };
 const key = s => 'prefs:' + s.accountId;

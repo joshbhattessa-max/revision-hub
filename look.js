@@ -51,13 +51,15 @@
   // Your settings (/settings) are kept with your account, so they follow you to every subject site and device: the
   // saved ones are copied into this browser on each page (at most once a minute), and a change made here with the
   // light/dark setting is saved back. Only while signed in (the jbr_who cookie).
-  var KEYS = { theme: 'hub-theme', csLang: 'jbr-cs-lang' }, saved = null, timer = 0;
+  var KEYS = { theme: 'hub-theme', csLang: 'jbr-cs-lang', darkQuestions: 'jbr-dark-questions' }, saved = null, timer = 0;
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function here() { return { theme: root.getAttribute('data-theme') || 'device' }; }
   function apply(p) {
     if (p.theme) { set(KEYS.theme, p.theme === 'device' ? null : p.theme); if (p.theme === 'device') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', p.theme); }
     if (p.csLang) set(KEYS.csLang, p.csLang);
+    // a question's own page is drawn dark (the subject sites' darkq.js, which reads this browser's copy)
+    if (p.darkQuestions && p.darkQuestions !== (get(KEYS.darkQuestions) || 'off')) { set(KEYS.darkQuestions, p.darkQuestions === 'on' ? 'on' : null); window.dispatchEvent(new Event('jbr-dark-questions')); }
   }
   function save(p) {
     return fetch('/api/prefs', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) })
@@ -82,8 +84,9 @@
       if (!p) return;
       keep(p);
       // nothing saved yet: this browser's choices become the account's
-      if (!p.t) { saved = p; var first = { theme: get(KEYS.theme) || 'device' }; if (lang) first.csLang = lang; save(first); return; }
+      if (!p.t) { saved = p; var first = { theme: get(KEYS.theme) || 'device' }; if (lang) first.csLang = lang; if (get(KEYS.darkQuestions)) first.darkQuestions = 'on'; save(first); return; }
       if (langMoved) { p.csLang = lang; save({ csLang: lang }); }
+      if (!p.darkQuestions) p.darkQuestions = 'off';   // never another account's choice
       saved = p; apply(p);
     }).catch(function () {});
   }

@@ -131,6 +131,11 @@ input[type=checkbox]:checked, input[type=radio]:checked { background: var(--fg);
 :root[data-theme="dark"]:not([data-dark-papers]) :is(.q-images, .duo > .ms > .qslice) { outline: 10px solid #fff; }
 :root[data-theme="dark"]:not([data-dark-papers]) .q-images { background: #fff; } :root[data-theme="dark"]:not([data-dark-papers]) .q-images > .q-intro > summary, :root[data-theme="dark"]:not([data-dark-papers]) .q-images > .q-intro > summary * { color: #000; }
 .q-intro, .q-fig { border: 0; padding: 0; margin: 0 0 14px; } .q-intro > summary { padding: 0; font-size: var(--s); color: var(--fg); } .q-fig > figcaption { font-size: 12.5px; color: #6b6b6b; background: #fff; padding: 4px 0 0; } .q-images { max-width: none !important; }
+/* dark questions (Settings, darkq.js): the pictures are redrawn as light writing on black, whatever the page's own colours */
+:root:root:root .dq { --shimmer-a: #161616; --shimmer-b: #0a0a0a; } :root:root:root .dq :is(.q-images, .duo > .ms > .qslice) { background-color: #000; outline: 10px solid #000; }
+:root:root:root .dq .qslice:not(.loading) { background: #000; } .dq .qslice-img { visibility: hidden; } .dq .dq-plain .qslice-img { visibility: visible; } .dq .dq-plain, .dq canvas.dq-plain { filter: invert(1) hue-rotate(180deg); } :root:root:root .dq .qslice.dq-plain { background: #fff; } .dq-cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+:root:root:root .dq .q-images > .q-intro > summary, :root:root:root .dq .q-images > .q-intro > summary *, .dq .qslice-retry { color: #fff; } .dq .q-fig > figcaption { color: #969696; background: #000; }
+.dq .ms-canvas { background: #000; } .dq .ms-canvas canvas:not(.dq-done) { visibility: hidden; }
 .qslice-retry { border: 0; text-decoration: underline; color: #000; text-align: center; }
 .selfmark { border: 0; padding: 0; margin: 0; background: none; } .sm-q { color: var(--mid); font-size: var(--s); margin: 0; }
 .sm-btns { display: flex; flex-wrap: wrap; gap: 0 .16em; font-size: var(--L); letter-spacing: -.045em; line-height: 1.1; margin-left: -.05em; }

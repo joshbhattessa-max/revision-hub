@@ -30,6 +30,8 @@
   function theme() { return document.documentElement.getAttribute('data-theme') || 'device'; }
   function lang() { try { return localStorage.getItem('jbr-cs-lang') || 'cs'; } catch (e) { return 'cs'; } }
 
+  function darkQ() { try { return localStorage.getItem('jbr-dark-questions') === 'on' ? 'on' : 'off'; } catch (e) { return 'off'; } }
+
   var DARK = [['off', 'Normal'], ['on', 'Dark']], EXAM = [['off', 'Hide'], ['on', 'Show']];
 
   function render(me, prefs) {
@@ -49,6 +51,7 @@
     sec('appearance', 'Appearance', row('Light or dark', 'Same as device follows your phone or computer setting.', seg('theme', THEMES, theme())));
 
     sec('study', 'Study', row('Programming language', 'For Computer Science: the questions, mocks and progress you see.', seg('csLang', LANGS, lang())) +
+      row('Dark questions', 'When you open a question, it and its mark scheme show as light writing on black.', seg('darkQuestions', DARK, darkQ())) +
       (key ? '' : row('Dark papers', 'Mock papers you print, with their mark schemes, come out as dark copies: black pages with light writing. Past papers, mark schemes and inserts open dark too, with a Download button and a link back to the normal version.',
         seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off')) +
         row('Examiner reports', 'What the examiners said about each part, from the exam board\'s examiner report, under its mark scheme: on question pages, when you mark a mock and in printed mock mark schemes.',
