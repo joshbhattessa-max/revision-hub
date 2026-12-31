@@ -1,9 +1,53 @@
 // What every page of the site shares: your settings (light or dark, the programming language) follow your account.
 (function () {
   var root = document.documentElement;
-  // On phones and tablets the light/dark circle animation (a view transition) can stick halfway in Safari and leave the
-  // page stuck between themes, so there the theme just switches; the pages fall back to that when this is missing.
-  try { if (document.startViewTransition && matchMedia('(pointer: coarse)').matches) document.startViewTransition = null; } catch (e) {}
+  // Light to dark (or back) is one smooth fade of the whole page, however it was changed: the Settings page, the device,
+  // or another device of yours. The page's colours all come from a few names on :root (plain.css), so those are moved
+  // from the old value to the new one together, frame by frame. Elements' own colour transitions are off meanwhile, or
+  // text would trail behind the page. Set just before a frame is painted, so anything that reads the colours when the
+  // theme changes (the graphs in the apps) still gets the new ones.
+  var NAMES = ['--bg', '--fg', '--mid', '--faded', '--red'], FADE = 600, was = null, run = 0;
+  function rgb(c) {
+    var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c), h = m && (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]);
+    return h ? [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); }) : null;
+  }
+  function colours() { var s = getComputedStyle(root); return NAMES.map(function (n) { return rgb(s.getPropertyValue(n).trim()); }); }
+  function clear() { NAMES.forEach(function (n) { root.style.removeProperty(n); }); }
+  function fade() {
+    if (!was) return;
+    var from = was, id = ++run, t0 = 0;
+    clear();
+    var to = colours();
+    if (String(to) === String(from)) { root.classList.remove('fading'); return; }
+    root.classList.add('fading');
+    requestAnimationFrame(function step(now) {
+      if (id !== run) return;
+      t0 = t0 || now;
+      var t = Math.min(1, (now - t0) / FADE), e = (1 - Math.cos(Math.PI * t)) / 2;
+      if (t === 1) {
+        clear(); was = to;
+        // the colours are where they end up before the elements' own transitions come back
+        requestAnimationFrame(function () { if (id === run) root.classList.remove('fading'); });
+        return;
+      }
+      was = to.map(function (c, i) {
+        var f = from[i];
+        if (!c || !f) return c;
+        var v = c.map(function (x, k) { return Math.round(f[k] + (x - f[k]) * e); });
+        root.style.setProperty(NAMES[i], '#' + v.map(function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''));
+        return v;
+      });
+      requestAnimationFrame(step);
+    });
+  }
+  try {
+    var css = document.createElement('style');
+    css.textContent = 'html.fading *,html.fading *::before,html.fading *::after{transition:none!important}';
+    document.head.appendChild(css);
+    was = colours();
+    new MutationObserver(fade).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fade);
+  } catch (e) {}
   // Your settings (/settings) are kept with your account, so they follow you to every subject site and device: the
   // saved ones are copied into this browser on each page (at most once a minute), and a change made here with the
   // light/dark setting is saved back. Only while signed in (the jbr_who cookie).
