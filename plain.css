@@ -289,6 +289,12 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
 @media (pointer: coarse) and (min-width: 760px) { :root { --r: 40px; } .M .row { padding: .26em 0; } }
 @media (min-width: 2200px) { :root { --m: clamp(36px, 2.1vw - 4px, 68px); --s: clamp(13px, .5vw + 1px, 15px); --top: 76px; } #logo svg { width: 52px; height: 52px; } }
 
+/* ---- the print pack: a box beside each question in a list, and its line at the bottom */
+.pk-row { display: flex; align-items: center; } .pk-row .qrow { flex: 1; min-width: 0; }
+.pk-tick { flex: none; display: flex; align-items: center; align-self: stretch; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--fg); }
+.pk-foot .count .u { color: var(--fg); margin-right: 24px; }
+@media (max-width: 759px) { #foot.pk-foot { flex-wrap: nowrap; } .pk-foot .count { flex: 1; min-width: 0; line-height: 1.25; } }
+
 /* ---- underlines (Josh 2026-12-28): a link inside running text, or a word that does something, is underlined. A choice
    never is (lists, columns, the path, options, chips, the mark you give): what is chosen is black, what could be chosen
    is grey. Hovering never underlines */
