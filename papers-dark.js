@@ -1,4 +1,4 @@
-/* Dark copies of past papers (Settings → Study → Dark papers). With it on, opening a paper, mark scheme or insert
+/* Dark copies of past papers (Settings → Appearance → Dark papers). With it on, opening a paper, mark scheme or insert
    (/papers/<host>/<path>) shows a small page (functions/_lib/papers.js darkPage) that fetches the PDF, makes it dark
    here in the browser with pdf-lib (vendor/pdf-lib.min.js), then shows it with a Download button.
 

@@ -1,4 +1,4 @@
-/* Settings (/settings): your account (username, email, password), how the site looks (light/dark/device), study choices (including dark papers, which only this page can turn on), offline mode (offline.js), and your data. Looks and study choices are kept with your account (functions/api/prefs.js)
+/* Settings (/settings): your account (username, email, password), how the site looks (light/dark/device, dark questions, and dark papers, which only this page can turn on), study choices, offline mode (offline.js), and your data. Looks and study choices are kept with your account (functions/api/prefs.js)
    and copied into each browser by look.js, so they apply on every subject site and device. */
 (function () {
   'use strict';
@@ -48,13 +48,13 @@
         (me.canEmail ? row('Email', email, '<a class="set-btn" href="/verify?next=/settings">' + (me.email ? 'Change email' : 'Add email') + '</a>') : '') +
         row('Password', 'Changing it signs you out on your other devices.', '<button type="button" class="set-btn" data-act="password">Change password</button>'));
 
-    sec('appearance', 'Appearance', row('Light or dark', 'Same as device follows your phone or computer setting.', seg('theme', THEMES, theme())));
-
-    sec('study', 'Study', row('Programming language', 'For Computer Science: the questions, mocks and progress you see.', seg('csLang', LANGS, lang())) +
+    sec('appearance', 'Appearance', row('Light or dark', 'Same as device follows your phone or computer setting.', seg('theme', THEMES, theme())) +
       row('Dark questions', 'When you open a question, it and its mark scheme show as light writing on black.', seg('darkQuestions', DARK, darkQ())) +
       (key ? '' : row('Dark papers', 'Mock papers you print, with their mark schemes, come out as dark copies: black pages with light writing. Past papers, mark schemes and inserts open dark too, with a Download button and a link back to the normal version.',
-        seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off')) +
-        row('Examiner reports', 'What the examiners said about each part, from the exam board\'s examiner report, under its mark scheme: on question pages, when you mark a mock and in printed mock mark schemes.',
+        seg('darkPapers', DARK, prefs && prefs.darkPapers === 'on' ? 'on' : 'off'))));
+
+    sec('study', 'Study', row('Programming language', 'For Computer Science: the questions, mocks and progress you see.', seg('csLang', LANGS, lang())) +
+      (key ? '' : row('Examiner reports', 'What the examiners said about each part, from the exam board\'s examiner report, under its mark scheme: on question pages, when you mark a mock and in printed mock mark schemes.',
         seg('examinerReports', EXAM, prefs && prefs.examinerReports === 'on' ? 'on' : 'off'))));
 
     // Offline: download subjects to this device (offline.js)
