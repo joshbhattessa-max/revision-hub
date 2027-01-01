@@ -310,3 +310,13 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
 /* ---- "More options" has a small drawn plus after it, the same thin line as the path's chevrons; open, it becomes a minus */
 .pp-more-btn::after, .mk-more > summary .u::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 7px; vertical-align: 1px; background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat, linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat; text-decoration: none; }
 .pp-more-btn[aria-expanded="true"]::after, .mk-more[open] > summary .u::after { background-size: 100% 1.5px, 0 0; }
+/* ---- the footer: privacy, terms and cookie settings always stand at the bottom of the window, not at the end of the
+   page. A page's own bar (#foot) stands on top of it, and the calculator button in line with the one it's next to */
+:root { --ft: 40px; } @media (max-width: 759px), (max-height: 480px) { :root { --ft: 34px; } }
+html { scroll-padding-bottom: calc(var(--ft) + 12px); }
+.pl > .pl-foot { position: sticky; bottom: 0; z-index: 16; order: 9; flex-wrap: nowrap; align-items: center; margin: 0; padding: 0 var(--m) !important; min-height: var(--ft); background: var(--bg); white-space: nowrap; }
+.pl > .pl-foot :is(a, button, span) { min-height: var(--ft); } .pl > .pl-foot:not(:has(a)) { display: none; }
+.pl > #foot { bottom: var(--ft); padding-bottom: 8px; }
+.sm { max-height: calc(100dvh - var(--top) - 36px - var(--ft)); } .part > aside { max-height: calc(100dvh - var(--top) - 110px - var(--ft)); }
+#cc-fab#cc-fab { bottom: 0; height: var(--ft); } body:has(#foot) #cc-fab#cc-fab { bottom: calc(var(--ft) + 8px); height: 48px; }
+@media (max-width: 759px) { .pl > #foot { padding-bottom: 4px; } body:has(#foot) #cc-fab#cc-fab { bottom: calc(var(--ft) + 4px); } .part > aside { max-height: none; } }

@@ -67,3 +67,14 @@
 /* progress: the subjects stand in the column at the left; on a phone they are a line of choices */
 .pg-subj { display: none; } .pg-name { padding-bottom: 6px; }
 @media (max-width: 959px) { .pg-subj { display: flex; flex-wrap: wrap; gap: 0 18px; flex-basis: 100%; } }
+/* ---- the footer (plain.css) on the main site: home has room for the email address and the copyright line under the
+   links, a page that scrolls keeps to one line. Privacy and terms have the same bar */
+body:not(.scrolls) #app .pl-foot { flex-wrap: wrap; white-space: normal; padding-bottom: 6px !important; }
+#app .pl > .pl-foot { padding-top: 0; }
+.scrolls #app .pl > .pl-foot { padding-bottom: 0 !important; }
+@media (max-width: 1099px) { .scrolls #app .pl-foot span { display: none; } }
+.legal { padding-bottom: 0; } .legal main { padding-bottom: 48px; }
+.legal .legal-foot { position: sticky; bottom: 0; z-index: 16; display: flex; align-items: center; gap: 0 24px; min-height: var(--ft); margin: 0; background: var(--bg); font-size: 12.5px; white-space: nowrap; }
+.legal .legal-foot a { min-height: var(--ft); margin: 0; }
+@media (max-width: 759px) { .legal .legal-foot { gap: 0 16px; } .legal .legal-foot .foot-email { display: none; } }
+@media print { .legal .legal-foot { display: none; } }
