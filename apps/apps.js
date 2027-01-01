@@ -355,7 +355,9 @@ window.JBR_TOOLS = (function () {
     function room() {
       var over = root.scrollHeight - window.innerHeight; if (over > 0) return -over;
       var foot = document.querySelector('.pl-foot');
-      return foot ? Math.floor(foot.getBoundingClientRect().top - inner.getBoundingClientRect().bottom - 28) : 0;
+      // the apps site's footer has nothing in it and is hidden, which measures as 0: then it's the gap above the window's bottom
+      var end = foot && foot.offsetHeight ? foot.getBoundingClientRect().top : window.innerHeight;
+      return Math.floor(end - inner.getBoundingClientRect().bottom - 28);
     }
     function fit() {
       raf = 0;
