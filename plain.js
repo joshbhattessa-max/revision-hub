@@ -41,6 +41,7 @@ window.JBR_PLAIN = (function () {
      o.side    an element at its right
      o.foot    an element fixed at the bottom
      o.work    true for a page that takes the whole width (a question, a paper)
+     o.tool    html after the page's name in the path (a question's Open on phone)
      o.site    html at the right of the header, o.foots the footer's html
      o.root    the first step of the path, {t, href} (All subjects unless said) */
   // a page that has just opened under a resting pointer lights nothing up until the pointer moves
@@ -60,7 +61,7 @@ window.JBR_PLAIN = (function () {
       '<header id="top"><a id="logo" href="/" aria-label="JB Revision: all subjects">' + LOGO + '</a>' +
       '<nav id="path" class="n' + n + '" aria-label="Where you are">' + crumbs +
       (up ? '<a class="step x-up" href="' + esc(up.href) + '"><i aria-hidden="true">←</i><span class="t">' + esc(up.t) + '</span></a>' : '') +
-      (o.work && o.name ? '<span class="step x-now" aria-current="page"><span class="t">' + esc(o.name) + '</span></span>' : '') + '</nav>' +
+      (o.work && o.name ? '<span class="step x-now" aria-current="page"><span class="t">' + esc(o.name) + '</span></span>' : '') + (o.tool || '') + '</nav>' +
       '<nav id="site" aria-label="Your study">' + (o.site || SITE_LINKS) + '</nav></header>' +
       (o.notice || '') +
       '<div id="page" class="cols n' + n + '" tabindex="-1"></div>' +
