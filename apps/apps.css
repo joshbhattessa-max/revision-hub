@@ -506,3 +506,10 @@ textarea:focus-visible { border-width: 2px !important; outline: 2px solid var(--
   .td-col { height: auto; max-width: none; padding-bottom: 22px; } .td-body { overflow: visible; }
   .td-new:not(#_), .td-newl:not(#_), .td-sub:not(#_), .td-et:not(#_), .td-en:not(#_), .td-ln:not(#_) { font-size: 16px; }
 }
+/* short laptop windows: the empty space above and below an app goes first, so the app itself stays full size */
+@media (max-height: 760px) and (min-width: 760px) {
+  :root { --top: 48px; } .pl .cols { padding-top: 8px; padding-bottom: 24px; } .pl-home .cols { padding-top: 0; padding-bottom: 0; }
+  .tl .big { padding-bottom: 12px; } .pt { max-width: calc((100dvh - 268px) / .54); }
+  .tl-table:not(.gc-t) td, .tl-table:not(.gc-t) th { padding-top: 4px; padding-bottom: 4px; }
+}
+@media (max-height: 800px) and (min-width: 900px) { .pp-k { padding: 2px 0; } .pp-kinds { padding-bottom: 4px; } .pp .tl-acts { padding-top: 4px; } }
