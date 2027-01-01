@@ -302,9 +302,11 @@ a.an-row { display: block; color: inherit; } .an-row > .an-sum { display: flex; 
 :is(#path, #site, .pl-foot, .row, .o, .kw-chip, .lang-opt, .sm-b, .pp-board, .pp-chips, .pp-sec, .pp-qs, .sp-tname, .an-chips, .pc-ranges, .an-name, .x-up, .lb-me, .mk-cov, #cc-fab, .st-sec, .set-seg) * { text-decoration-line: none !important; }
 #site .step { color: var(--mid); } #site .step[aria-current] { color: var(--fg); } :where(html:not(.still)) #site .step:hover { color: var(--fg); }
 .main .body:has(> .row[aria-current]) > .row:not([aria-current]) { color: var(--mid); }
-/* ---- "Open on phone" (plain.js, the main site's phone.js): only where there's a mouse, and said once on a page */
-@media (pointer: coarse), (max-width: 759px) { [data-phone] { display: none !important; } }
-.pl:has(.part:not(.split) .files [data-phone]) .pl-foot [data-phone] { display: none; }
+/* ---- "Open on phone" (plain.js, the main site's phone.js): only where there's a mouse, and said once on a page: on a
+   question it stands after the question's name at the top, so it's there as it opens and with the mark scheme open */
+@media (pointer: coarse) { [data-phone] { display: none !important; } }
+#path .x-do { flex: none; white-space: nowrap; text-decoration-line: underline !important; }
+.pl:has(#path [data-phone]) .pl-foot [data-phone] { display: none; }
 /* ---- "More options" has a small drawn plus after it, the same thin line as the path's chevrons; open, it becomes a minus */
 .pp-more-btn::after, .mk-more > summary .u::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 7px; vertical-align: 1px; background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat, linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat; text-decoration: none; }
 .pp-more-btn[aria-expanded="true"]::after, .mk-more[open] > summary .u::after { background-size: 100% 1.5px, 0 0; }
