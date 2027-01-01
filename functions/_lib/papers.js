@@ -8,7 +8,7 @@
 //   - otherwise (no bucket, or the switch on "link"): a redirect to the place it was found, as before.
 // Only the hosts below are ever fetched, so the address can't be used to fetch anything else.
 //
-// Dark papers (Settings → Study → Dark papers, prefs darkPapers 'on'): opening a paper in the browser gets a small page
+// Dark papers (Settings → Appearance → Dark papers, prefs darkPapers 'on'): opening a paper in the browser gets a small page
 // instead (darkPage), which fetches the same address with ?raw and makes a dark copy in the browser (/papers-dark.js).
 // ?raw always answers with the PDF itself, fetched through this site even when papers are only linked, because the
 // page can't read a PDF from another site. PDFs are sent with no-cache (and an ETag), so turning the setting on or off
